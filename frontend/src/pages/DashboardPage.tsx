@@ -125,7 +125,7 @@ export default function DashboardPage() {
   const podeVerAlertas = hasRole('Gestor', 'Técnico')
 
   const queryClient = useQueryClient()
-  const atualizando = useIsFetching({ queryKey: ['painel'] }) > 0
+  const buscandoIndicadores = useIsFetching({ queryKey: ['painel'] }) > 0
 
   const now = new Date()
   const currentYear = now.getFullYear()
@@ -146,6 +146,8 @@ export default function DashboardPage() {
     queryKey: ['dashboard', 'chart-loans', currentYear, currentMonth],
     queryFn: () => getLoansChart(currentYear, currentMonth),
   })
+
+  const atualizando = buscandoIndicadores || loansChartQuery.isFetching
 
   // Últimos 15 dias do gráfico mensal de empréstimos x devoluções. O
   // endpoint (`/reports/charts/loans`) devolve o mês inteiro; o recorte para
@@ -176,7 +178,7 @@ export default function DashboardPage() {
 
   const linksVisiveis = LINKS_RAPIDOS.filter((link) => !link.roles || hasRole(...link.roles))
 
-  const classePainel = 'bg-surface border border-border rounded-md p-5 space-y-4'
+  const classePainel = 'min-w-0 bg-surface border border-border rounded-md p-4 sm:p-5 space-y-4'
   const resumo = resumoQuery.data
 
   return (
@@ -191,7 +193,10 @@ export default function DashboardPage() {
             variant="outline"
             size="sm"
             loading={atualizando}
-            onClick={() => queryClient.refetchQueries({ queryKey: ['painel'] })}
+            onClick={() => {
+              void queryClient.refetchQueries({ queryKey: ['painel'] })
+              void loansChartQuery.refetch()
+            }}
           >
             {!atualizando && <RefreshCw />}
             Atualizar
@@ -243,7 +248,7 @@ export default function DashboardPage() {
       {/* Seção inferior: movimentação e acesso rápido */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className={`lg:col-span-8 ${classePainel}`}>
-          <div className="flex items-center justify-between border-b border-border pb-3">
+          <div className="flex flex-col gap-3 border-b border-border pb-3 xl:flex-row xl:items-start xl:justify-between">
             <div>
               <h2 className="text-body font-semibold text-foreground flex items-center gap-2">
                 <TrendingUp className="size-4 text-muted-foreground" />
@@ -253,7 +258,7 @@ export default function DashboardPage() {
                 Fluxo de empréstimos e devoluções nos últimos dias
               </p>
             </div>
-            <div className="flex items-center gap-3 text-xs font-mono">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-mono">
               <span className="flex items-center gap-1">
                 <span className="size-2 rounded-full bg-foreground" /> Empréstimos
               </span>
@@ -336,7 +341,7 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
             <span>Valores consolidados em tempo real pelo banco de dados</span>
             <Link
               to="/charts"
@@ -361,16 +366,16 @@ export default function DashboardPage() {
               <Link
                 key={to}
                 to={to}
-                className="flex items-center justify-between p-3 rounded border border-border hover:bg-surface-alt transition-colors group"
+                className="flex items-center justify-between gap-3 p-3 rounded border border-border hover:bg-surface-alt transition-colors group"
               >
                 <div className="flex items-center gap-2.5">
-                  <Icon className="size-4 text-muted-foreground group-hover:text-foreground" />
+                  <Icon className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
                   <div>
                     <p className="text-body-sm font-medium text-foreground">{label}</p>
                     <p className="text-[11px] text-muted-foreground">{description}</p>
                   </div>
                 </div>
-                <ArrowRight className="size-3.5 text-muted-foreground group-hover:text-foreground" />
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
               </Link>
             ))}
           </div>

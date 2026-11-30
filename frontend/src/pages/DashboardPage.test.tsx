@@ -87,7 +87,7 @@ function alertas(lista: Alerta[]): AlertasPainel {
   }
 }
 
-const chamadas = { alertas: 0, resumo: 0 }
+const chamadas = { alertas: 0, resumo: 0, grafico: 0 }
 
 function montar(
   opcoes: { resumo?: ResumoPainel; alertas?: AlertasPainel; respostaResumo?: () => Response } = {}
@@ -101,9 +101,10 @@ function montar(
       chamadas.alertas += 1
       return HttpResponse.json(opcoes.alertas ?? alertas([]))
     }),
-    http.get('/api/reports/charts/loans', () =>
-      HttpResponse.json({ days: [1, 2, 3], values: [1, 0, 2], values2: [0, 1, 0] })
-    )
+    http.get('/api/reports/charts/loans', () => {
+      chamadas.grafico += 1
+      return HttpResponse.json({ days: [1, 2, 3], values: [1, 0, 2], values2: [0, 1, 0] })
+    })
   )
   return renderWithClient(
     <ThemeProvider>
@@ -123,6 +124,7 @@ beforeEach(() => {
   papel.atual = 'Gestor'
   chamadas.alertas = 0
   chamadas.resumo = 0
+  chamadas.grafico = 0
 })
 
 describe('DashboardPage', () => {
@@ -258,9 +260,14 @@ describe('DashboardPage', () => {
   it('o botão Atualizar refaz as consultas do painel', async () => {
     montar()
     await screen.findByText('812')
-    const antes = chamadas.resumo
+    await vi.waitFor(() => expect(chamadas.grafico).toBe(1))
+    const antes = { ...chamadas }
     await userEvent.click(screen.getByRole('button', { name: /Atualizar/ }))
-    await vi.waitFor(() => expect(chamadas.resumo).toBe(antes + 1))
+    await vi.waitFor(() => expect(chamadas).toEqual({
+      resumo: antes.resumo + 1,
+      alertas: antes.alertas + 1,
+      grafico: antes.grafico + 1,
+    }))
   })
 
   it('o gestor vê o atalho para Manutenções nos fluxos rápidos', async () => {
