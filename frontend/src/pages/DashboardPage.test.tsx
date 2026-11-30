@@ -93,6 +93,10 @@ function montar(
   opcoes: { resumo?: ResumoPainel; alertas?: AlertasPainel; respostaResumo?: () => Response } = {}
 ) {
   server.use(
+    http.get('/api/unidades', () => HttpResponse.json([
+      { id: 1, nome: 'Revalle Juazeiro', is_active: true },
+      { id: 2, nome: 'Revalle Petrolina', is_active: true },
+    ])),
     http.get('/api/painel/resumo', () => {
       chamadas.resumo += 1
       return opcoes.respostaResumo?.() ?? HttpResponse.json(opcoes.resumo ?? resumo())
@@ -128,6 +132,26 @@ beforeEach(() => {
 })
 
 describe('DashboardPage', () => {
+  it('aplica a revenda aos indicadores, ao gráfico e às notificações', async () => {
+    montar()
+    const rotas = ['/api/painel/resumo', '/api/painel/alertas', '/api/reports/charts/loans']
+    const filtradas = new Set<string>()
+    server.use(...rotas.map((rota) => http.get(rota, ({ request }) => {
+      if (new URL(request.url).searchParams.get('revenda') === 'Revalle Juazeiro') {
+        filtradas.add(rota)
+      }
+      if (rota.endsWith('/resumo')) return HttpResponse.json(resumo())
+      if (rota.endsWith('/alertas')) return HttpResponse.json(alertas([]))
+      return HttpResponse.json({ days: [1], values: [0], values2: [0] })
+    })))
+    const filtro = screen.getByRole('combobox', { name: 'Revenda' })
+    await screen.findByRole('option', { name: 'REVALLE JUAZEIRO' })
+    await userEvent.selectOptions(filtro, 'Revalle Juazeiro')
+    await vi.waitFor(() => expect(filtradas.size).toBe(rotas.length))
+    await userEvent.click(screen.getByRole('button', { name: /Notificações/ }))
+    expect(screen.getByRole('dialog', { name: 'Notificações' })).toBeInTheDocument()
+  })
+
   it('mostra os indicadores do resumo (sem o limite de 500 do cliente)', async () => {
     montar()
     const indicadores = within(await screen.findByRole('region', { name: 'Indicadores' }))
@@ -180,6 +204,7 @@ describe('DashboardPage', () => {
         }),
       ]),
     })
+    await userEvent.click(screen.getByRole('button', { name: /Notificações/ }))
     const desligado = await screen.findByText('Colaborador desligado com equipamento')
     const garantia = screen.getByText('Garantia vencendo')
     expect(desligado.compareDocumentPosition(garantia) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -189,11 +214,25 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/Limites: garantia em até 30 dias, termo há mais de 3 dias/)).toBeInTheDocument()
   })
 
+  it('oculta uma notificação ou limpa as notificações visíveis', async () => {
+    montar({ alertas: alertas([
+      alerta({ chave: 'termo_pendente:1', titulo: 'Primeira pendência' }),
+      alerta({ chave: 'termo_pendente:2', titulo: 'Segunda pendência' }),
+    ]) })
+    await userEvent.click(await screen.findByRole('button', { name: 'Notificações (2)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar: Primeira pendência' }))
+    expect(screen.queryByText('Primeira pendência')).not.toBeInTheDocument()
+    expect(screen.getByText('Segunda pendência')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar tudo' }))
+    expect(screen.getByText('Nenhum alerta no momento.')).toBeInTheDocument()
+  })
+
   it('mostra até 5 por grupo e expande', async () => {
     const lista = Array.from({ length: 7 }, (_, i) =>
       alerta({ chave: `termo_pendente:${i}`, titulo: `Termo pendente ${i}`, link: `/items/${i}?aba=termos` })
     )
     montar({ alertas: alertas(lista) })
+    await userEvent.click(screen.getByRole('button', { name: /Notificações/ }))
     expect(await screen.findByText('Termo pendente 0')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /Termo pendente \d/ })).toHaveLength(5)
     await userEvent.click(screen.getByRole('button', { name: 'Mostrar todos (7)' }))
@@ -204,6 +243,7 @@ describe('DashboardPage', () => {
 
   it('sem alertas mostra a mensagem', async () => {
     montar()
+    await userEvent.click(screen.getByRole('button', { name: /Notificações/ }))
     expect(await screen.findByText('Nenhum alerta no momento.')).toBeInTheDocument()
   })
 
@@ -211,7 +251,7 @@ describe('DashboardPage', () => {
     papel.atual = 'Jovem Aprendiz'
     montar()
     expect(await screen.findByText('812')).toBeInTheDocument()
-    expect(screen.queryByText('Alertas')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Notificações/ })).not.toBeInTheDocument()
     expect(screen.queryByText('Nenhum alerta no momento.')).not.toBeInTheDocument()
     expect(chamadas.alertas).toBe(0)
     expect(screen.queryByRole('link', { name: /Manutenções/ })).not.toBeInTheDocument()
@@ -219,7 +259,7 @@ describe('DashboardPage', () => {
 
   it('unidade sem nome aparece como SEM UNIDADE e os nomes em caixa alta', async () => {
     montar()
-    expect(await screen.findByText('REVALLE JUAZEIRO')).toBeInTheDocument()
+    expect(await screen.findByRole('rowheader', { name: 'REVALLE JUAZEIRO' })).toBeInTheDocument()
     expect(screen.getByText('SEM UNIDADE')).toBeInTheDocument()
   })
 

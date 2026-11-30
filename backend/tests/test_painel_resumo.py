@@ -134,3 +134,26 @@ def test_resumo_liberado_para_todos_os_papeis(client, client_aprendiz, client_te
     assert client_aprendiz.get("/api/painel/resumo").status_code == 200
     assert client_tecnico.get("/api/painel/resumo").status_code == 200
     assert client.get("/api/painel/resumo").status_code == 401
+
+
+
+def test_painel_isola_equipamentos_alertas_e_movimentos_por_revenda(client_gestor, criar_item, executar_sql):
+    a = criar_item(revenda="Revalle Juazeiro")
+    b = criar_item(revenda="Revalle Petrolina")
+    for item in (a, b):
+        executar_sql("UPDATE items SET garantia_ate=CURDATE() WHERE id=%s", (item["id"],))
+        executar_sql(
+            "INSERT INTO history (item_id, operation, data_operacao) VALUES (%s,'Devolução','2026-11-05')",
+            (item["id"],),
+        )
+
+    params = {"revenda": "Revalle Juazeiro"}
+    resumo = client_gestor.get("/api/painel/resumo", params=params)
+    assert resumo.status_code == 200, resumo.text
+    assert resumo.json()["equipamentos"]["total"] == 1
+    alertas = client_gestor.get("/api/painel/alertas", params=params)
+    assert alertas.status_code == 200, alertas.text
+    assert [alerta["item_id"] for alerta in alertas.json()["alertas"]] == [a["id"]]
+    grafico = client_gestor.get("/api/reports/charts/loans", params={**params, "year": 2026, "month": 11})
+    assert grafico.status_code == 200, grafico.text
+    assert grafico.json()["values2"][4] == 1

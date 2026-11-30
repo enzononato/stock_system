@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { AlertasPainel, TipoAlerta } from '@/api/painel'
 import { Button } from '@/components/ui/button'
@@ -13,7 +14,11 @@ import {
 const POR_GRUPO = 5
 
 /** Alertas calculados na hora pelo servidor, agrupados por tipo; cada um leva ao registro. */
-export function ListaAlertas({ dados }: { dados: AlertasPainel }) {
+export function ListaAlertas({ dados, onNavigate, onDismiss }: {
+  dados: AlertasPainel
+  onNavigate: () => void
+  onDismiss: (chave: string) => void
+}) {
   const [expandidos, setExpandidos] = useState<Partial<Record<TipoAlerta, boolean>>>({})
   const grupos = agruparAlertas(dados.alertas)
   const { limites } = dados
@@ -42,14 +47,15 @@ export function ListaAlertas({ dados }: { dados: AlertasPainel }) {
                 </h3>
                 <ul className="divide-y divide-border">
                   {visiveis.map((a) => (
-                    <li key={a.chave}>
+                    <li key={a.chave} className="flex items-center gap-2">
                       <Link
                         to={a.link}
-                        className="flex items-start justify-between gap-3 rounded-sm py-2.5 hover:bg-surface-alt focus-visible:ring-1 focus-visible:ring-ring"
+                        onClick={onNavigate}
+                        className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2 rounded-sm py-2.5 hover:bg-surface-alt focus-visible:ring-1 focus-visible:ring-ring"
                       >
                         <span className="min-w-0 space-y-0.5">
                           <span className="block text-sm font-bold text-foreground">{a.titulo}</span>
-                          <span className="block truncate text-xs text-muted-foreground">{a.descricao}</span>
+                          <span className="block break-words text-xs text-muted-foreground">{a.descricao}</span>
                         </span>
                         <StatusPill
                           status={ROTULO_SEVERIDADE[a.severidade]}
@@ -57,6 +63,16 @@ export function ListaAlertas({ dados }: { dados: AlertasPainel }) {
                           className="shrink-0"
                         />
                       </Link>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0"
+                        aria-label={'Ocultar: ' + a.titulo}
+                        onClick={() => onDismiss(a.chave)}
+                      >
+                        <X aria-hidden="true" />
+                      </Button>
                     </li>
                   ))}
                 </ul>

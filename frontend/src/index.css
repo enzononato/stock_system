@@ -2,38 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
-/*
- * Design System — Patrimônio / Revalle
- * Base neutra (branco, preto, cinzas) com azul #0131CD como cor de marca e
- * verde-limão #B9FC01 como destaque. Contraste, tipografia e densidade
- * continuam sendo a identidade visual.
- *
- * Regras da paleta (base: #0131CD, #FFFFFF, #B9FC01):
- * - O azul é a cor de ação (--primary, --brand). Em texto sobre fundo escuro
- *   usa-se --brand-text (azul mais claro), nunca o #0131CD puro.
- * - O verde-limão NUNCA é texto sobre branco: só entra como preenchimento com
- *   texto escuro (--lime + --lime-foreground) ou sobre o azul/preto (anel de
- *   foco no tema escuro).
- * - Nenhuma cor fora dos tokens abaixo. Os pares texto/fundo (primary,
- *   brand-text, brand-soft, lime e cada status) são verificados em AA (4.5:1)
- *   nos dois temas por lib/palette.test.ts.
- * - Os tokens --status-* são sinal funcional: num sistema de patrimônio a cor
- *   do status acelera a leitura de uma tabela longa. Cada tom tem texto
- *   (--status-x) e fundo (--status-x-bg).
- */
+/* Paleta Revalle. Os tons de status continuam reservados a sinais funcionais. */
 
 @layer base {
   :root {
     color-scheme: light;
 
-    --canvas: #F5F7FB;
+    --canvas: #F6FAFF;
     --surface: #FFFFFF;
-    --surface-alt: #F0F0ED;
-    --border: #D9D9D4;
-    --border-strong: #BDBDB7;
-    --text-primary: #111111;
-    --text-secondary: #5F5F5A;
-    --text-muted: #85857E;
+    --surface-alt: #EFF4FC;
+    --border: #CEDDF1;
+    --border-strong: #9DB6D6;
+    --text-primary: #001D42;
+    --text-secondary: #174075;
+    --text-muted: #436FA8;
 
     --background: var(--canvas);
     --foreground: var(--text-primary);
@@ -42,7 +24,7 @@
     --popover: var(--surface);
     --popover-foreground: var(--text-primary);
 
-    --primary: #0131CD;
+    --primary: #174075;
     --primary-foreground: #FFFFFF;
     --secondary: var(--surface-alt);
     --secondary-foreground: var(--text-primary);
@@ -55,19 +37,20 @@
     --destructive-foreground: #FFFFFF;
 
     --input: var(--border);
-    --ring: #0131CD;
+    --chart-secondary: #436FA8;
+    --ring: #436FA8;
 
-    --sidebar: var(--surface);
-    --sidebar-foreground: var(--text-primary);
-    --sidebar-accent: var(--surface-alt);
-    --sidebar-accent-foreground: var(--text-primary);
-    --sidebar-border: var(--border);
+    --sidebar: #001D42;
+    --sidebar-foreground: #F6FAFF;
+    --sidebar-accent: #174075;
+    --sidebar-accent-foreground: #F6FAFF;
+    --sidebar-border: #436FA8;
 
-    /* Marca: azul de ação e destaque verde-limão (lime nunca é texto sobre branco) */
-    --brand: #0131CD;
-    --brand-text: #0131CD;
-    --brand-soft: #E8EEFD;
-    --brand-soft-foreground: #0131CD;
+    /* Marca e tokens de destaque legados. */
+    --brand: #174075;
+    --brand-text: #174075;
+    --brand-soft: #CEDDF1;
+    --brand-soft-foreground: #001D42;
     --lime: #B9FC01;
     --lime-foreground: #111111;
 
@@ -96,21 +79,7 @@
     --status-neutral: var(--text-secondary);
     --status-neutral-bg: var(--surface-alt);
 
-    /*
-     * Tokens da tela de login (Enterprise Editorial + logo 3D) — únicos
-     * consumidores de valores translúcidos hoje. Existem porque os tokens
-     * acima são registrados no tailwind.config.js como string literal
-     * "var(--x)", não no formato "rgb(var(--x) / <alpha-value>)" exigido
-     * pelo Tailwind para o modificador de opacidade (ex.: bg-primary com
-     * sufixo /10) — aplicado a um token deste projeto, esse modificador compila para
-     * NENHUM CSS. --primary é o mesmo azul #0131CD (rgb 1, 49, 205) nos dois
-     * temas, mas azul translúcido some sobre o fundo quase preto: no tema
-     * escuro os véus sobem de opacidade e as bordas usam o azul claro
-     * --brand-text (rgb 125, 151, 255). Cada valor abaixo foi escolhido por
-     * tema, não copiado de um único valor. Não registrar em
-     * tailwind.config.js: a lista de tokens do guard test (tokens.test.ts)
-     * passaria a casar com eles.
-     */
+    /* Tokens translúcidos exclusivos da tela de login. */
     /* Véu difuso de primary — glows de fundo, tile do logo, chip "Enterprise Core" */
     --login-wash: rgba(1, 49, 205, 0.08);
     /* Véu ainda mais fraco — segundo glow ambiente, mais discreto */
@@ -132,14 +101,14 @@
   .dark {
     color-scheme: dark;
 
-    --canvas: #050505;
-    --surface: #0C0C0C;
-    --surface-alt: #131313;
-    --border: #272727;
-    --border-strong: #3A3A3A;
-    --text-primary: #F2F2F0;
-    --text-secondary: #A4A4A0;
-    --text-muted: #70706C;
+    --canvas: #001D42;
+    --surface: #0E305B;
+    --surface-alt: #174075;
+    --border: #355982;
+    --border-strong: #436FA8;
+    --text-primary: #F6FAFF;
+    --text-secondary: #CEDDF1;
+    --text-muted: #A6BEDF;
 
     --background: var(--canvas);
     --foreground: var(--text-primary);
@@ -148,7 +117,7 @@
     --popover: var(--surface);
     --popover-foreground: var(--text-primary);
 
-    --primary: #0131CD;
+    --primary: #436FA8;
     --primary-foreground: #FFFFFF;
     --secondary: var(--surface-alt);
     --secondary-foreground: var(--text-primary);
@@ -161,20 +130,21 @@
     --destructive-foreground: #080808;
 
     --input: var(--border);
-    --ring: #B9FC01;
+    --chart-secondary: #8DAEE0;
+    --ring: #CEDDF1;
 
-    --sidebar: var(--surface);
-    --sidebar-foreground: var(--text-primary);
-    --sidebar-accent: var(--surface-alt);
-    --sidebar-accent-foreground: var(--text-primary);
-    --sidebar-border: var(--border);
+    --sidebar: #001D42;
+    --sidebar-foreground: #F6FAFF;
+    --sidebar-accent: #174075;
+    --sidebar-accent-foreground: #F6FAFF;
+    --sidebar-border: #436FA8;
 
     --shadow-overlay: 0 4px 20px rgba(0, 0, 0, 0.6);
 
-    --brand: #0131CD;
-    --brand-text: #7D97FF;
-    --brand-soft: #0D1B4D;
-    --brand-soft-foreground: #C9D5FF;
+    --brand: #436FA8;
+    --brand-text: #CEDDF1;
+    --brand-soft: #174075;
+    --brand-soft-foreground: #F6FAFF;
     --lime: #B9FC01;
     --lime-foreground: #111111;
 

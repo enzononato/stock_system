@@ -48,8 +48,8 @@ export async function exportMonthlyReportCsv(year: number, month: number): Promi
   )
 }
 
-export async function getLoansChart(year: number, month: number) {
-  const res = await api.get('/reports/charts/loans', { params: { year, month } })
+export async function getLoansChart(year: number, month: number, revenda?: string) {
+  const res = await api.get('/reports/charts/loans', { params: { year, month, revenda } })
   return res.data as ChartData
 }
 

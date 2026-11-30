@@ -76,9 +76,10 @@ def _equip(item_id: int, linha: dict) -> str:
 
 def _alerta(
     tipo: str, id_chave, titulo: str, descricao: str, link: str, *, item_id=None,
-    colaborador_id=None, desde=None, dias: Optional[int] = None,
+    colaborador_id=None, desde=None, revenda=None, dias: Optional[int] = None,
 ) -> dict:
     return {
+        "revenda": revenda,
         "chave": f"{tipo}:{id_chave}",
         "tipo": tipo,
         "severidade": SEVERIDADE[tipo],
@@ -105,7 +106,7 @@ def _garantias(db: PainelDBManager, hoje: date, limites: Limites) -> list[dict]:
         saida.append(
             _alerta(
                 "garantia_vencendo", i["id"], titulo, f"{_equip(i['id'], i)} · {unidade}",
-                f"/items/{i['id']}", item_id=i["id"], desde=i["garantia_ate"], dias=dias,
+                f"/items/{i['id']}", item_id=i["id"], revenda=i["revenda"], desde=i["garantia_ate"], dias=dias,
             )
         )
     return saida
@@ -139,7 +140,7 @@ def _termos(db: PainelDBManager, agora: datetime, agora_termos: datetime, limite
         saida.append(
             _alerta(
                 "termo_pendente", chave, titulo, descricao, f"/items/{t['item_id']}?aba=termos",
-                item_id=t["item_id"], colaborador_id=t["colaborador_id"], desde=desde, dias=dias,
+                item_id=t["item_id"], revenda=t["item_revenda"], colaborador_id=t["colaborador_id"], desde=desde, dias=dias,
             )
         )
     return saida
@@ -160,7 +161,7 @@ def _devolucoes(db: PainelDBManager, agora: datetime, limites: Limites) -> list[
         saida.append(
             _alerta(
                 "devolucao_pendente", i["id"], titulo, f"{_equip(i['id'], i)} · {quem}",
-                f"/items/{i['id']}", item_id=i["id"], colaborador_id=i["colaborador_id"],
+                f"/items/{i['id']}", item_id=i["id"], revenda=i["revenda"], colaborador_id=i["colaborador_id"],
                 desde=desde, dias=dias,
             )
         )
@@ -181,7 +182,7 @@ def _manutencoes(db: PainelDBManager, agora: datetime, limites: Limites) -> list
         saida.append(
             _alerta(
                 "manutencao_parada", m["id"], f"Manutenção parada há {dias} dias", descricao,
-                f"/items/{m['item_id']}?aba=manutencoes", item_id=m["item_id"], desde=desde, dias=dias,
+                f"/items/{m['item_id']}?aba=manutencoes", item_id=m["item_id"], revenda=m["revenda"], desde=desde, dias=dias,
             )
         )
     return saida
@@ -195,7 +196,7 @@ def _desligados(db: PainelDBManager) -> list[dict]:
                 "colaborador_desligado", i["item_id"],
                 f"{i['colaborador_nome']} (desligado) ainda está com equipamento",
                 f"{_equip(i['item_id'], i)} · {i['status']}", f"/items/{i['item_id']}",
-                item_id=i["item_id"], colaborador_id=i["colaborador_id"],
+                item_id=i["item_id"], revenda=i["revenda"], colaborador_id=i["colaborador_id"],
             )
         )
     return saida
@@ -210,7 +211,7 @@ def _linhas(db: PainelDBManager) -> list[dict]:
                 "linha_aparelho_baixado", linha["linha_id"],
                 f"Linha {formatar_numero_linha(numero)} ativa em aparelho baixado",
                 f"{_equip(linha['item_id'], linha)} · {(linha['unidade_nome'] or '').upper()}",
-                f"/linhas?busca={numero}", item_id=linha["item_id"],
+                f"/linhas?busca={numero}", item_id=linha["item_id"], revenda=linha["unidade_nome"],
             )
         )
     return saida
@@ -232,6 +233,7 @@ def _chave_de_ordem(a: dict):
 def calcular_alertas(
     db: PainelDBManager,
     *,
+    revenda: str | None = None,
     agora: Optional[datetime] = None,
     agora_termos: Optional[datetime] = None,
     limites: Optional[Limites] = None,
@@ -248,10 +250,14 @@ def calcular_alertas(
         *_linhas(db),
         *_garantias(db, agora.date(), limites),
     ]
+    if revenda is not None:
+        chave = revenda.strip().casefold()
+        alertas = [a for a in alertas if (a["revenda"] or "").strip().casefold() == chave]
     alertas.sort(key=_chave_de_ordem)
     por_tipo = {tipo: 0 for tipo in TIPOS_ALERTA}
     for a in alertas:
         por_tipo[a["tipo"]] += 1
+        del a["revenda"]
     return {
         "gerado_em": agora,
         "limites": asdict(limites),

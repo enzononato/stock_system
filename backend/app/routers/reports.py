@@ -94,13 +94,14 @@ def export_monthly_report(
 def chart_loans(
     year: int = None,
     month: int = None,
+    revenda: str | None = None,
     _: CurrentUser = Depends(get_current_user),
     inv: InventoryDBManager = Depends(get_inventory_db),
 ):
     now = datetime.now()
     year = year or now.year
     month = month or now.month
-    days, issues, returns = inv.get_issue_return_counts(year, month)
+    days, issues, returns = inv.get_issue_return_counts(year, month, revenda=revenda)
     return ChartData(days=days, values=issues, values2=returns)
 
 

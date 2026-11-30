@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import {
@@ -12,6 +12,7 @@ import {
 } from 'recharts'
 import {
   ArrowRight,
+  Bell,
   Boxes,
   FileSignature,
   Loader2,
@@ -23,9 +24,13 @@ import {
 } from 'lucide-react'
 
 import { getAlertasPainel, getResumoPainel } from '@/api/painel'
+import { listUnidades } from '@/api/unidades'
 import { getLoansChart } from '@/api/reports'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger,
+} from '@/components/ui/dialog'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { useAuth } from '@/contexts/AuthContext'
 import { EquipamentosPorUnidade } from '@/features/painel/EquipamentosPorUnidade'
@@ -51,16 +56,9 @@ function corDoToken(nome: string, alternativa: string): string {
   return valor || alternativa
 }
 
-/*
- * Mesmas cores da FT_STC, que usava `var(--foreground)` e
- * `var(--muted-foreground)` direto nas props do recharts. Esses dois tokens
- * são aliases de --text-primary e --text-secondary (index.css), então lemos
- * os tokens de base — o resultado visual é idêntico e continua acompanhando
- * a troca de tema.
- */
 const CORES_GRAFICO = {
-  serie1: () => corDoToken('--text-primary', '#111111'),
-  serie2: () => corDoToken('--text-secondary', '#5F5F5A'),
+  serie1: () => corDoToken('--brand-text', '#174075'),
+  serie2: () => corDoToken('--chart-secondary', '#436FA8'),
   grade: () => corDoToken('--border', '#D9D9D4'),
   eixo: () => corDoToken('--text-secondary', '#5F5F5A'),
 }
@@ -124,6 +122,14 @@ export default function DashboardPage() {
   // dispara a consulta (sem 403 previsível) e vê só os indicadores.
   const podeVerAlertas = hasRole('Gestor', 'Técnico')
 
+  const [revenda, setRevenda] = useState('')
+  const [notificacoesAbertas, setNotificacoesAbertas] = useState(false)
+  const [ocultas, setOcultas] = useState<Set<string>>(() => new Set())
+  const unidadesQuery = useQuery({
+    queryKey: ['unidades', 'painel'],
+    queryFn: () => listUnidades(),
+  })
+  const filtro = revenda || undefined
   const queryClient = useQueryClient()
   const buscandoIndicadores = useIsFetching({ queryKey: ['painel'] }) > 0
 
@@ -133,18 +139,24 @@ export default function DashboardPage() {
 
   // Todos os números vêm do servidor (sem o limite de 500 itens do cliente).
   const resumoQuery = useQuery({
-    queryKey: ['painel', 'resumo'],
-    queryFn: getResumoPainel,
+    queryKey: ['painel', 'resumo', filtro],
+    queryFn: () => getResumoPainel(filtro),
   })
   const alertasQuery = useQuery({
-    queryKey: ['painel', 'alertas'],
-    queryFn: getAlertasPainel,
+    queryKey: ['painel', 'alertas', filtro],
+    queryFn: () => getAlertasPainel(filtro),
     enabled: podeVerAlertas,
   })
 
+  const notificacoes = alertasQuery.data?.alertas.filter((alerta) => !ocultas.has(alerta.chave)) ?? []
+
+  function ocultarNotificacoes(chaves: string[]) {
+    setOcultas((atuais) => new Set([...atuais, ...chaves]))
+  }
+
   const loansChartQuery = useQuery({
-    queryKey: ['dashboard', 'chart-loans', currentYear, currentMonth],
-    queryFn: () => getLoansChart(currentYear, currentMonth),
+    queryKey: ['dashboard', 'chart-loans', currentYear, currentMonth, filtro],
+    queryFn: () => getLoansChart(currentYear, currentMonth, filtro),
   })
 
   const atualizando = buscandoIndicadores || loansChartQuery.isFetching
@@ -178,31 +190,101 @@ export default function DashboardPage() {
 
   const linksVisiveis = LINKS_RAPIDOS.filter((link) => !link.roles || hasRole(...link.roles))
 
-  const classePainel = 'min-w-0 bg-surface border border-border rounded-md p-4 sm:p-5 space-y-4'
+  const classePainel = 'min-w-0 bg-surface border border-border rounded-lg p-4 sm:p-5 space-y-4'
   const resumo = resumoQuery.data
 
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="SISTEMA DE GESTÃO PATRIMONIAL"
         title="Painel"
+        className="items-start sm:flex-wrap"
         description={resumo ? `Atualizado em ${formatDateTime(resumo.gerado_em)}` : undefined}
         actions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            loading={atualizando}
-            onClick={() => {
-              void queryClient.refetchQueries({ queryKey: ['painel'] })
-              void loansChartQuery.refetch()
-            }}
-          >
-            {!atualizando && <RefreshCw />}
-            Atualizar
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 text-body-sm text-muted-foreground">
+              Revenda
+              <select
+                value={revenda}
+                onChange={(event) => setRevenda(event.target.value)}
+                className="h-9 min-w-0 max-w-[60vw] rounded-md border border-border bg-surface px-2 text-foreground"
+              >
+                <option value="">Todas as revendas</option>
+                {(unidadesQuery.data ?? []).map((unidade) => (
+                  <option key={unidade.id} value={unidade.nome}>{unidade.nome.toUpperCase()}</option>
+                ))}
+              </select>
+            </label>
+            {podeVerAlertas && (
+              <Dialog open={notificacoesAbertas} onOpenChange={setNotificacoesAbertas}>
+                <DialogTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-w-9 px-2"
+                    aria-label={notificacoes.length ? 'Notificações (' + notificacoes.length + ')' : 'Notificações'}
+                  >
+                    <Bell aria-hidden="true" />
+                    {notificacoes.length > 0 && <span>{notificacoes.length}</span>}
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="left-auto right-0 top-0 h-dvh w-full max-w-md translate-x-0 translate-y-0 content-start overflow-y-auto bg-surface sm:rounded-none">
+                  <div className="flex flex-wrap items-start justify-between gap-3 pr-8">
+                    <div className="space-y-1">
+                      <DialogTitle>Notificações</DialogTitle>
+                      <DialogDescription>{revenda ? revenda.toUpperCase() : 'Todas as revendas'}</DialogDescription>
+                    </div>
+                    {notificacoes.length > 0 && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => ocultarNotificacoes(notificacoes.map((alerta) => alerta.chave))}
+                      >
+                        Limpar tudo
+                      </Button>
+                    )}
+                  </div>
+                  {alertasQuery.isLoading ? (
+                    <LoadingState label="Carregando notificações..." className="py-8" />
+                  ) : alertasQuery.isError || !alertasQuery.data ? (
+                    <ErrorState
+                      error={alertasQuery.error}
+                      title="Não foi possível carregar as notificações"
+                      onRetry={() => alertasQuery.refetch()}
+                    />
+                  ) : (
+                    <ListaAlertas
+                      dados={{ ...alertasQuery.data, total: notificacoes.length, alertas: notificacoes }}
+                      onNavigate={() => setNotificacoesAbertas(false)}
+                      onDismiss={(chave) => ocultarNotificacoes([chave])}
+                    />
+                  )}
+                </DialogContent>
+              </Dialog>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              loading={atualizando}
+              onClick={() => {
+                void queryClient.refetchQueries({ queryKey: ['painel'], type: 'active' })
+                void loansChartQuery.refetch()
+              }}
+            >
+              {!atualizando && <RefreshCw />}
+              Atualizar
+            </Button>
+          </div>
         }
       />
+
+      {unidadesQuery.isError && (
+        <div role="status" className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
+          Não foi possível carregar as revendas.
+          <Button variant="outline" size="sm" onClick={() => unidadesQuery.refetch()}>Tentar novamente</Button>
+        </div>
+      )}
 
       {resumoQuery.isLoading ? (
         <LoadingState label="Carregando indicadores..." />
@@ -216,32 +298,12 @@ export default function DashboardPage() {
         <>
           <IndicadoresPainel resumo={resumo} />
 
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-            {podeVerAlertas && (
-              <div className={`lg:col-span-7 ${classePainel}`}>
-                {alertasQuery.isLoading ? (
-                  <LoadingState label="Carregando alertas..." className="py-8" />
-                ) : alertasQuery.isError || !alertasQuery.data ? (
-                  <ErrorState
-                    error={alertasQuery.error}
-                    title="Não foi possível carregar os alertas"
-                    onRetry={() => alertasQuery.refetch()}
-                    className="py-8"
-                  />
-                ) : (
-                  <ListaAlertas dados={alertasQuery.data} />
-                )}
-              </div>
-            )}
-
-            <div className={`${podeVerAlertas ? 'lg:col-span-5' : 'lg:col-span-12'} ${classePainel}`}>
-              <div className="border-b border-border pb-3">
-                <h2 className="text-body font-semibold text-foreground">Equipamentos por unidade</h2>
-                <p className="text-body-sm text-muted-foreground">Ativos cadastrados e situação atual</p>
-              </div>
-              <EquipamentosPorUnidade unidades={resumo.equipamentos.por_unidade} />
+          <section className={classePainel}>
+            <div className="border-b border-border pb-3">
+              <h2 className="text-body font-semibold text-foreground">Equipamentos por revenda</h2>
             </div>
-          </div>
+            <EquipamentosPorUnidade unidades={resumo.equipamentos.por_unidade} />
+          </section>
         </>
       )}
 
@@ -260,10 +322,10 @@ export default function DashboardPage() {
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-mono">
               <span className="flex items-center gap-1">
-                <span className="size-2 rounded-full bg-foreground" /> Empréstimos
+                <span className="size-2 rounded-full bg-[var(--brand-text)]" /> Empréstimos
               </span>
               <span className="flex items-center gap-1 text-muted-foreground">
-                <span className="size-2 rounded-full bg-muted-foreground border border-border" /> Devoluções
+                <span className="size-2 rounded-full bg-[var(--chart-secondary)]" /> Devoluções
               </span>
             </div>
           </div>
@@ -332,8 +394,7 @@ export default function DashboardPage() {
                     type="monotone"
                     dataKey="Devoluções"
                     stroke={CORES_GRAFICO.serie2()}
-                    strokeWidth={1.5}
-                    strokeDasharray="3 3"
+                    strokeWidth={2}
                     fill="url(#colorDev)"
                   />
                 </AreaChart>
@@ -342,7 +403,6 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
-            <span>Valores consolidados em tempo real pelo banco de dados</span>
             <Link
               to="/charts"
               className="text-foreground hover:underline inline-flex items-center gap-1 font-medium"

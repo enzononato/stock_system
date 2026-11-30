@@ -1,5 +1,6 @@
 """Consultas do painel (F7): indicadores e dados crus dos alertas. Só leitura, SQL cru."""
 from datetime import date, datetime
+from decimal import Decimal
 
 from app.core.config import ITEM_STATUSES
 from app.db.acesso_db import STATUS_COM_COLABORADOR
@@ -30,48 +31,57 @@ _COLUNAS_ITEM_TERMO = (
 class PainelDBManager:
     # ── Indicadores ─────────────────────────────────────────────────────────
 
-    def contagem_itens(self) -> list[dict]:
+    def contagem_itens(self, revenda: str | None = None) -> list[dict]:
         """Itens ativos por unidade (`None` = sem unidade) e status."""
         with get_cursor(commit=False) as cur:
             cur.execute(
                 "SELECT NULLIF(TRIM(revenda), '') AS unidade, status, COUNT(*) AS n "
-                "FROM items WHERE is_active=1 GROUP BY 1, 2"
+                "FROM items WHERE is_active=1 AND (%s IS NULL OR TRIM(revenda)=%s) GROUP BY 1, 2",
+                (revenda, revenda),
             )
             return list(cur.fetchall())
 
-    def ordens_em_andamento(self) -> int:
+    def ordens_em_andamento(self, revenda: str | None = None) -> int:
         with get_cursor(commit=False) as cur:
-            cur.execute(f"SELECT COUNT(*) AS n FROM manutencoes WHERE status IN ({_EM_ANDAMENTO_SQL})")
+            cur.execute(
+                "SELECT COUNT(*) AS n FROM manutencoes m LEFT JOIN items i ON i.id = m.item_id "
+                f"WHERE m.status IN ({_EM_ANDAMENTO_SQL}) AND (%s IS NULL OR TRIM(i.revenda)=%s)",
+                (revenda, revenda),
+            )
             return int(cur.fetchone()["n"])
 
-    def termos_por_status(self) -> dict[str, int]:
+    def termos_por_status(self, revenda: str | None = None) -> dict[str, int]:
         """Solicitações pendentes de itens ativos; as 4 chaves de `PENDENTES` sempre presentes."""
         contagem = {s: 0 for s in PENDENTES}
         with get_cursor(commit=False) as cur:
             cur.execute(
                 "SELECT t.status, COUNT(*) AS n FROM termo_solicitacoes t "
                 "JOIN items i ON i.id = t.item_id "
-                f"WHERE i.is_active=1 AND t.status IN ({_PENDENTES_SQL}) GROUP BY t.status"
+                f"WHERE i.is_active=1 AND t.status IN ({_PENDENTES_SQL}) "
+                "AND (%s IS NULL OR TRIM(i.revenda)=%s) GROUP BY t.status",
+                (revenda, revenda),
             )
             for linha in cur.fetchall():
                 contagem[linha["status"]] = int(linha["n"])
         return contagem
 
-    def legados_sem_solicitacao(self) -> int:
+    def legados_sem_solicitacao(self, revenda: str | None = None) -> int:
         """Itens ativos `Pendente` sem nenhuma solicitação pendente (empréstimos anteriores à F3)."""
         with get_cursor(commit=False) as cur:
             cur.execute(
                 "SELECT COUNT(*) AS n FROM items i WHERE i.is_active=1 AND i.status='Pendente' "
+                "AND (%s IS NULL OR TRIM(i.revenda)=%s) "
                 "AND NOT EXISTS (SELECT 1 FROM termo_solicitacoes t WHERE t.item_id = i.id "
-                f"AND t.status IN ({_PENDENTES_SQL}))"
+                f"AND t.status IN ({_PENDENTES_SQL}))",
+                (revenda, revenda),
             )
             return int(cur.fetchone()["n"])
 
-    def resumo(self) -> dict:
+    def resumo(self, revenda: str | None = None) -> dict:
         por_status = {s: 0 for s in ITEM_STATUSES}
         unidades: dict[str, dict] = {}
         total = 0
-        for linha in self.contagem_itens():
+        for linha in self.contagem_itens(revenda):
             n = int(linha["n"])
             total += n
             if linha["status"] in por_status:
@@ -87,30 +97,32 @@ class PainelDBManager:
         por_unidade = sorted(
             unidades.values(), key=lambda u: (u["unidade"] is None, (u["unidade"] or "").casefold())
         )
-        termos = self.termos_por_status()
-        custo = LinhaDBManager().relatorio_custo()
+        termos = self.termos_por_status(revenda)
+        linhas = LinhaDBManager().relatorio_custo()["unidades"]
+        if revenda is not None:
+            linhas = [u for u in linhas if u["unidade_nome"].strip().casefold() == revenda.strip().casefold()]
         return {
             "gerado_em": datetime.now(),
             "equipamentos": {"total": total, "por_status": por_status, "por_unidade": por_unidade},
             "manutencao": {
                 "equipamentos_em_manutencao": por_status["Em Manutenção"],
-                "ordens_em_andamento": self.ordens_em_andamento(),
+                "ordens_em_andamento": self.ordens_em_andamento(revenda),
             },
             "termos": {
                 "pendentes": sum(termos.values()),
                 "por_status": termos,
-                "sem_solicitacao": self.legados_sem_solicitacao(),
+                "sem_solicitacao": self.legados_sem_solicitacao(revenda),
             },
             "linhas": {
-                "ativas": custo["total_linhas"],
-                "custo_mensal": custo["custo_total"],
+                "ativas": sum(u["quantidade"] for u in linhas),
+                "custo_mensal": sum((u["custo_total"] for u in linhas), Decimal("0.00")),
                 "por_unidade": [
                     {
                         "unidade_nome": u["unidade_nome"],
                         "quantidade": u["quantidade"],
                         "custo_total": u["custo_total"],
                     }
-                    for u in custo["unidades"]
+                    for u in linhas
                 ],
             },
         }

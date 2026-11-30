@@ -1335,19 +1335,20 @@ class InventoryDBManager:
 
     # ── Charts ─────────────────────────────────────────────────────────────────
 
-    def get_issue_return_counts(self, year: int, month: int):
+    def get_issue_return_counts(self, year: int, month: int, *, revenda: str | None = None):
         num_days = calendar.monthrange(year, month)[1]
         days = list(range(1, num_days + 1))
         issues = {d: 0 for d in days}
         returns = {d: 0 for d in days}
         with get_cursor(commit=False) as cur:
             cur.execute(
-                """SELECT DAY(data_operacao) as dia, operation, COUNT(id) as total
-                FROM history
-                WHERE YEAR(data_operacao)=%s AND MONTH(data_operacao)=%s
-                AND operation IN ('Empréstimo','Devolução') AND is_reversed=0
-                GROUP BY dia, operation""",
-                (year, month),
+                """SELECT DAY(h.data_operacao) as dia, h.operation, COUNT(h.id) as total
+                FROM history h LEFT JOIN items i ON i.id = h.item_id
+                WHERE YEAR(h.data_operacao)=%s AND MONTH(h.data_operacao)=%s
+                AND h.operation IN ('Empréstimo','Devolução') AND h.is_reversed=0
+                AND (%s IS NULL OR COALESCE(NULLIF(TRIM(h.revenda), ''), TRIM(i.revenda))=%s)
+                GROUP BY dia, h.operation""",
+                (year, month, revenda, revenda),
             )
             rows = cur.fetchall()
         for row in rows:

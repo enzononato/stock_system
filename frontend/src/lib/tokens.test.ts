@@ -96,23 +96,23 @@ function listarArquivosFonte(dir: string): string[] {
 }
 
 describe('tokens de design', () => {
-  it('define a paleta de base neutra com azul da marca no modo claro', () => {
-    expect(css).toContain('--canvas: #F5F7FB')
+  it('define a paleta azul Revalle no modo claro', () => {
+    expect(css).toContain('--canvas: #F6FAFF')
     expect(css).toContain('--surface: #FFFFFF')
-    expect(css).toContain('--surface-alt: #F0F0ED')
-    expect(css).toContain('--border: #D9D9D4')
-    expect(css).toContain('--border-strong: #BDBDB7')
-    expect(css).toContain('--text-primary: #111111')
-    expect(css).toContain('--primary: #0131CD')
+    expect(css).toContain('--surface-alt: #EFF4FC')
+    expect(css).toContain('--border: #CEDDF1')
+    expect(css).toContain('--border-strong: #9DB6D6')
+    expect(css).toContain('--text-primary: #001D42')
+    expect(css).toContain('--primary: #174075')
     expect(css).toContain('--lime: #B9FC01')
   })
 
   it('define a paleta do modo escuro', () => {
-    expect(css).toContain('--canvas: #050505')
-    expect(css).toContain('--surface: #0C0C0C')
-    expect(css).toContain('--text-primary: #F2F2F0')
-    expect(css).toContain('--ring: #B9FC01')
-    expect(css).toContain('--brand-text: #7D97FF')
+    expect(css).toContain('--canvas: #001D42')
+    expect(css).toContain('--surface: #0E305B')
+    expect(css).toContain('--text-primary: #F6FAFF')
+    expect(css).toContain('--ring: #CEDDF1')
+    expect(css).toContain('--brand-text: #CEDDF1')
   })
 
   it('define os raios editoriais (2/4/6/8px)', () => {
@@ -227,10 +227,8 @@ describe('guarda contra opacidade em token customizado', () => {
 
 describe('guarda contra azul da marca como cor de texto', () => {
   it('nenhum arquivo usa text-primary (use text-brand-text); text-primary-foreground é permitido', () => {
-    // --primary é #0131CD nos dois temas: sobre o fundo escuro (#0C0C0C) dá só
-    // ~2,2:1 e o texto some. Texto/ícone azul deve usar --brand-text, que vai
-    // para #7D97FF no tema escuro. bg-primary e text-primary-foreground seguem
-    // válidos. O lookbehind evita casar --text-primary (token) e text-text-primary.
+    // Texto e ícones de marca usam o token de contraste do tema.
+    // bg-primary e text-primary-foreground continuam válidos. O lookbehind evita casar --text-primary (token) e text-text-primary.
     const padrao = /(?<![\w-])text-primary(?!-foreground)/
     const srcDir = resolve(__dirname, '..')
     const arquivos = listarArquivosFonte(srcDir).filter((a) => !a.endsWith('tokens.test.ts'))

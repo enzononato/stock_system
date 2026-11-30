@@ -13,13 +13,15 @@ router = APIRouter(prefix="/api/painel", tags=["painel"])
 def resumo_do_painel(
     _: CurrentUser = Depends(get_current_user),
     db: PainelDBManager = Depends(get_painel_db),
+    revenda: str | None = None,
 ):
-    return db.resumo()
+    return db.resumo(revenda)
 
 
 @router.get("/alertas", response_model=AlertasPainel)
 def alertas_do_painel(
+    revenda: str | None = None,
     _: CurrentUser = Depends(gestor_or_tecnico),
     db: PainelDBManager = Depends(get_painel_db),
 ):
-    return calcular_alertas(db)
+    return calcular_alertas(db, revenda=revenda)

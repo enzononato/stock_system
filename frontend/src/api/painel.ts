@@ -72,12 +72,12 @@ export interface AlertasPainel {
   alertas: Alerta[]
 }
 
-export async function getResumoPainel(): Promise<ResumoPainel> {
-  const res = await api.get('/painel/resumo')
+export async function getResumoPainel(revenda?: string): Promise<ResumoPainel> {
+  const res = await api.get('/painel/resumo', { params: { revenda } })
   return res.data as ResumoPainel
 }
 
-export async function getAlertasPainel(): Promise<AlertasPainel> {
-  const res = await api.get('/painel/alertas')
+export async function getAlertasPainel(revenda?: string): Promise<AlertasPainel> {
+  const res = await api.get('/painel/alertas', { params: { revenda } })
   return res.data as AlertasPainel
 }

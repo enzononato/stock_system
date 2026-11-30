@@ -46,27 +46,21 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
 
   return (
     <aside className={cn('flex flex-col w-64 h-full bg-sidebar border-r border-sidebar-border select-none shrink-0', className)}>
-      {/* Bloco de marca igual ao da origin/FT_STC: o logo é a palavra
-          "revalle" branca com fundo transparente — `brightness-0` a deixa
-          preta no tema claro e `dark:brightness-100` devolve o branco no
-          escuro. Só o ponto de status troca o verde cru dela pelo token
-          `--status-available` (mesmo usado pelo StatusBadge). */}
       <Link
         to="/"
         onClick={onNavigate}
-        className="flex flex-col items-start justify-center py-5 px-4 border-b border-border shrink-0 gap-2.5 transition-colors hover:bg-surface-alt group"
+        className="flex flex-col items-start justify-center py-5 px-4 border-b border-sidebar-border shrink-0 gap-2.5 transition-colors hover:bg-sidebar-accent group"
         title="Início - Revalle Controle de Patrimônio"
       >
         <div className="w-full flex items-center justify-start overflow-hidden">
           <img
             src="/logo-revalle.png"
             alt="Revalle"
-            className="h-14 w-auto max-w-[205px] object-contain filter brightness-0 dark:brightness-100 drop-shadow-md transition-transform duration-200 group-hover:scale-[1.02]"
+            className="h-14 w-auto max-w-[205px] object-contain transition-transform duration-200 group-hover:scale-[1.02]"
           />
         </div>
-        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-soft">
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-available)] motion-safe:animate-pulse" />
-          <span className="text-[10px] font-semibold text-brand-soft-foreground tracking-widest uppercase font-mono">
+        <div>
+          <span className="text-caption text-sidebar-foreground">
             Controle de Patrimônio
           </span>
         </div>
@@ -85,13 +79,13 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
               <button
                 type="button"
                 onClick={() => alternarGrupo(group.title)}
-                className="flex w-full items-center justify-between px-2.5 py-1 text-caption text-brand-text hover:text-foreground transition-colors cursor-pointer group/hdr"
+                className="flex w-full items-center justify-between px-2.5 py-1 text-caption text-sidebar-foreground hover:bg-sidebar-accent transition-colors cursor-pointer group/hdr"
                 aria-expanded={aberto}
               >
                 <span className="font-semibold tracking-wider">{group.title}</span>
                 <ChevronRight
                   className={cn(
-                    'size-3.5 text-brand-text transition-transform duration-micro group-hover/hdr:text-foreground',
+                    'size-3.5 text-sidebar-foreground transition-transform duration-micro',
                     aberto && 'rotate-90'
                   )}
                   aria-hidden="true"
@@ -114,8 +108,8 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
                           // partir do hover/focus do item inteiro, não só do SVG.
                           'group flex items-center gap-2.5 px-2.5 py-1.5 rounded text-body-sm transition-colors duration-micro',
                           isActive
-                            ? 'bg-lime text-lime-foreground font-semibold'
-                            : 'text-muted-foreground hover:text-foreground hover:bg-surface-alt'
+                            ? 'bg-sidebar-accent text-sidebar-accent-foreground font-semibold'
+                            : 'text-sidebar-foreground hover:bg-sidebar-accent'
                         )
                       }
                     >
