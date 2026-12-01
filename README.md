@@ -65,6 +65,18 @@ Acesse: **http://localhost:5173**
 
 ---
 
+## MySQL local no Antigravity (Windows)
+
+No terminal do Antigravity, a partir da raiz do repositório:
+
+1. Abra o Docker Desktop e aguarde o Docker ficar disponível.
+2. Se `backend/.env` ainda não existir, crie-o com `Copy-Item backend/.env.example backend/.env`.
+3. No arquivo local, configure `ENVIRONMENT=development`, `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_NAME=stock_sys_dev` e `DB_USER=stock_dev`. Escolha uma senha exclusiva para `DB_PASSWORD` e gere `JWT_SECRET` com `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Se a porta 3306 estiver ocupada, use 3307 ou outra porta livre.
+4. Inicie o MySQL com `docker compose --env-file backend/.env -f docker-compose.dev.yml up -d --wait`.
+5. No terminal, entre em `backend` e inicie a API com `python -m uvicorn app.main:app --reload --port 8000`. A inicialização cria a estrutura e aplica as migrações.
+
+O banco local começa vazio. O volume mantém os dados ao parar o container. Se houver uma cópia autorizada do banco, importe-a no ambiente local. Mantenha o arquivo `backend/.env` e os backups fora do Git.
+
 ## Deploy em Produção (Internet)
 
 ### Pré-requisitos
