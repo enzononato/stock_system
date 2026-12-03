@@ -146,8 +146,8 @@ export default function StockPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Inventário"
         title="Estoque de Equipamentos"
+        className="rounded-lg border border-border border-l-4 border-l-lime bg-surface p-4 sm:p-5"
         description={`${total} ativos registrados`}
         actions={
           <>
@@ -185,96 +185,95 @@ export default function StockPage() {
       />
 
       {/* Filtros */}
-      <div className="rounded-md border border-border bg-surface p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
-          <div className="relative w-full lg:max-w-md lg:flex-1">
-            <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Buscar equipamentos"
-              placeholder="Buscar por patrimônio, marca, modelo, usuário ou serial..."
-              className="h-9 pl-9 text-xs"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                title="Limpar busca"
-                aria-label="Limpar busca"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <Select value={filterTipo} onValueChange={mudarFiltro(setFilterTipo)} disabled={constantsLoading}>
-              <SelectTrigger aria-label="Tipo" className="h-9 w-full text-xs sm:w-40">
-                <SelectValue placeholder="Tipo" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos os tipos</SelectItem>
-                {equipmentTypes.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={filterStatus} onValueChange={mudarFiltro(setFilterStatus)}>
-              <SelectTrigger aria-label="Status" className="h-9 w-full text-xs sm:w-40">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos status</SelectItem>
-                {STATUS_OPTIONS.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={filterRevenda} onValueChange={mudarFiltro(setFilterRevenda)}>
-              <SelectTrigger aria-label="Unidade" className="h-9 w-full text-xs sm:w-44">
-                <SelectValue placeholder="Unidade" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas as unidades</SelectItem>
-                {unidades.map((u) => (
-                  <SelectItem key={u.id} value={u.nome}>
-                    {upper(u.nome)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <div className="w-full sm:w-72">
-              <ColaboradorSelect
-                value={colaboradorId}
-                onChange={(c) => mudarFiltro(setColaboradorId)(c?.id ?? null)}
-                somenteAtivos={false}
-                placeholder="Todos os colaboradores"
+      <section aria-label="Consulta de estoque" className="min-w-0 rounded-lg border border-border bg-surface">
+        <div className="border-b border-border p-4 sm:p-5">
+          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+            <div className="relative w-full lg:max-w-md lg:flex-1">
+              <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Buscar equipamentos"
+                placeholder="Buscar por patrimônio, marca, modelo, usuário ou serial..."
+                className="h-9 pl-9 text-xs"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  title="Limpar busca"
+                  aria-label="Limpar busca"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
 
-            {hasFilters && (
-              <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground hover:text-foreground">
-                <X /> Limpar
-              </Button>
-            )}
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              <Select value={filterTipo} onValueChange={mudarFiltro(setFilterTipo)} disabled={constantsLoading}>
+                <SelectTrigger aria-label="Tipo" className="h-9 w-full text-xs sm:w-40">
+                  <SelectValue placeholder="Tipo" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os tipos</SelectItem>
+                  {equipmentTypes.map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {t}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filterStatus} onValueChange={mudarFiltro(setFilterStatus)}>
+                <SelectTrigger aria-label="Status" className="h-9 w-full text-xs sm:w-40">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos status</SelectItem>
+                  {STATUS_OPTIONS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filterRevenda} onValueChange={mudarFiltro(setFilterRevenda)}>
+                <SelectTrigger aria-label="Unidade" className="h-9 w-full text-xs sm:w-44">
+                  <SelectValue placeholder="Unidade" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas as unidades</SelectItem>
+                  {unidades.map((u) => (
+                    <SelectItem key={u.id} value={u.nome}>
+                      {upper(u.nome)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <div className="w-full sm:w-72">
+                <ColaboradorSelect
+                  value={colaboradorId}
+                  onChange={(c) => mudarFiltro(setColaboradorId)(c?.id ?? null)}
+                  somenteAtivos={false}
+                  placeholder="Todos os colaboradores"
+                />
+              </div>
+
+              {hasFilters && (
+                <Button variant="ghost" size="sm" onClick={resetFilters} className="text-muted-foreground hover:text-foreground">
+                  <X /> Limpar
+                </Button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Tabela */}
-      <div className="rounded-md border border-border bg-surface">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" role="region" aria-label="Tabela de equipamentos" tabIndex={0}>
           <table className="w-full min-w-[960px] text-left">
-            <thead className="bg-brand-soft text-brand-soft-foreground uppercase tracking-wider">
+            <thead className="border-b border-border bg-brand-soft text-brand-soft-foreground">
               <tr>
                 {COLUNAS.map((c) => (
                   <SortableHeader
@@ -383,7 +382,7 @@ export default function StockPage() {
                     </td>
                     <td className="px-4 py-2.5">
                       {/* Visíveis no toque; só somem até o hover em telas largas. */}
-                      <div className="flex items-center justify-end gap-1 opacity-100 transition-opacity lg:opacity-0 lg:focus-within:opacity-100 lg:group-hover:opacity-100">
+                      <div className="flex items-center justify-end gap-1">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -434,7 +433,7 @@ export default function StockPage() {
             isFetching={isFetching}
           />
         </div>
-      </div>
+      </section>
 
       {/* Modal de detalhe */}
       <ItemDetailsModal item={selectedItem} onClose={() => setSelectedItem(null)} />
