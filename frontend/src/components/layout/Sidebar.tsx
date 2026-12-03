@@ -71,7 +71,7 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
           (`getVisibleNavGroups`): nunca duplicar os destinos aqui, senão a
           paleta de comandos (Ctrl+K), que consome a mesma fonte, ficaria
           divergente da Sidebar. */}
-      <nav className="flex-1 overflow-y-auto py-4 px-2.5 space-y-4">
+      <nav aria-label="Navegação principal" className="flex-1 overflow-y-auto py-4 px-2.5 space-y-4">
         {visibleGroups.map((group) => {
           const aberto = gruposAbertos[group.title] ?? true
           return (
@@ -79,13 +79,13 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
               <button
                 type="button"
                 onClick={() => alternarGrupo(group.title)}
-                className="flex w-full items-center justify-between px-2.5 py-1 text-caption text-sidebar-foreground hover:bg-sidebar-accent transition-colors cursor-pointer group/hdr"
+                className="flex w-full items-center justify-between px-2.5 py-1 text-caption text-sidebar-foreground hover:text-sidebar-accent-foreground transition-colors cursor-pointer group/hdr"
                 aria-expanded={aberto}
               >
                 <span className="font-semibold tracking-wider">{group.title}</span>
                 <ChevronRight
                   className={cn(
-                    'size-3.5 text-sidebar-foreground transition-transform duration-micro',
+                    'size-3.5 text-sidebar-foreground transition-transform duration-micro group-hover/hdr:text-sidebar-accent-foreground',
                     aberto && 'rotate-90'
                   )}
                   aria-hidden="true"
@@ -108,8 +108,8 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
                           // partir do hover/focus do item inteiro, não só do SVG.
                           'group flex items-center gap-2.5 px-2.5 py-1.5 rounded text-body-sm transition-colors duration-micro',
                           isActive
-                            ? 'bg-sidebar-accent text-sidebar-accent-foreground font-semibold'
-                            : 'text-sidebar-foreground hover:bg-sidebar-accent'
+                            ? 'bg-lime text-lime-foreground font-semibold'
+                            : 'text-sidebar-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent'
                         )
                       }
                     >

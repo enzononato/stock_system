@@ -78,7 +78,6 @@ export const navGroups: NavGroup[] = [
       { to: '/register/coletor', label: 'Cadastrar esta máquina', icon: MonitorCheck, roles: ['Gestor', 'Técnico'] },
       { to: '/history', label: 'Histórico', icon: MovimentacoesIcon, roles: ['Gestor', 'Técnico'] },
       { to: '/locais', label: 'Locais', icon: MapPin, roles: ['Gestor', 'Técnico'] },
-      { to: '/linhas', label: 'Linhas', icon: Smartphone },
       { to: '/etiquetas', label: 'Etiquetas', icon: QrCode, roles: ['Gestor', 'Técnico'] },
       { to: '/inventarios', label: 'Inventários', icon: ClipboardCheck, roles: ['Gestor', 'Técnico'] },
     ],
@@ -104,6 +103,12 @@ export const navGroups: NavGroup[] = [
       { to: '/charts', label: 'Indicadores', icon: DashboardIcon },
       { to: '/remove', label: 'Baixa de Ativos', icon: LixeiraIcon, roles: ['Gestor'] },
       { to: '/auditoria', label: 'Auditoria', icon: ScrollText, roles: ['Gestor'] },
+    ],
+  },
+  {
+    title: 'Telefonia',
+    items: [
+      { to: '/linhas', label: 'Linhas', icon: Smartphone },
     ],
   },
   {

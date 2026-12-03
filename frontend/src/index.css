@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Paleta Revalle. Os tons de status continuam reservados a sinais funcionais. */
+/* Paleta Revalle. Os tokens de status mantêm significado funcional. */
 
 @layer base {
   :root {
@@ -10,12 +10,12 @@
 
     --canvas: #F6FAFF;
     --surface: #FFFFFF;
-    --surface-alt: #EFF4FC;
+    --surface-alt: #EAF1FB;
     --border: #CEDDF1;
-    --border-strong: #9DB6D6;
+    --border-strong: #436FA8;
     --text-primary: #001D42;
-    --text-secondary: #174075;
-    --text-muted: #436FA8;
+    --text-secondary: #365474;
+    --text-muted: #4F6580;
 
     --background: var(--canvas);
     --foreground: var(--text-primary);
@@ -25,7 +25,7 @@
     --popover-foreground: var(--text-primary);
 
     --primary: #174075;
-    --primary-foreground: #FFFFFF;
+    --primary-foreground: #F6FAFF;
     --secondary: var(--surface-alt);
     --secondary-foreground: var(--text-primary);
     --muted: var(--surface-alt);
@@ -41,18 +41,18 @@
     --ring: #436FA8;
 
     --sidebar: #001D42;
-    --sidebar-foreground: #F6FAFF;
+    --sidebar-foreground: #CEDDF1;
     --sidebar-accent: #174075;
     --sidebar-accent-foreground: #F6FAFF;
     --sidebar-border: #436FA8;
 
-    /* Marca e tokens de destaque legados. */
-    --brand: #174075;
+    /* Marca: azul e destaque dourado. Os nomes dos tokens de destaque são usados pelos componentes. */
+    --brand: #436FA8;
     --brand-text: #174075;
     --brand-soft: #CEDDF1;
     --brand-soft-foreground: #001D42;
-    --lime: #B9FC01;
-    --lime-foreground: #111111;
+    --lime: #D9AD73;
+    --lime-foreground: #001D42;
 
     --radius-sm: 2px;
     --radius: 4px;
@@ -64,8 +64,8 @@
     /* Status — cor funcional por tom; texto e fundo com contraste AA */
     --status-available: #1F6F4A;
     --status-available-bg: #E9F1EC;
-    --status-loaned: #0131CD;
-    --status-loaned-bg: #E8EEFD;
+    --status-loaned: #174075;
+    --status-loaned-bg: #CEDDF1;
     --status-pending: #7A5E17;
     --status-pending-bg: #F4EEDD;
     --status-return: #53397E;
@@ -79,19 +79,19 @@
     --status-neutral: var(--text-secondary);
     --status-neutral-bg: var(--surface-alt);
 
-    /* Tokens translúcidos exclusivos da tela de login. */
+    /* Superfícies translúcidas do login. */
     /* Véu difuso de primary — glows de fundo, tile do logo, chip "Enterprise Core" */
-    --login-wash: rgba(1, 49, 205, 0.08);
+    --login-wash: rgba(23, 64, 117, 0.08);
     /* Véu ainda mais fraco — segundo glow ambiente, mais discreto */
-    --login-wash-soft: rgba(1, 49, 205, 0.04);
+    --login-wash-soft: rgba(23, 64, 117, 0.04);
     /* Borda fio-de-cabelo em primary — anéis decorativos, borda padrão de chip/tile/card */
-    --login-border: rgba(1, 49, 205, 0.18);
+    --login-border: rgba(23, 64, 117, 0.18);
     /* Borda mais forte em primary — estado hover/foco dos cards e badges */
-    --login-border-strong: rgba(1, 49, 205, 0.40);
+    --login-border-strong: rgba(23, 64, 117, 0.40);
     /* Superfície translúcida (para uso com backdrop-blur) — cards e chips de vidro */
     --login-glass: rgba(255, 255, 255, 0.72);
     /* Borda neutra translúcida — divisores de painel e contornos de card */
-    --login-divider: rgba(217, 217, 212, 0.7);
+    --login-divider: rgba(206, 221, 241, 0.7);
     /* Fundo translúcido de erro — alerta de credencial inválida */
     --login-danger-wash: rgba(163, 43, 43, 0.08);
     /* Borda translúcida de erro — contorno do alerta */
@@ -101,14 +101,14 @@
   .dark {
     color-scheme: dark;
 
-    --canvas: #001D42;
-    --surface: #0E305B;
-    --surface-alt: #174075;
-    --border: #355982;
+    --canvas: #050505;
+    --surface: #0B1728;
+    --surface-alt: #102D50;
+    --border: #294A6E;
     --border-strong: #436FA8;
     --text-primary: #F6FAFF;
     --text-secondary: #CEDDF1;
-    --text-muted: #A6BEDF;
+    --text-muted: #9CB2CD;
 
     --background: var(--canvas);
     --foreground: var(--text-primary);
@@ -117,8 +117,8 @@
     --popover: var(--surface);
     --popover-foreground: var(--text-primary);
 
-    --primary: #436FA8;
-    --primary-foreground: #FFFFFF;
+    --primary: #174075;
+    --primary-foreground: #F6FAFF;
     --secondary: var(--surface-alt);
     --secondary-foreground: var(--text-primary);
     --muted: var(--surface-alt);
@@ -131,10 +131,10 @@
 
     --input: var(--border);
     --chart-secondary: #8DAEE0;
-    --ring: #CEDDF1;
+    --ring: #D9AD73;
 
     --sidebar: #001D42;
-    --sidebar-foreground: #F6FAFF;
+    --sidebar-foreground: #CEDDF1;
     --sidebar-accent: #174075;
     --sidebar-accent-foreground: #F6FAFF;
     --sidebar-border: #436FA8;
@@ -145,13 +145,13 @@
     --brand-text: #CEDDF1;
     --brand-soft: #174075;
     --brand-soft-foreground: #F6FAFF;
-    --lime: #B9FC01;
-    --lime-foreground: #111111;
+    --lime: #D9AD73;
+    --lime-foreground: #001D42;
 
     --status-available: #6FBF93;
     --status-available-bg: #12261C;
-    --status-loaned: #9DB1FF;
-    --status-loaned-bg: #0D1B4D;
+    --status-loaned: #CEDDF1;
+    --status-loaned-bg: #174075;
     --status-pending: #D4B468;
     --status-pending-bg: #2A2212;
     --status-return: #AE96D9;
@@ -166,12 +166,12 @@
     --status-neutral-bg: var(--surface-alt);
 
     /* Ver comentário completo em :root — mesmos papéis; véus mais opacos e bordas em azul claro para aparecer sobre o preto */
-    --login-wash: rgba(1, 49, 205, 0.32);
-    --login-wash-soft: rgba(1, 49, 205, 0.16);
-    --login-border: rgba(125, 151, 255, 0.24);
-    --login-border-strong: rgba(125, 151, 255, 0.50);
-    --login-glass: rgba(12, 12, 12, 0.72);
-    --login-divider: rgba(39, 39, 39, 0.7);
+    --login-wash: rgba(23, 64, 117, 0.32);
+    --login-wash-soft: rgba(23, 64, 117, 0.16);
+    --login-border: rgba(206, 221, 241, 0.24);
+    --login-border-strong: rgba(206, 221, 241, 0.50);
+    --login-glass: rgba(0, 29, 66, 0.72);
+    --login-divider: rgba(67, 111, 168, 0.7);
     --login-danger-wash: rgba(228, 160, 160, 0.12);
     --login-danger-border: rgba(228, 160, 160, 0.32);
   }

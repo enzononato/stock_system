@@ -99,19 +99,19 @@ describe('tokens de design', () => {
   it('define a paleta azul Revalle no modo claro', () => {
     expect(css).toContain('--canvas: #F6FAFF')
     expect(css).toContain('--surface: #FFFFFF')
-    expect(css).toContain('--surface-alt: #EFF4FC')
+    expect(css).toContain('--surface-alt: #EAF1FB')
     expect(css).toContain('--border: #CEDDF1')
-    expect(css).toContain('--border-strong: #9DB6D6')
+    expect(css).toContain('--border-strong: #436FA8')
     expect(css).toContain('--text-primary: #001D42')
     expect(css).toContain('--primary: #174075')
-    expect(css).toContain('--lime: #B9FC01')
+    expect(css).toContain('--lime: #D9AD73')
   })
 
   it('define a paleta do modo escuro', () => {
-    expect(css).toContain('--canvas: #001D42')
-    expect(css).toContain('--surface: #0E305B')
+    expect(css).toContain('--canvas: #050505')
+    expect(css).toContain('--surface: #0B1728')
     expect(css).toContain('--text-primary: #F6FAFF')
-    expect(css).toContain('--ring: #CEDDF1')
+    expect(css).toContain('--ring: #D9AD73')
     expect(css).toContain('--brand-text: #CEDDF1')
   })
 
@@ -122,7 +122,7 @@ describe('tokens de design', () => {
     expect(css).toContain('--radius-lg: 8px')
   })
 
-  it('mantém os tokens de status (cor funcional) além da marca azul e do destaque lime', () => {
+  it('mantém os tokens de status (cor funcional) além da marca azul e do destaque dourado', () => {
     expect(css).toContain('--status-available')
     expect(css).toContain('--status-loaned')
     expect(css).toContain('--status-pending')
