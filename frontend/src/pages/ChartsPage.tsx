@@ -75,20 +75,18 @@ function mensagem403Unidade(error: unknown): string | undefined {
  * --text-secondary (index.css), então lemos os tokens de base.
  */
 function corDoToken(nome: string, alternativa: string): string {
-  if (typeof window === 'undefined') return alternativa
-  const valor = getComputedStyle(document.documentElement).getPropertyValue(nome).trim()
-  return valor || alternativa
+  return "var(" + nome + ", " + alternativa + ")"
 }
 
 const CORES_GRAFICO = {
   /** Linha e pontos da série principal (azul da marca, legível nos dois temas). */
-  serie1: () => corDoToken('--brand-text', '#0131CD'),
+  serie1: () => 'var(--brand-text)',
   /** Linha e pontos da série secundária (equivale a --muted-foreground). */
-  serie2: () => corDoToken('--text-secondary', '#5F5F5A'),
+  serie2: () => 'var(--wave-return)',
   /** Degradê sob a série de empréstimos do gráfico principal. */
-  degradePrimario: () => corDoToken('--brand-text', '#0131CD'),
+  degradePrimario: () => 'var(--brand-text)',
   /** Degradê sob a série de devoluções do gráfico principal. */
-  degradeSecundario: () => corDoToken('--text-muted', '#85857E'),
+  degradeSecundario: () => 'var(--wave-return)',
   grade: () => corDoToken('--border', '#D9D9D4'),
   eixo: () => corDoToken('--text-secondary', '#5F5F5A'),
 }
@@ -122,21 +120,6 @@ interface PontoSemana {
 }
 
 export default function ChartsPage() {
-  // Assina o contexto de tema para que esta página re-renderize quando o
-  // usuário alterna claro/escuro. Sem isso, CORES_GRAFICO/corDoToken (que
-  // leem getComputedStyle no momento do render) nunca seriam chamados de
-  // novo, e os gráficos ficariam com a paleta do tema anterior até algo
-  // não relacionado forçar um re-render (ex.: "Aplicar Filtro").
-  //
-  // NÃO REMOVA esta chamada mesmo que pareça "não usada": o valor de retorno
-  // não é lido em lugar nenhum (por isso não é desestruturado), mas a
-  // CHAMADA de useTheme() é o que registra a assinatura ao contexto —
-  // é ela quem dispara o re-render. tsconfig.json tem noUnusedLocals:false
-  // e o projeto não tem eslint, então nada aqui acusaria erro de build se
-  // esta linha for apagada numa limpeza de "variável não usada": tsc, os
-  // testes e o vite build continuariam verdes, e os gráficos simplesmente
-  // parariam de acompanhar a troca de tema silenciosamente (nenhum teste
-  // cobre ChartsPage, e o jsdom não calcula CSS mesmo que cobrisse).
   useTheme()
 
   const { hasRole } = useAuth()
@@ -432,7 +415,7 @@ export default function ChartsPage() {
           <div className="min-w-0 overflow-x-auto">
             <div className="min-w-[540px]">
               <ResponsiveContainer width="100%" height={320}>
-                <AreaChart data={loansChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <AreaChart accessibilityLayer data={loansChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="gradEmp" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor={CORES_GRAFICO.degradePrimario()} stopOpacity={0.25} />
@@ -458,21 +441,21 @@ export default function ChartsPage() {
                   />
                   <Tooltip contentStyle={tooltip} />
                   <Area
-                    type="monotone"
+                    type="monotone" isAnimationActive={false}
                     dataKey="Empréstimos"
                     stroke={CORES_GRAFICO.serie1()}
-                    strokeWidth={2}
+                    strokeWidth={2.75}
                     fill="url(#gradEmp)"
-                    dot={{ r: 2.5, fill: CORES_GRAFICO.serie1() }}
+                    dot={false}
                     activeDot={{ r: 4.5 }}
                   />
                   <Area
-                    type="monotone"
+                    type="monotone" isAnimationActive={false}
                     dataKey="Devoluções"
-                    stroke={CORES_GRAFICO.serie2()}
-                    strokeWidth={2}
+                    stroke={CORES_GRAFICO.serie2()} strokeDasharray="7 4"
+                    strokeWidth={2.75}
                     fill="url(#gradDev)"
-                    dot={{ r: 2.5, fill: CORES_GRAFICO.serie2() }}
+                    dot={false}
                     activeDot={{ r: 4.5 }}
                   />
                 </AreaChart>
@@ -485,7 +468,7 @@ export default function ChartsPage() {
                   <span className="text-foreground font-medium">Empréstimos</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-5 h-1 rounded bg-muted-foreground" />
+                  <div className="w-5 border-t-[3px] border-dashed border-[color:var(--wave-return)]" />
                   <span className="text-muted-foreground">Devoluções</span>
                 </div>
               </div>
@@ -515,7 +498,7 @@ export default function ChartsPage() {
             <div className="overflow-x-auto">
               <div className="min-w-[300px]">
                 <ResponsiveContainer width="100%" height={230}>
-                  <AreaChart data={regChartData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
+                  <AreaChart accessibilityLayer data={regChartData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
                     <defs>
                       <linearGradient id="gradCad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor={CORES_GRAFICO.serie1()} stopOpacity={0.22} />
@@ -537,12 +520,12 @@ export default function ChartsPage() {
                     />
                     <Tooltip contentStyle={tooltip} />
                     <Area
-                      type="monotone"
+                      type="monotone" isAnimationActive={false}
                       dataKey="Cadastros"
                       stroke={CORES_GRAFICO.serie1()}
-                      strokeWidth={2}
+                      strokeWidth={2.75}
                       fill="url(#gradCad)"
-                      dot={{ r: 2.5, fill: CORES_GRAFICO.serie1() }}
+                      dot={false}
                       activeDot={{ r: 4.5 }}
                     />
                   </AreaChart>
@@ -569,7 +552,7 @@ export default function ChartsPage() {
             <EmptyState title="Nenhum dado disponível para este período." />
           ) : (
             <ResponsiveContainer width="100%" height={230}>
-              <AreaChart data={weekdayChartData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
+              <AreaChart accessibilityLayer data={weekdayChartData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gradSem" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor={CORES_GRAFICO.serie1()} stopOpacity={0.2} />
@@ -591,12 +574,12 @@ export default function ChartsPage() {
                 />
                 <Tooltip contentStyle={tooltip} />
                 <Area
-                  type="monotone"
+                  type="monotone" isAnimationActive={false}
                   dataKey="Empréstimos"
                   stroke={CORES_GRAFICO.serie1()}
-                  strokeWidth={2}
+                  strokeWidth={2.75}
                   fill="url(#gradSem)"
-                  dot={{ r: 2.5, fill: CORES_GRAFICO.serie1() }}
+                  dot={false}
                   activeDot={{ r: 4.5 }}
                 />
               </AreaChart>

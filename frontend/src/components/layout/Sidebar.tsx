@@ -56,7 +56,7 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
           <img
             src="/logo-revalle.png"
             alt="Revalle"
-            className="h-14 w-auto max-w-[205px] object-contain transition-transform duration-200 group-hover:scale-[1.02]"
+            className="brightness-0 invert h-10 w-auto max-w-[205px] object-contain transition-transform duration-200 group-hover:scale-[1.02]"
           />
         </div>
         <div>

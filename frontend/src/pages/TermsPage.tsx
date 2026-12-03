@@ -139,7 +139,7 @@ export default function TermsPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-border border-l-4 border-l-lime bg-surface p-4 sm:p-5 sm:flex-wrap [overflow-wrap:anywhere]">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">

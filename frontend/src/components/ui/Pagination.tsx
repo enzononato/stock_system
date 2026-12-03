@@ -57,7 +57,7 @@ export function Pagination({
               aria-label="Itens por página"
               value={pageSize}
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="h-8 rounded border border-input bg-surface-alt px-2 text-sm text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+              className="ui-field h-9 rounded-md border border-input bg-surface-alt px-2 text-sm text-foreground focus-visible:ring-1 focus-visible:ring-ring"
             >
               {pageSizeOptions.map((o) => (
                 <option key={o} value={o}>
@@ -110,7 +110,7 @@ export function Pagination({
                 confirmGoTo()
               }
             }}
-            className="h-8 w-20 rounded border border-input bg-surface-alt px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            className="ui-field h-9 w-20 rounded-md border border-input bg-surface-alt px-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
           />
           <Button type="button" variant="outline" size="sm" aria-label="Ir" onClick={confirmGoTo}>
             Ir

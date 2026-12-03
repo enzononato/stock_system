@@ -106,7 +106,7 @@ export default function AcessoEventoDetailPage() {
         Voltar aos eventos
       </Link>
 
-      <header className="space-y-2 border-b border-border pb-4">
+      <header className="space-y-2 rounded-lg border border-border border-l-4 border-l-lime bg-surface p-4 sm:p-5 sm:flex-wrap [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">{ROTULO_TIPO_EVENTO[evento.tipo]}</h1>
           <StatusPill status={situacao.label} tone={situacao.tone} />

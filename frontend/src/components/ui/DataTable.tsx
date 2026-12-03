@@ -149,7 +149,7 @@ export function DataTable<TData>({
       <div className="surface-panel overflow-hidden">
         {/* overflow-x-auto fica só ao redor de <table> — preserva a correção
             anterior de tabela larga rolar sem arrastar busca/paginação para fora da tela. */}
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto focus-visible:outline-offset-[-2px]" role="region" aria-label="Tabela de resultados" tabIndex={0}>
           <table className="w-full text-sm">
             <thead className="bg-surface-alt border-b border-border">
               {table.getHeaderGroups().map((headerGroup) => (

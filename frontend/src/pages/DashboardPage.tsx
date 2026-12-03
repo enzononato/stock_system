@@ -45,20 +45,14 @@ interface PontoDia {
   Devoluções: number
 }
 
-/**
- * Mesma leitura de cor por token CSS usada em ChartsPage: recharts recebe cor
- * via prop (fill/stroke), não por classe Tailwind, então é preciso resolver o
- * valor computado da custom property em vez de vincular uma classe.
- */
+// A referência CSS acompanha a troca de tema sem capturar a cor anterior.
 function corDoToken(nome: string, alternativa: string): string {
-  if (typeof window === 'undefined') return alternativa
-  const valor = getComputedStyle(document.documentElement).getPropertyValue(nome).trim()
-  return valor || alternativa
+  return "var(" + nome + ", " + alternativa + ")"
 }
 
 const CORES_GRAFICO = {
-  serie1: () => corDoToken('--brand-text', '#174075'),
-  serie2: () => corDoToken('--chart-secondary', '#436FA8'),
+  serie1: () => 'var(--brand-text)',
+  serie2: () => 'var(--wave-return)',
   grade: () => corDoToken('--border', '#D9D9D4'),
   eixo: () => corDoToken('--text-secondary', '#5F5F5A'),
 }
@@ -110,10 +104,6 @@ const LINKS_RAPIDOS: LinkRapido[] = [
 ]
 
 export default function DashboardPage() {
-  // Assina o tema só para re-renderizar quando o usuário troca claro/escuro —
-  // mesmo mecanismo do ChartsPage. Sem isto o gráfico de área congelaria na
-  // paleta anterior: corDoToken() só é chamado de novo dentro de um render, e
-  // nada mais aqui dispararia um quando o tema muda sozinho.
   useTheme()
 
   const { hasRole } = useAuth()
@@ -325,7 +315,7 @@ export default function DashboardPage() {
                 <span className="size-2 rounded-full bg-[var(--brand-text)]" /> Empréstimos
               </span>
               <span className="flex items-center gap-1 text-muted-foreground">
-                <span className="size-2 rounded-full bg-[var(--chart-secondary)]" /> Devoluções
+                <span className="w-5 border-t-[3px] border-dashed border-[color:var(--wave-return)]" /> Devoluções
               </span>
             </div>
           </div>
@@ -346,7 +336,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
+                <AreaChart accessibilityLayer data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
                   {/* Degradê vertical sob cada linha; as cores vêm de corDoToken
                       para acompanhar a troca de tema (ver useTheme acima). */}
                   <defs>
@@ -384,17 +374,17 @@ export default function DashboardPage() {
                     }}
                   />
                   <Area
-                    type="monotone"
+                    type="monotone" isAnimationActive={false}
                     dataKey="Empréstimos"
                     stroke={CORES_GRAFICO.serie1()}
-                    strokeWidth={2}
+                    strokeWidth={2.75}
                     fill="url(#colorEmp)"
                   />
                   <Area
-                    type="monotone"
+                    type="monotone" isAnimationActive={false}
                     dataKey="Devoluções"
-                    stroke={CORES_GRAFICO.serie2()}
-                    strokeWidth={2}
+                    stroke={CORES_GRAFICO.serie2()} strokeDasharray="7 4"
+                    strokeWidth={2.75}
                     fill="url(#colorDev)"
                   />
                 </AreaChart>

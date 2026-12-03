@@ -369,7 +369,7 @@ export default function RegisterItemPage({ mode }: Props) {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-border border-l-4 border-l-lime bg-surface p-4 sm:p-5 sm:flex-wrap [overflow-wrap:anywhere]">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
@@ -394,7 +394,7 @@ export default function RegisterItemPage({ mode }: Props) {
         <div className="flex flex-wrap items-center gap-2 self-start">
           {mode === 'create' && (
             <Button
-              variant="outline"
+              variant="default"
               size="sm"
               onClick={() => void navigate('/register/coletor')}
             >
@@ -429,7 +429,7 @@ export default function RegisterItemPage({ mode }: Props) {
         {/* Bloco 1: Informações Gerais */}
         <div className="space-y-4">
           <div className="border-b border-border pb-2">
-            <h2 className="text-body font-semibold text-foreground">1. Identificação Geral</h2>
+            <h2 className="text-lg tracking-tight font-semibold text-brand-text">1. Identificação Geral</h2>
             <p className="text-caption text-muted-foreground">Tipo de ativo, fabricante e modelo comercial.</p>
           </div>
 
@@ -493,7 +493,7 @@ export default function RegisterItemPage({ mode }: Props) {
         {/* Bloco 2: Lotação & Origem */}
         <div className="space-y-4 pt-2">
           <div className="border-b border-border pb-2">
-            <h2 className="text-body font-semibold text-foreground">2. Lotação e Dados de Origem</h2>
+            <h2 className="text-lg tracking-tight font-semibold text-brand-text">2. Lotação e Dados de Origem</h2>
             <p className="text-caption text-muted-foreground">Revenda responsável, local, nota fiscal e fornecedor.</p>
           </div>
 
@@ -600,7 +600,7 @@ export default function RegisterItemPage({ mode }: Props) {
         {/* Bloco 3: Compra e garantia */}
         <div className="space-y-4 border-t border-border pt-4">
           <div className="border-b border-border pb-2">
-            <h2 className="text-body font-semibold text-foreground">3. Compra e garantia</h2>
+            <h2 className="text-lg tracking-tight font-semibold text-brand-text">3. Compra e garantia</h2>
             <p className="text-caption text-muted-foreground">
               Valor, data da compra, fim da garantia e a nota fiscal digitalizada (opcionais).
             </p>
@@ -674,7 +674,7 @@ export default function RegisterItemPage({ mode }: Props) {
         {tipo && (
           <div className="space-y-4 border-t border-border pt-4">
             <div className="border-b border-border pb-2">
-              <h2 className="text-body font-semibold text-foreground">
+              <h2 className="text-lg tracking-tight font-semibold text-brand-text">
                 4. Informações Específicas — {tipo}
               </h2>
               <p className="text-caption text-muted-foreground">

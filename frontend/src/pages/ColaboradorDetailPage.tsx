@@ -75,7 +75,7 @@ export default function ColaboradorDetailPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       {voltar}
 
-      <header className="space-y-1 border-b border-border pb-4">
+      <header className="space-y-1 rounded-lg border border-border border-l-4 border-l-lime bg-surface p-4 sm:p-5 sm:flex-wrap [overflow-wrap:anywhere]">
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill status={situacao?.label ?? colaborador.situacao} tone={situacao?.tone ?? 'neutral'} />
           {unidade && <span className="text-caption font-medium text-muted-foreground">{unidade}</span>}

@@ -52,6 +52,19 @@ describe('CommandPalette', () => {
     expect(screen.getByRole('dialog', { name: 'Paleta de comandos' })).toBeInTheDocument()
   })
 
+  it('mantém o foco dentro da busca e permite fechar pelo botão', () => {
+    render(<Harness initialOpen />)
+    const campo = screen.getByRole('textbox')
+    const fechar = screen.getByRole('button', { name: 'Fechar busca' })
+    campo.focus()
+    fireEvent.keyDown(campo, { key: 'Tab' })
+    expect(fechar).toHaveFocus()
+    fireEvent.keyDown(fechar, { key: 'Tab' })
+    expect(campo).toHaveFocus()
+    fireEvent.click(fechar)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('Escape fecha a paleta', () => {
     render(<Harness initialOpen />)
     expect(screen.getByRole('dialog', { name: 'Paleta de comandos' })).toBeInTheDocument()

@@ -26,13 +26,13 @@ export function PageHeader({ eyebrow, eyebrowDetail, title, description, actions
   return (
     <div
       className={cn(
-        'flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4',
+        'flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:flex-wrap rounded-lg border border-border border-l-4 border-l-lime bg-surface p-4 sm:p-5',
         className
       )}
     >
-      <div>
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         {eyebrow && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-caption font-semibold uppercase tracking-wider text-brand-text">
               {eyebrow}
             </span>
@@ -44,10 +44,10 @@ export function PageHeader({ eyebrow, eyebrowDetail, title, description, actions
             )}
           </div>
         )}
-        <h1 className="text-heading font-semibold tracking-tight text-foreground mt-0.5">{title}</h1>
+        <h1 className="text-2xl lg:text-[1.75rem] leading-tight text-balance font-semibold tracking-tight text-foreground mt-0.5">{title}</h1>
         {description && <p className="text-body-sm text-muted-foreground mt-1">{description}</p>}
       </div>
-      {actions && <div className="flex items-center gap-3">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
     </div>
   )
 }
@@ -68,12 +68,12 @@ interface PanelHeaderProps {
  */
 export function PanelHeader({ title, description, actions, className }: PanelHeaderProps) {
   return (
-    <div className={cn('border-b border-border pb-2.5 flex items-center justify-between gap-3', className)}>
-      <div>
+    <div className={cn('border-b border-border pb-2.5 flex flex-wrap items-center justify-between gap-3', className)}>
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         <span className="text-caption font-semibold uppercase tracking-wider text-brand-text">{title}</span>
         {description && <p className="text-body-sm text-muted-foreground mt-1">{description}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 max-w-full">{actions}</div>}
     </div>
   )
 }

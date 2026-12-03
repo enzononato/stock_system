@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
-import { useNavigate } from 'react-router-dom'
-import { LogOut, Menu, Moon, Search, Sun } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { UserRound, LogOut, Menu, Moon, Search, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/lib/theme'
 
@@ -12,11 +12,7 @@ interface TopBarProps {
   onOpenCommandPalette: () => void
 }
 
-/**
- * Cabeçalho igual ao da origin/FT_STC: sem campo de busca nem breadcrumbs,
- * só o perfil (nome e papel), a troca de tema e o botão de sair, alinhados à
- * direita. É o ÚNICO lugar que mostra o perfil — a Sidebar não repete.
- */
+
 export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBarProps) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
@@ -35,7 +31,7 @@ export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBar
   }
 
   return (
-    <header className="h-14 bg-surface border-b border-border px-4 sm:px-6 flex items-center justify-between lg:justify-end gap-3 shrink-0 z-30">
+    <header className="h-16 bg-surface border-b border-border px-4 sm:px-6 flex items-center justify-between gap-1 sm:gap-3 shrink-0 z-30">
       {/* Abre a gaveta de navegação — só existe abaixo de lg, onde a sidebar fixa some */}
       <Button
         variant="ghost"
@@ -48,24 +44,27 @@ export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBar
       </Button>
 
       {user && (
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate max-w-[40vw] text-body-sm text-foreground">{user.email ?? user.username}</span>
-            <span className="hidden sm:inline text-[11px] text-muted-foreground font-mono uppercase">
-              {user.role}
-            </span>
-          </div>
-
+        <div className="flex flex-1 min-w-0 items-center gap-1 sm:gap-2">
           <Button
-            variant="ghost"
-            size="icon"
+            variant="outline"
             onClick={onOpenCommandPalette}
             aria-label="Buscar tela (Ctrl+K)"
             title="Buscar tela (Ctrl+K)"
-            className="text-muted-foreground hover:text-foreground"
+            className="mr-auto h-10 w-10 shrink-0 px-0 sm:w-56 sm:justify-start sm:px-3 lg:w-72 text-muted-foreground"
           >
-            <Search size={16} />
+            <Search aria-hidden />
+            <span className="hidden sm:inline">Buscar tela</span>
+            <kbd className="ml-auto hidden sm:inline rounded border border-border px-1.5 text-xs">Ctrl K</kbd>
           </Button>
+
+          <Link to="/perfil" aria-label="Abrir meu perfil" title="Meu perfil"
+            className="flex min-w-0 items-center gap-2 rounded-md p-1 hover:bg-surface-alt sm:mr-2 sm:pr-3">
+            <UserRound aria-hidden className="size-8 shrink-0 rounded-full bg-surface-alt p-1.5 text-brand-text" />
+            <span className="hidden min-w-0 sm:block">
+              <span className="block truncate max-w-[22vw] text-body-sm font-semibold">{user.email ?? user.username}</span>
+              <span className="block text-xs text-muted-foreground">{user.role}</span>
+            </span>
+          </Link>
 
           <Button
             variant="ghost"

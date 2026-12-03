@@ -91,15 +91,33 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     }
   }
 
+  useEffect(() => {
+    if (!open) return
+    const trigger = document.activeElement
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (open) document.getElementById("destination-" + activeIndex)?.scrollIntoView?.({ block: "nearest" })
+  }, [activeIndex, open, query])
+
   if (!open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 p-4 bg-black/50 select-none">
+    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:pt-[10dvh] bg-black/50 select-none">
       {/* Overlay — fecha ao clicar fora do painel */}
       <div className="absolute inset-0" aria-hidden="true" onClick={() => onOpenChange(false)} />
 
       <div
         role="dialog"
+        onKeyDown={(event) => {
+          if (event.key !== "Tab") return
+          event.preventDefault()
+          if (document.activeElement === inputRef.current) event.currentTarget.querySelector("button")?.focus()
+          else inputRef.current?.focus()
+        }}
         aria-modal="true"
         aria-label="Paleta de comandos"
         className="relative z-10 w-full max-w-lg surface-panel shadow-overlay overflow-hidden"
@@ -108,19 +126,21 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           <Search size={16} className="text-muted-foreground shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
+            aria-controls="destinations"
+            aria-activedescendant={results[activeIndex] ? "destination-" + activeIndex : undefined}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
             placeholder="Buscar uma tela do sistema..."
             aria-label="Buscar uma tela do sistema"
-            className="flex-1 bg-transparent text-body-sm text-foreground placeholder:text-muted-foreground outline-none"
+            className="min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-muted-foreground outline-none"
           />
-          <kbd className="hidden sm:inline-flex text-[10px] font-mono text-muted-foreground border border-border rounded-sm px-1.5 py-0.5 shrink-0">
+          <button type="button" aria-label="Fechar busca" onClick={() => onOpenChange(false)} className="min-h-8 inline-flex items-center text-[10px] font-mono text-muted-foreground border border-border rounded-sm px-1.5 py-0.5 shrink-0">
             Esc
-          </kbd>
+          </button>
         </div>
 
-        <ul role="listbox" aria-label="Destinos de navegação" className="max-h-80 overflow-y-auto py-1.5">
+        <ul id="destinations" role="listbox" aria-label="Destinos de navegação" className="max-h-[min(24rem,75dvh)] overflow-y-auto py-1.5">
           {results.length === 0 && (
             <li className="px-3.5 py-6 text-center text-body-sm text-muted-foreground">
               Nenhum destino encontrado.
@@ -131,11 +151,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <button
                 type="button"
                 role="option"
+                tabIndex={-1}
+                id={"destination-" + index}
                 aria-selected={index === activeIndex}
-                onMouseEnter={() => setActiveIndex(index)}
+                onMouseMove={() => setActiveIndex(index)}
                 onClick={() => handleSelect(item.to)}
                 className={cn(
-                  'flex w-full items-center gap-2.5 px-3.5 py-2 text-body-sm text-left transition-colors duration-micro',
+                  'flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-body-sm text-left transition-colors duration-micro',
                   index === activeIndex
                     ? 'bg-brand-soft text-brand-soft-foreground'
                     : 'text-muted-foreground hover:bg-surface-alt hover:text-foreground'

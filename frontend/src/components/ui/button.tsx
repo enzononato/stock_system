@@ -5,25 +5,25 @@ import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded text-sm font-medium transition-colors duration-micro focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 select-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-2 ui-action whitespace-nowrap rounded-md text-sm font-semibold transition-colors duration-micro focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 select-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:opacity-90',
+        default: 'bg-primary text-primary-foreground hover:bg-[#23558F] active:bg-[#001D42] dark:ring-1 dark:ring-inset dark:ring-border-strong',
         // Mantida por compatibilidade: várias páginas pedem "gradient".
         // No design monocromático não há gradiente, então renderiza como default.
-        gradient: 'bg-primary text-primary-foreground hover:opacity-90',
+        gradient: 'bg-primary text-primary-foreground hover:bg-[#23558F] active:bg-[#001D42] dark:ring-1 dark:ring-inset dark:ring-border-strong',
         destructive: 'bg-destructive text-destructive-foreground hover:opacity-90',
-        outline: 'border border-border bg-transparent text-foreground hover:bg-surface-alt',
+        outline: 'border border-border bg-surface text-foreground hover:border-border-strong hover:bg-surface-alt',
         secondary: 'bg-surface-alt text-foreground border border-border hover:border-border-strong',
         ghost: 'text-foreground hover:bg-surface-alt',
         link: 'text-foreground underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded px-3 text-xs',
-        lg: 'h-10 rounded px-6 text-sm',
-        icon: 'h-9 w-9',
+        default: 'h-10 px-4 py-2',
+        sm: 'h-8 px-3 text-xs',
+        lg: 'h-11 px-6 text-sm',
+        icon: 'ui-icon h-10 w-10',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

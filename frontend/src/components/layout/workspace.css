@@ -1,0 +1,32 @@
+#conteudo {
+  scrollbar-gutter: stable;
+  scroll-padding-block: 1rem;
+}
+#conteudo .surface-panel {
+  box-shadow: 0 2px 6px rgb(0 29 66 / 5%);
+}
+:where(#conteudo, [role="dialog"]) table { font-variant-numeric: tabular-nums; }
+:where(#conteudo, [role="dialog"]) thead { background-color: var(--surface-alt); }
+:where(#conteudo, [role="dialog"]) tbody tr:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.ui-field[aria-invalid="true"] { border-color: var(--destructive); }
+.ui-action:focus-visible, .ui-field:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (max-width: 639px), (pointer: coarse) {
+  .ui-action, .ui-field, [role="tab"], [role="option"] { min-height: 44px; }
+  .ui-icon { min-width: 44px; }
+  .ui-action:not(.ui-icon) { white-space: normal; height: auto; max-width: 100%; }
+  .ui-field, #conteudo textarea { font-size: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-action, .ui-field, [role="dialog"], [role="alertdialog"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+:root { --wave-return: #946020; }
+.dark { --wave-return: var(--lime); }
