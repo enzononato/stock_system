@@ -15,7 +15,7 @@ export function IndicadoresPainel({ resumo }: { resumo: ResumoPainel }) {
   return (
     <section
       aria-label="Indicadores"
-      className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 md:grid-cols-4 2xl:grid-cols-7 [&>div]:min-w-0 [&>div]:rounded-lg [&>div]:border [&>div]:bg-surface [&>div]:p-4 [&>div>div]:flex-wrap"
+      className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-border bg-border min-[360px]:grid-cols-2 md:grid-cols-4 2xl:grid-cols-7 [&>div]:min-w-0 [&>div]:bg-surface [&>div]:p-4 [&>div:first-child]:bg-brand-soft [&>div>div]:flex-wrap"
     >
       <StatBlock label="Equipamentos" value={total} hint="ativos cadastrados" />
       <StatBlock label="Disponíveis" value={disponiveis} hint={`${pct}% do total`} />

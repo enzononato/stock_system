@@ -194,10 +194,10 @@ export default function DashboardPage() {
   const resumo = resumoQuery.data
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
         title="Painel"
-        className="items-start sm:flex-wrap"
+        className="items-start rounded-lg border border-border border-l-4 border-l-lime bg-surface p-4 sm:flex-wrap sm:p-5"
         description={resumo ? `Atualizado em ${formatDateTime(resumo.gerado_em)}` : undefined}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -421,12 +421,12 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="space-y-2">
+          <div className="divide-y divide-border">
             {linksVisiveis.map(({ to, label, description, icon: Icon }) => (
               <Link
                 key={to}
                 to={to}
-                className="flex items-center justify-between gap-3 p-3 rounded border border-border hover:bg-surface-alt transition-colors group"
+                className="group flex min-h-12 items-center justify-between gap-3 px-2 py-2.5 transition-colors hover:bg-surface-alt focus-visible:bg-surface-alt"
               >
                 <div className="flex items-center gap-2.5">
                   <Icon className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
