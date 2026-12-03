@@ -552,6 +552,11 @@ export default function RegisterItemPage({ mode }: Props) {
                 placeholder="Nome da fornecedora"
                 className="h-9"
               />
+              {mode === 'create' && fornecedor && fornecedor === estadoColetor?.campos.fornecedor && (
+                <p className="text-caption text-muted-foreground">
+                  Sugerido pelo histórico de equipamentos da mesma marca e modelo.
+                </p>
+              )}
             </div>
           </div>
 

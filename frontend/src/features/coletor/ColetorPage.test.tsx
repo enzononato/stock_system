@@ -24,7 +24,7 @@ const COMANDO =
 
 const CAMPOS = { brand: 'Dell', model: 'Latitude 3420', serial: 'ABC123' }
 
-function mockCriar(onPost?: () => void) {
+function mockCriar(onPost?: () => void, urlColetorLocal?: string) {
   let n = 0
   server.use(
     http.post('/api/coletor', () => {
@@ -34,6 +34,7 @@ function mockCriar(onPost?: () => void) {
         {
           id: n,
           comando: COMANDO,
+          url_coletor_local: urlColetorLocal,
           url_arquivo: '/api/coletor/abc123/coletor.cmd',
           expira_em: '2026-11-20T15:00:00Z',
         },
@@ -89,6 +90,20 @@ const ativa = {
 }
 
 describe('ColetorPage', () => {
+  it('prioriza o aplicativo e permite renovar o código durante a espera', async () => {
+    const criou = vi.fn()
+    const url = 'stocksystem://coletar/abc123'
+    mockCriar(criou, url)
+    mockAndamento({ status: 'aguardando' })
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(await screen.findByRole('link', { name: 'Preencher dados desta máquina' })).toHaveAttribute('href', url)
+    expect(screen.getByText('Opções manuais de coleta').closest('details')).not.toHaveAttribute('open')
+    await user.click(screen.getByRole('button', { name: 'Gerar outro código' }))
+    await waitFor(() => expect(criou).toHaveBeenCalledTimes(2))
+  })
+
   it('mostra o comando e copia', async () => {
     mockCriar()
     mockAndamento({ status: 'aguardando' })

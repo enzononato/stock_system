@@ -62,7 +62,10 @@ export default function ColetorPage() {
     enabled: coletaId !== undefined,
     gcTime: 0,
     retry: false,
-    refetchInterval: (query) => (query.state.data?.status === 'aguardando' ? INTERVALO_CONSULTA_MS : false),
+    refetchInterval: (query) =>
+      query.state.status === 'success' && query.state.data?.status === 'aguardando'
+        ? INTERVALO_CONSULTA_MS
+        : false,
   })
 
   const dados = andamento.data
@@ -179,38 +182,47 @@ export default function ColetorPage() {
             <a href={coleta.data.url_coletor_local}>Preencher dados desta máquina</a>
           </Button>
         )}
-        <p className="text-sm text-muted-foreground">
-          Se o navegador pedir, confirme a abertura do coletor instalado pela TI.
-        </p>
-        <p className="text-sm text-foreground">
-          Aperte <strong>Windows + R</strong>, cole com <strong>Ctrl+V</strong> e dê <strong>Enter</strong>.
-        </p>
-        <textarea
-          ref={campoComando}
-          readOnly
-          rows={4}
-          aria-label="Comando para colar no Executar"
-          value={coleta.data.comando}
-          onFocus={(e) => e.currentTarget.select()}
-          className="w-full resize-none rounded border border-input bg-surface-alt p-3 font-mono text-xs text-foreground focus-visible:ring-1 focus-visible:ring-ring"
-        />
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => void copiar()}>
-            <Copy /> Copiar comando
-          </Button>
-          {/* Região viva sempre montada: leitores de tela só anunciam texto que muda dentro dela. */}
-          <span role="status" className="text-sm text-muted-foreground">
-            {aviso}
-          </span>
-        </div>
-        <p className="text-sm text-muted-foreground">⏳ Aguardando os dados da máquina…</p>
-        <a
-          href={coleta.data.url_arquivo}
-          download
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
-        >
-          <Download className="size-3.5" /> Baixar o coletor
-        </a>
+        {coleta.data.url_coletor_local && (
+          <p className="text-sm text-muted-foreground">
+            Confirme a abertura se o navegador pedir. Se nada abrir, verifique com a TI se o coletor
+            está instalado neste computador.
+          </p>
+        )}
+        <details open={coleta.data.url_coletor_local ? undefined : true}>
+          <summary className="cursor-pointer text-sm font-medium">Opções manuais de coleta</summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-sm text-foreground">
+              Aperte <strong>Windows + R</strong>, cole com <strong>Ctrl+V</strong> e dê <strong>Enter</strong>.
+            </p>
+            <textarea
+              ref={campoComando}
+              readOnly
+              rows={4}
+              aria-label="Comando para colar no Executar"
+              value={coleta.data.comando}
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full resize-none rounded border border-input bg-surface-alt p-3 font-mono text-xs text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button onClick={() => void copiar()}>
+                <Copy /> Copiar comando
+              </Button>
+              {/* Região viva sempre montada: leitores de tela só anunciam texto que muda dentro dela. */}
+              <span role="status" className="text-sm text-muted-foreground">
+                {aviso}
+              </span>
+            </div>
+            <a
+              href={coleta.data.url_arquivo}
+              download
+              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            >
+              <Download className="size-3.5" /> Baixar o coletor
+            </a>
+          </div>
+        </details>
+        <p aria-live="polite" className="text-sm text-muted-foreground">⏳ Aguardando os dados da máquina…</p>
+        <Button variant="outline" size="sm" onClick={gerarNovo}>Gerar outro código</Button>
       </div>
     )
   }
