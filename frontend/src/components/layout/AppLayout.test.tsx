@@ -43,21 +43,21 @@ describe('AppLayout', () => {
     liberarLogout()
   })
 
-  it('item ativo da navegação usa o destaque verde-limão', () => {
+  it('item ativo da navegação usa o destaque azul com marcador dourado', () => {
     renderLayout()
-    expect(screen.getAllByRole('link', { name: 'Estoque' })[0]).toHaveClass('bg-lime', 'text-lime-foreground')
+    expect(screen.getAllByRole('link', { name: 'Estoque' })[0]).toHaveClass('bg-sidebar-accent', 'shadow-[inset_3px_0_var(--lime)]')
   })
 
   it('em /register/coletor só "Cadastrar esta máquina" fica ativo, não "Cadastro"', () => {
     renderLayout('/register/coletor')
-    expect(screen.getAllByRole('link', { name: 'Cadastrar esta máquina' })[0]).toHaveClass('bg-lime')
-    expect(screen.getAllByRole('link', { name: 'Cadastro' })[0]).not.toHaveClass('bg-lime')
+    expect(screen.getAllByRole('link', { name: 'Cadastrar esta máquina' })[0]).toHaveAttribute('aria-current', 'page')
+    expect(screen.getAllByRole('link', { name: 'Cadastro' })[0]).not.toHaveAttribute('aria-current', 'page')
   })
 
   it('em /register "Cadastro" fica ativo', () => {
     renderLayout('/register')
-    expect(screen.getAllByRole('link', { name: 'Cadastro' })[0]).toHaveClass('bg-lime')
-    expect(screen.getAllByRole('link', { name: 'Cadastrar esta máquina' })[0]).not.toHaveClass('bg-lime')
+    expect(screen.getAllByRole('link', { name: 'Cadastro' })[0]).toHaveAttribute('aria-current', 'page')
+    expect(screen.getAllByRole('link', { name: 'Cadastrar esta máquina' })[0]).not.toHaveAttribute('aria-current', 'page')
   })
 
   it('gaveta abre como diálogo e fecha pelo botão', () => {

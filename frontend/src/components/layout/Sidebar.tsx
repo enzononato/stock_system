@@ -106,9 +106,9 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
                           // `group`: permite que os ícones animados (ver
                           // animated-sidebar-icons.css) disparem a animação a
                           // partir do hover/focus do item inteiro, não só do SVG.
-                          'group flex items-center gap-2.5 px-2.5 py-1.5 rounded text-body-sm transition-colors duration-micro',
+                          'group flex items-center gap-3 px-3 min-h-11 lg:min-h-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime rounded-md text-body-sm transition-colors duration-micro',
                           isActive
-                            ? 'bg-lime text-lime-foreground font-semibold'
+                            ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_3px_0_var(--lime)] font-semibold'
                             : 'text-sidebar-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent'
                         )
                       }

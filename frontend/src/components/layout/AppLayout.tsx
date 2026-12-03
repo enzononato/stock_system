@@ -72,8 +72,9 @@ export default function AppLayout() {
   if (!user) return <Navigate to="/login" replace />
 
   return (
-    <div className="flex h-screen bg-background text-foreground overflow-hidden font-sans">
+    <div className="flex h-dvh bg-background text-foreground overflow-hidden font-sans">
       {/* Sidebar fixa — só a partir de `lg` */}
+      <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-lime focus:text-lime-foreground focus:p-3">Pular para o conteúdo</a>
       <Sidebar className="hidden lg:flex" />
 
       {/* Gaveta mobile — some a partir de `lg`, sobre um overlay escurecido.
@@ -117,7 +118,7 @@ export default function AppLayout() {
           onOpenMobileNav={abrirGaveta}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
-        <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main id="conteudo" tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="page-container-dense">
             <Outlet />
           </div>
