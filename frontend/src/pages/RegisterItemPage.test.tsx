@@ -469,6 +469,25 @@ async function escolherRevenda(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('RegisterItemPage — dados do coletor', () => {
+  it('descarta a sugestão ao trocar o modelo e preserva fornecedor digitado', async () => {
+    const user = userEvent.setup()
+    mockBase()
+    renderPage({
+      pathname: '/register',
+      state: estadoColetor({ brand: 'Dell', model: 'Latitude 3420', fornecedor: 'Fornecedor A' }),
+    })
+
+    const fornecedor = await screen.findByLabelText('Fornecedor')
+    expect(fornecedor).toHaveValue('Fornecedor A')
+    expect(fornecedor).toHaveAccessibleDescription(/Sugerido pelo histórico/)
+    await user.clear(screen.getByLabelText(/Modelo/))
+    expect(fornecedor).toHaveValue('')
+    await user.type(fornecedor, 'Fornecedor B')
+    await user.clear(screen.getByLabelText(/Marca/))
+    expect(fornecedor).toHaveValue('Fornecedor B')
+    expect(fornecedor).not.toHaveAccessibleDescription()
+  })
+
   it('preenche o cadastro com os dados do coletor', async () => {
     mockBase()
     renderPage({

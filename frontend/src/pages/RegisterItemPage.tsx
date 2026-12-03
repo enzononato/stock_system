@@ -105,6 +105,9 @@ export default function RegisterItemPage({ mode }: Props) {
   const [localId, setLocalId] = useState<number | null>(null)
   const [notaFiscal, setNotaFiscal] = useState('')
   const [fornecedor, setFornecedor] = useState(() => (mode === 'create' ? estadoColetor?.campos.fornecedor ?? '' : ''))
+  const [fornecedorSugerido, setFornecedorSugerido] = useState(
+    () => mode === 'create' && Boolean(estadoColetor?.campos.fornecedor),
+  )
   const [dateRegistered, setDateRegistered] = useState(todayBr())
   const [valorCompra, setValorCompra] = useState('')
   const [dataCompra, setDataCompra] = useState('')
@@ -163,6 +166,7 @@ export default function RegisterItemPage({ mode }: Props) {
       setLocalId(existingItem.local_id ?? null)
       setNotaFiscal(existingItem.nota_fiscal ?? '')
       setFornecedor(existingItem.fornecedor ?? '')
+      setFornecedorSugerido(false)
       // Valor e datas só-dia: convertidos por texto (nunca por `new Date`, que desloca o dia).
       setValorCompra(formatMoedaInput(existingItem.valor_compra))
       setDataCompra(isoParaBR(existingItem.data_compra))
@@ -452,7 +456,13 @@ export default function RegisterItemPage({ mode }: Props) {
                 id="brand"
                 aria-describedby={descricaoMarcaColetor(estadoColetor ? marcados : undefined, 'brand')}
                 value={brand}
-                onChange={(e) => setBrand(e.target.value)}
+                onChange={(e) => {
+                  setBrand(e.target.value)
+                  if (fornecedorSugerido) {
+                    setFornecedor('')
+                    setFornecedorSugerido(false)
+                  }
+                }}
                 placeholder="Ex: Dell, Lenovo, HP"
                 required
                 className="h-9"
@@ -465,7 +475,13 @@ export default function RegisterItemPage({ mode }: Props) {
                 id="model"
                 aria-describedby={descricaoMarcaColetor(estadoColetor ? marcados : undefined, 'model')}
                 value={model}
-                onChange={(e) => setModel(e.target.value)}
+                onChange={(e) => {
+                  setModel(e.target.value)
+                  if (fornecedorSugerido) {
+                    setFornecedor('')
+                    setFornecedorSugerido(false)
+                  }
+                }}
                 placeholder="Ex: Latitude 3420"
                 required
                 className="h-9"
@@ -548,12 +564,16 @@ export default function RegisterItemPage({ mode }: Props) {
               <Input
                 id="fornecedor"
                 value={fornecedor}
-                onChange={(e) => setFornecedor(e.target.value)}
+                aria-describedby={fornecedorSugerido ? 'fornecedor-sugerido' : undefined}
+                onChange={(e) => {
+                  setFornecedor(e.target.value)
+                  setFornecedorSugerido(false)
+                }}
                 placeholder="Nome da fornecedora"
                 className="h-9"
               />
-              {mode === 'create' && fornecedor && fornecedor === estadoColetor?.campos.fornecedor && (
-                <p className="text-caption text-muted-foreground">
+              {fornecedorSugerido && (
+                <p id="fornecedor-sugerido" className="text-caption text-muted-foreground">
                   Sugerido pelo histórico de equipamentos da mesma marca e modelo.
                 </p>
               )}
