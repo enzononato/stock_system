@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { listEventos, type EventoResumo, type StatusEvento, type TipoEvento } from '@/api/acessos'
+import { MovimentacoesDialog } from '@/components/acessos/MovimentacoesDialog'
 import { EventoFormDialog } from '@/components/acessos/EventoFormDialog'
 import { ROTULO_TIPO_EVENTO, STATUS_EVENTO } from '@/components/acessos/rotulos'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -34,6 +35,7 @@ export default function AcessoEventosPage() {
   const [situacao, setSituacao] = useState<FiltroSituacao>('aberto')
   const [tipo, setTipo] = useState<TipoEvento | ''>('')
   const [busca, setBusca] = useState('')
+  const [movimentacoes, setMovimentacoes] = useState(false)
   const [formAberto, setFormAberto] = useState(false)
   const buscaAplicada = useDebouncedValue(busca.trim(), 300)
 
@@ -84,12 +86,17 @@ export default function AcessoEventosPage() {
         title="Eventos de acesso"
         description="Admissões, desligamentos e mudanças de função com as tarefas de criar e desativar acessos."
         actions={
+          <>
+          <Button variant="outline" onClick={() => setMovimentacoes(true)}>Movimentações</Button>
           <Button onClick={() => setFormAberto(true)}>
             <Plus aria-hidden="true" />
             Registrar evento
           </Button>
+          </>
         }
       />
+
+      <MovimentacoesDialog open={movimentacoes} onOpenChange={setMovimentacoes} />
 
       <div className="surface-panel flex flex-wrap items-end gap-3 p-3">
         <label className="flex flex-col gap-1 text-caption text-muted-foreground">

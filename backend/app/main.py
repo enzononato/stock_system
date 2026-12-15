@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.db.migrations import aplicar_pendentes, garantir_baseline
 from app.dependencies import limiter, get_inventory_db
 from app.services import scheduler
-from app.routers import acessos, acesso_eventos
+from app.routers import acessos, acesso_eventos, acesso_movimentacoes
 from app.routers import auth, users, items, peripherals, loans, documents, history, reports, constants, unidades, audit, colaboradores, locais
 from app.routers import linhas
 from app.routers import inventarios
@@ -213,6 +213,7 @@ app.include_router(inventarios.router)
 app.include_router(etiquetas.router)
 app.include_router(acessos.router)
 app.include_router(acesso_eventos.router)
+app.include_router(acesso_movimentacoes.router)
 app.include_router(manutencoes.router)
 app.include_router(termos.router)
 app.include_router(integracoes_revsign.router)
