@@ -118,8 +118,9 @@ def test_regras_do_colaborador_e_unidade(
     assert resp.json()["detail"] == "Unidade não encontrada ou inativa."
 
 
-def test_aprendiz_le_mas_nao_escreve(client_aprendiz, client_tecnico, nova_linha, dados_linha):
+def test_aprendiz_le_mas_nao_escreve(client_aprendiz, client_tecnico, nova_linha, dados_linha, vincular_unidade_aprendiz):
     linha = nova_linha()
+    vincular_unidade_aprendiz(linha["unidade_id"])
 
     assert client_aprendiz.get("/api/linhas").status_code == 200
     assert client_aprendiz.get(f"/api/linhas/{linha['id']}").status_code == 200

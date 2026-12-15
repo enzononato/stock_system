@@ -458,7 +458,7 @@ def test_leitura_exige_autenticacao_e_lista_aceita_qualquer_papel(client, client
     assert client.get("/api/colaboradores/sincronizacao").status_code == 401
     assert client.get("/api/colaboradores/999999").status_code == 401
     assert client.get(f"/api/colaboradores/cpf/{CPF_CARLOS}").status_code == 401
-    assert client_aprendiz.get("/api/colaboradores").status_code == 200
+    assert client_aprendiz.get("/api/colaboradores").status_code == 403
     assert client_aprendiz.get("/api/colaboradores/cargos").status_code == 200
 
 
@@ -485,11 +485,14 @@ def test_detalhe_e_consulta_por_cpf_exigem_gestor_ou_tecnico(
 
 @pytest.mark.integration
 def test_lista_para_jovem_aprendiz_mascara_cpf_e_omite_contatos(
-    client_gestor, client_tecnico, client_aprendiz
+    client_gestor, client_tecnico, client_aprendiz, criar_unidade, vincular_unidade_aprendiz
 ):
+    unidade = criar_unidade()
+    vincular_unidade_aprendiz(unidade["id"])
     client_gestor.post(
         "/api/colaboradores",
-        json={"cpf": CPF_OUTRO, "nome": "Carlos", "email": "c@x.com", "telefone": "74999990000"},
+        json={"cpf": CPF_OUTRO, "nome": "Carlos", "email": "c@x.com", "telefone": "74999990000",
+              "unidade_id": unidade["id"]},
     )
 
     for cliente in (client_gestor, client_tecnico):
@@ -1021,9 +1024,13 @@ def test_rotulo_nome_das_unidades_nao_mudou(client_gestor):
 
 @pytest.mark.integration
 def test_busca_por_cpf_so_para_gestor_ou_tecnico(
-    client_gestor, client_tecnico, client_aprendiz, executar_sql
+    client_gestor, client_tecnico, client_aprendiz, executar_sql, criar_unidade, vincular_unidade_aprendiz
 ):
-    criado = client_gestor.post("/api/colaboradores", json={"cpf": CPF_OUTRO, "nome": "Carlos"}).json()
+    unidade = criar_unidade()
+    vincular_unidade_aprendiz(unidade["id"])
+    criado = client_gestor.post("/api/colaboradores", json={
+        "cpf": CPF_OUTRO, "nome": "Carlos", "unidade_id": unidade["id"],
+    }).json()
     executar_sql("UPDATE colaboradores SET matricula='7788' WHERE id=%s", (criado["id"],))
     for cliente in (client_gestor, client_tecnico):
         assert cliente.get("/api/colaboradores", params={"busca": "456789"}).json()["total"] == 1

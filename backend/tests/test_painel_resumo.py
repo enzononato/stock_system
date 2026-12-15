@@ -130,7 +130,8 @@ def test_resumo_linhas_usa_relatorio_de_custo(client_gestor, nova_linha):
     assert linhas["por_unidade"][0]["custo_total"] == "80.00"
 
 
-def test_resumo_liberado_para_todos_os_papeis(client, client_aprendiz, client_tecnico):
+def test_resumo_liberado_para_todos_os_papeis(client, client_aprendiz, client_tecnico, criar_unidade, vincular_unidade_aprendiz):
+    vincular_unidade_aprendiz(criar_unidade()['id'])
     assert client_aprendiz.get("/api/painel/resumo").status_code == 200
     assert client_tecnico.get("/api/painel/resumo").status_code == 200
     assert client.get("/api/painel/resumo").status_code == 401

@@ -268,7 +268,7 @@ def test_permissoes_de_alteracao(client_aprendiz, nova_linha):
     assert resp.json()["detail"] == "Acesso restrito a Gestor ou Técnico."
     resp = client_aprendiz.post(f"/api/linhas/{linha['id']}/status", json={"status": "suspensa"})
     assert resp.status_code == 403
-    assert client_aprendiz.get(f"/api/linhas/{linha['id']}/eventos").status_code == 200
+    assert client_aprendiz.get(f"/api/linhas/{linha['id']}/eventos").status_code == 403
     resp = client_aprendiz.get("/api/linhas/999999/eventos")
     assert resp.status_code == 404
     assert resp.json()["detail"] == "Linha não encontrada."

@@ -54,7 +54,7 @@ class TestRbacItems:
         assert client.get("/api/items").json()["detail"] == MSG_SEM_TOKEN
         assert client_gestor.get("/api/items").status_code == 200
         assert client_tecnico.get("/api/items").status_code == 200
-        assert client_aprendiz.get("/api/items").status_code == 200
+        assert client_aprendiz.get("/api/items").status_code == 403
 
     def test_post_items_gestor_e_tecnico_200_aprendiz_403_anonimo_401(
         self, client, client_gestor, client_tecnico, client_aprendiz
@@ -207,7 +207,8 @@ class TestRbacRelatorios:
         assert client_aprendiz.get("/api/reports/monthly/export").status_code == 403
         assert client_gestor.get("/api/reports/monthly/export").status_code == 200
 
-    def test_charts_qualquer_role_autenticado(self, client, client_gestor, client_tecnico, client_aprendiz):
+    def test_charts_qualquer_role_autenticado(self, client, client_gestor, client_tecnico, client_aprendiz, criar_unidade, vincular_unidade_aprendiz):
+        vincular_unidade_aprendiz(criar_unidade()['id'])
         for c in (client_gestor, client_tecnico, client_aprendiz):
             assert c.get("/api/reports/charts/loans").status_code == 200
             assert c.get("/api/reports/charts/registrations").status_code == 200
@@ -217,8 +218,9 @@ class TestRbacRelatorios:
 class TestRbacPerifericos:
     def test_get_perifericos_qualquer_role_autenticado(self, client, client_gestor, client_tecnico, client_aprendiz):
         assert client.get("/api/peripherals").status_code == 401
-        for c in (client_gestor, client_tecnico, client_aprendiz):
+        for c in (client_gestor, client_tecnico):
             assert c.get("/api/peripherals").status_code == 200
+        assert client_aprendiz.get("/api/peripherals").status_code == 403
 
     def test_post_perifericos_gestor_e_tecnico_200_aprendiz_403(
         self, client, client_gestor, client_tecnico, client_aprendiz
@@ -237,8 +239,8 @@ class TestRbacPerifericos:
         ).status_code == 200
 
     def test_listar_perifericos_do_item_qualquer_role(
-        self, client, client_gestor, client_tecnico, client_aprendiz, item_disponivel
-    ):
+        self, client, client_gestor, client_tecnico, client_aprendiz, item_disponivel, criar_unidade, vincular_unidade_aprendiz):
+        vincular_unidade_aprendiz(criar_unidade(nome=item_disponivel['revenda'])['id'])
         url = f"/api/items/{item_disponivel['id']}/peripherals"
         assert client.get(url).status_code == 401
         for c in (client_gestor, client_tecnico, client_aprendiz):

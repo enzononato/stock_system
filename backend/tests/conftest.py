@@ -740,3 +740,12 @@ def client_tecnico(_fastapi_app, client, token_tecnico):
 def client_aprendiz(_fastapi_app, client, token_aprendiz):
     """Cliente HTTP autenticado como Jovem Aprendiz com um token JWT real (via login de verdade)."""
     return _client_autenticado(_fastapi_app, token_aprendiz)
+
+
+@pytest.fixture
+def vincular_unidade_aprendiz(client_gestor, usuario_aprendiz):
+    def vincular(unidade_id):
+        resp = client_gestor.put(f"/api/users/{usuario_aprendiz['id']}/unidade", json={"unidade_id": unidade_id})
+        assert resp.status_code == 200, resp.text
+
+    return vincular

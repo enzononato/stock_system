@@ -140,8 +140,8 @@ class TestCriarUnidade:
 
 class TestListarEBuscarUnidade:
     def test_listar_unidades_qualquer_role_autenticado_200_sem_token_401(
-        self, client, client_gestor, client_tecnico, client_aprendiz, unidade
-    ):
+        self, client, client_gestor, client_tecnico, client_aprendiz, unidade, vincular_unidade_aprendiz):
+        vincular_unidade_aprendiz(unidade['id'])
         assert client.get("/api/unidades").status_code == 401
         for c in (client_gestor, client_tecnico, client_aprendiz):
             resp = c.get("/api/unidades")

@@ -91,7 +91,7 @@ def test_local_exige_gestor_ou_tecnico(client, client_tecnico, client_aprendiz, 
     assert client.post("/api/locais", json=corpo).status_code == 401
 
     assert client_aprendiz.post("/api/locais", json=corpo).status_code == 403
-    assert client_aprendiz.get("/api/locais").status_code == 200  # leitura: qualquer autenticado
+    assert client_aprendiz.get("/api/locais").status_code == 403  # aprendiz sem unidade
 
     criado = client_tecnico.post("/api/locais", json=corpo)
     assert criado.status_code == 201

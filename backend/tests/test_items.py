@@ -246,8 +246,9 @@ class TestCpfDoResponsavelPorPapel:
     Jovem Aprendiz recebe o CPF mascarado (`***.222.333-**`)."""
 
     def test_lista_e_detalhe_mascaram_cpf_para_jovem_aprendiz(
-        self, client_gestor, client_tecnico, client_aprendiz, item_pendente
+        self, client_gestor, client_tecnico, client_aprendiz, item_pendente, criar_unidade, vincular_unidade_aprendiz
     ):
+        vincular_unidade_aprendiz(criar_unidade(nome=item_pendente["revenda"])["id"])
         item_id = item_pendente["id"]
         for cliente in (client_gestor, client_tecnico):
             assert cliente.get(f"/api/items/{item_id}").json()["cpf"] == "11122233344"
@@ -259,6 +260,7 @@ class TestCpfDoResponsavelPorPapel:
         lista = client_aprendiz.get("/api/items").json()["items"]
         assert [i["cpf"] for i in lista] == ["***.222.333-**"]
 
-    def test_item_sem_responsavel_continua_sem_cpf(self, client_aprendiz, item_disponivel):
+    def test_item_sem_responsavel_continua_sem_cpf(self, client_aprendiz, item_disponivel, criar_unidade, vincular_unidade_aprendiz):
+        vincular_unidade_aprendiz(criar_unidade(nome=item_disponivel['revenda'])['id'])
         assert client_aprendiz.get(f"/api/items/{item_disponivel['id']}").json()["cpf"] is None
         assert client_aprendiz.get("/api/items").json()["items"][0]["cpf"] is None
