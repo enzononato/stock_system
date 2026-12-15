@@ -1358,7 +1358,7 @@ class InventoryDBManager:
                 returns[row["dia"]] = row["total"]
         return days, list(issues.values()), list(returns.values())
 
-    def get_registration_counts(self, year: int, month: int):
+    def get_registration_counts(self, year: int, month: int, *, revenda: str | None = None):
         num_days = calendar.monthrange(year, month)[1]
         days = list(range(1, num_days + 1))
         registrations = {d: 0 for d in days}
@@ -1368,8 +1368,9 @@ class InventoryDBManager:
                 FROM history
                 WHERE YEAR(data_operacao)=%s AND MONTH(data_operacao)=%s
                 AND operation='Cadastro' AND is_reversed=0
+                AND (%s IS NULL OR TRIM(revenda)=%s)
                 GROUP BY dia""",
-                (year, month),
+                (year, month, revenda, revenda),
             )
             rows = cur.fetchall()
         for row in rows:

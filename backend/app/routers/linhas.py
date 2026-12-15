@@ -13,6 +13,7 @@ from app.dependencies import (
     CurrentUser,
     get_audit_context,
     get_current_user,
+    unidade_visivel,
     get_linha_db,
     gestor_or_tecnico,
 )
@@ -58,11 +59,11 @@ def listar_linhas(
     colaborador_id: Optional[int] = None,
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: LinhaDBManager = Depends(get_linha_db),
 ):
     itens, total = db.listar(
-        busca=busca, status=status, unidade_id=unidade_id, operadora=operadora,
+        busca=busca, status=status, unidade_id=unidade_visivel(user, unidade_id), operadora=operadora,
         item_id=item_id, colaborador_id=colaborador_id, limit=limit, offset=offset,
     )
     return {"items": itens, "total": total}
@@ -121,21 +122,24 @@ def exportar_relatorio_de_custo(
 @router.get("/eventos", response_model=list[LinhaEventoResponse])
 def listar_eventos_do_aparelho(
     item_id: int = Query(...),
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: LinhaDBManager = Depends(get_linha_db),
 ):
+    if unidade_visivel(user) is not None:
+        raise HTTPException(status_code=403, detail="O histórico de linhas é restrito ao TI.")
     return db.eventos_do_aparelho(item_id)
 
 
 @router.get("/{linha_id}", response_model=LinhaResponse)
 def obter_linha(
     linha_id: int,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: LinhaDBManager = Depends(get_linha_db),
 ):
     linha = db.obter(linha_id)
     if not linha:
         raise HTTPException(status_code=404, detail=MSG_NAO_ENCONTRADA)
+    unidade_visivel(user, linha['unidade_id'])
     return linha
 
 
@@ -179,9 +183,11 @@ def alterar_status_da_linha(
 @router.get("/{linha_id}/eventos", response_model=list[LinhaEventoResponse])
 def listar_eventos_da_linha(
     linha_id: int,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: LinhaDBManager = Depends(get_linha_db),
 ):
     if not db.obter(linha_id):
         raise HTTPException(status_code=404, detail=MSG_NAO_ENCONTRADA)
+    if unidade_visivel(user) is not None:
+        raise HTTPException(status_code=403, detail="O histórico de linhas é restrito ao TI.")
     return db.eventos(linha_id)

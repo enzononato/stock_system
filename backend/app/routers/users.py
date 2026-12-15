@@ -3,13 +3,15 @@ import secrets
 
 from fastapi import APIRouter, HTTPException, Depends
 
-from app.schemas.users import UserCreate, UserResponse, UserUpdate
+from app.schemas.users import UserCreate, UserResponse, UserUnidadeUpdate, UserUpdate
+from app.db.unidade_db import UnidadeDBManager
 from app.db.user_manager_db import UserDBManager
 from app.db.mfa_db import MfaDBManager
 from app.db.password_reset_db import PasswordResetDBManager
 from app.dependencies import (
     gestor_only,
     get_user_db,
+    get_unidade_db,
     get_mfa_db,
     get_audit_context,
     get_password_reset_db,
@@ -138,7 +140,30 @@ def update_user(
         email_confirmado=bool(atual.get("email_confirmado")),
         senha_definida=bool(atual.get("senha_definida", 1)),
         totp_ativo=bool(atual.get("totp_ativo")),
+        unidade_id=atual.get("unidade_id"),
     )
+
+
+@router.put("/{user_id}/unidade")
+def atualizar_unidade_do_usuario(
+    user_id: int,
+    body: UserUnidadeUpdate,
+    _: CurrentUser = Depends(gestor_only),
+    user_db: UserDBManager = Depends(get_user_db),
+    unidades: UnidadeDBManager = Depends(get_unidade_db),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    antes = user_db.get_estado_sessao(user_id)
+    if antes is None:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+    if body.unidade_id is not None:
+        unidade = unidades.get_unidade(body.unidade_id)
+        if not unidade or not unidade["is_active"]:
+            raise HTTPException(status_code=422, detail="Selecione uma unidade ativa.")
+    user_db.atualizar_unidade(user_id, body.unidade_id)
+    audit.record_diff(ctx, "usuario", user_id, "editar",
+                      {"unidade_id": antes["unidade_id"]}, depois={"unidade_id": body.unidade_id})
+    return {"unidade_id": body.unidade_id}
 
 
 @router.delete("/{user_id}/2fa")

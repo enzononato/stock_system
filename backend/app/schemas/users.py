@@ -29,6 +29,10 @@ class UserUpdate(BaseModel):
         return None if v is None else validar_email_corporativo(v)
 
 
+class UserUnidadeUpdate(BaseModel):
+    unidade_id: int | None
+
+
 class UserResponse(BaseModel):
     id: int
     username: str
@@ -37,3 +41,4 @@ class UserResponse(BaseModel):
     email_confirmado: bool = False
     senha_definida: bool = True
     totp_ativo: bool = False
+    unidade_id: int | None = None

@@ -35,6 +35,25 @@ class CurrentUser:
     id: int
     username: str
     role: str
+    unidade_id: int | None = None
+    unidade_nome: str | None = None
+
+
+def revenda_visivel(user: CurrentUser, revenda: str | None = None) -> str | None:
+    if user.role in ("Gestor", "Técnico"):
+        return revenda
+    if not user.unidade_nome:
+        raise HTTPException(status_code=403, detail="Peça ao TI para vincular sua conta a uma unidade.")
+    return user.unidade_nome
+
+
+def unidade_visivel(user: CurrentUser, unidade_id: int | None = None) -> int | None:
+    if user.role in ("Gestor", "Técnico"):
+        return unidade_id
+    revenda_visivel(user)
+    if unidade_id is not None and unidade_id != user.unidade_id:
+        raise HTTPException(status_code=404, detail="Unidade não encontrada.")
+    return user.unidade_id
 
 
 def get_current_user(
@@ -47,14 +66,16 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     payload = decode_token(credentials.credentials, expected_type="access")
-    validar_sessao_ativa(payload)
+    estado = validar_sessao_ativa(payload)
     # O claim "sub" é sempre uma string no token (exigência do próprio padrão
     # JWT/python-jose); convertemos de volta para int, já que o id do
     # usuário no banco é numérico.
     return CurrentUser(
         id=int(payload["sub"]),
         username=payload["username"],
-        role=payload["role"],
+        role=estado["role"],
+        unidade_id=estado.get("unidade_id"),
+        unidade_nome=estado.get("unidade_nome"),
     )
 
 

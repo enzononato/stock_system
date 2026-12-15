@@ -40,7 +40,7 @@ def exige_cadastro_2fa(usuario: dict) -> bool:
     return usuario.get("role") == "Gestor" and not usuario.get("totp_ativo") and mfa_configurado()
 
 
-def validar_sessao_ativa(payload: dict) -> None:
+def validar_sessao_ativa(payload: dict) -> dict:
     """401 se o usuário não existe mais, se a versão do token difere da atual ou se
     é um Gestor que ainda não cadastrou o 2FA (vale para tokens anteriores ao cadastro)."""
     try:
@@ -56,3 +56,4 @@ def validar_sessao_ativa(payload: dict) -> None:
             detail=MSG_CADASTRO_OBRIGATORIO,
             headers={"WWW-Authenticate": "Bearer"},
         )
+    return estado

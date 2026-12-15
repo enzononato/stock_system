@@ -13,6 +13,7 @@ from app.services import audit
 from app.services.audit import AuditContext
 from app.dependencies import (
     get_current_user,
+    unidade_visivel,
     gestor_only,
     gestor_or_tecnico,
     get_unidade_db,
@@ -26,20 +27,25 @@ router = APIRouter(prefix="/api/unidades", tags=["unidades"])
 @router.get("", response_model=list[UnidadeResponse])
 def list_unidades(
     include_inactive: bool = False,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: UnidadeDBManager = Depends(get_unidade_db),
 ):
     """Alimenta os seletores de revenda do frontend — qualquer usuário
     autenticado pode listar."""
+    unidade_id = unidade_visivel(user)
+    if unidade_id is not None:
+        unidade = db.get_unidade(unidade_id)
+        return [unidade] if unidade and unidade["is_active"] else []
     return db.list_unidades(include_inactive=include_inactive)
 
 
 @router.get("/{unidade_id}", response_model=UnidadeResponse)
 def get_unidade(
     unidade_id: int,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: UnidadeDBManager = Depends(get_unidade_db),
 ):
+    unidade_visivel(user, unidade_id)
     unidade = db.get_unidade(unidade_id)
     if not unidade:
         raise HTTPException(status_code=404, detail="Unidade não encontrada.")

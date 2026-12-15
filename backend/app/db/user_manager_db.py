@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 MSG_EMAIL_DUPLICADO = "Este e-mail já está em uso por outro usuário."
 
-_CAMPOS_PUBLICOS = "id, username, role, email, email_confirmado, senha_definida, totp_ativo, sessao_versao"
+_CAMPOS_PUBLICOS = "id, username, role, email, email_confirmado, senha_definida, totp_ativo, sessao_versao, unidade_id"
 _CAMPOS_LOGIN = (
     "id, username, password, role, email, email_confirmado, senha_definida, totp_ativo, sessao_versao"
 )
@@ -30,7 +30,7 @@ class UserDBManager:
     def get_all_users(self):
         with get_cursor(commit=False) as cur:
             cur.execute(
-                "SELECT id, username, role, email, email_confirmado, senha_definida, totp_ativo FROM usuarios"
+                "SELECT id, username, role, email, email_confirmado, senha_definida, totp_ativo, unidade_id FROM usuarios"
             )
             return cur.fetchall()
 
@@ -113,9 +113,16 @@ class UserDBManager:
         """`role`, `sessao_versao` e `totp_ativo` pela PK (1 SELECT por requisição autenticada)."""
         with get_cursor(commit=False) as cur:
             cur.execute(
-                "SELECT role, sessao_versao, totp_ativo FROM usuarios WHERE id = %s", (user_id,)
+                """SELECT u.role, u.sessao_versao, u.totp_ativo, v.id AS unidade_id,
+                       v.nome AS unidade_nome
+                FROM usuarios u LEFT JOIN unidades v ON v.id = u.unidade_id AND v.is_active = 1
+                WHERE u.id = %s""", (user_id,)
             )
             return cur.fetchone()
+
+    def atualizar_unidade(self, user_id: int, unidade_id: int | None) -> None:
+        with get_cursor(dict_cursor=False) as cur:
+            cur.execute("UPDATE usuarios SET unidade_id = %s WHERE id = %s", (unidade_id, user_id))
 
     def revogar_sessoes(self, user_id: int) -> None:
         """Encerra todas as sessões abertas do usuário (tokens antigos deixam de valer)."""

@@ -16,7 +16,7 @@ from app.services.anexos import (
 )
 from app.services.baixa import motivo_bloqueio_baixa, validar_apagamento
 from app.dependencies import (
-    get_current_user, gestor_or_tecnico, gestor_only, get_inventory_db, get_audit_context, get_transferencia_db, get_manutencao_db, CurrentUser,
+    get_current_user, revenda_visivel, gestor_or_tecnico, gestor_only, get_inventory_db, get_audit_context, get_transferencia_db, get_manutencao_db, CurrentUser,
 )
 from app.services import audit
 from app.services.linha_do_tempo import item_existe, montar_linha_do_tempo
@@ -59,7 +59,7 @@ def list_items(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     items, total = inv.list_items(
-        tipo=tipo, status=status, revenda=revenda, search=search,
+        tipo=tipo, status=status, revenda=revenda_visivel(user, revenda), search=search,
         colaborador_id=colaborador_id, sort=sort, direcao=direcao, limit=limit, offset=offset,
     )
     return {"items": [_cpf_visivel(i, user) for i in items], "total": total}
@@ -80,7 +80,8 @@ def get_item(
     inv: InventoryDBManager = Depends(get_inventory_db),
 ):
     item = inv.get_item(item_id)
-    if not item:
+    revenda = revenda_visivel(user)
+    if not item or (revenda is not None and (item.get("revenda") or "").strip().casefold() != revenda.casefold()):
         raise HTTPException(status_code=404, detail="Item não encontrado.")
     return _cpf_visivel(item, user)
 

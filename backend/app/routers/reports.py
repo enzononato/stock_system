@@ -6,7 +6,7 @@ from fastapi.responses import StreamingResponse
 
 from app.schemas.reports import ReportRow, ChartData
 from app.db.inventory_manager_db import InventoryDBManager
-from app.dependencies import get_current_user, gestor_or_tecnico, gestor_only, get_inventory_db, CurrentUser
+from app.dependencies import get_current_user, gestor_or_tecnico, gestor_only, get_inventory_db, CurrentUser, revenda_visivel
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
 
@@ -95,13 +95,13 @@ def chart_loans(
     year: int = None,
     month: int = None,
     revenda: str | None = None,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     inv: InventoryDBManager = Depends(get_inventory_db),
 ):
     now = datetime.now()
     year = year or now.year
     month = month or now.month
-    days, issues, returns = inv.get_issue_return_counts(year, month, revenda=revenda)
+    days, issues, returns = inv.get_issue_return_counts(year, month, revenda=revenda_visivel(user, revenda))
     return ChartData(days=days, values=issues, values2=returns)
 
 
@@ -109,11 +109,11 @@ def chart_loans(
 def chart_registrations(
     year: int = None,
     month: int = None,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     inv: InventoryDBManager = Depends(get_inventory_db),
 ):
     now = datetime.now()
     year = year or now.year
     month = month or now.month
-    days, registrations = inv.get_registration_counts(year, month)
+    days, registrations = inv.get_registration_counts(year, month, revenda=revenda_visivel(user))
     return ChartData(days=days, values=registrations)

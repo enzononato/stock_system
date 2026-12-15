@@ -9,6 +9,7 @@ from app.dependencies import (
     CurrentUser,
     get_audit_context,
     get_current_user,
+    unidade_visivel,
     get_local_db,
     get_unidade_db,
     gestor_or_tecnico,
@@ -26,21 +27,22 @@ MSG_NAO_ENCONTRADO = "Local não encontrado."
 def listar_locais(
     unidade_id: Optional[int] = None,
     include_inactive: bool = False,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: LocalDBManager = Depends(get_local_db),
 ):
-    return db.listar(unidade_id=unidade_id, include_inactive=include_inactive)
+    return db.listar(unidade_id=unidade_visivel(user, unidade_id), include_inactive=include_inactive)
 
 
 @router.get("/{local_id}", response_model=LocalResponse)
 def obter_local(
     local_id: int,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: LocalDBManager = Depends(get_local_db),
 ):
     local = db.obter(local_id)
     if not local:
         raise HTTPException(status_code=404, detail=MSG_NAO_ENCONTRADO)
+    unidade_visivel(user, local['unidade_id'])
     return local
 
 

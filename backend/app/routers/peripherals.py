@@ -6,7 +6,7 @@ from typing import Optional
 from app.schemas.peripherals import PeripheralCreate, PeripheralResponse
 from app.db.inventory_manager_db import InventoryDBManager
 from app.dependencies import (
-    get_current_user, gestor_or_tecnico, get_inventory_db, get_audit_context, CurrentUser,
+    get_current_user, revenda_visivel, gestor_or_tecnico, get_inventory_db, get_audit_context, CurrentUser,
 )
 from app.services import audit
 from app.services.audit import AuditContext
@@ -26,7 +26,7 @@ def list_peripherals(
     status: Optional[str] = None,
     tipo: Optional[str] = None,
     include_inactive: bool = False,
-    _: CurrentUser = Depends(get_current_user),
+    _: CurrentUser = Depends(gestor_or_tecnico),
     inv: InventoryDBManager = Depends(get_inventory_db),
 ):
     return inv.list_peripherals(
@@ -83,9 +83,14 @@ def deactivate_peripheral(
 @router.get("/api/items/{item_id}/peripherals", response_model=list[PeripheralResponse])
 def list_item_peripherals(
     item_id: int,
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     inv: InventoryDBManager = Depends(get_inventory_db),
 ):
+    revenda = revenda_visivel(user)
+    if revenda is not None:
+        item = inv.get_item(item_id)
+        if not item or (item.get("revenda") or "").strip().casefold() != revenda.casefold():
+            raise HTTPException(status_code=404, detail="Item não encontrado.")
     return inv.list_peripherals_for_equipment(item_id)
 
 

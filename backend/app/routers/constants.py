@@ -1,6 +1,6 @@
 """Endpoint que expõe as constantes de domínio para o frontend."""
 from fastapi import APIRouter, Depends
-from app.dependencies import get_current_user, get_unidade_db, CurrentUser
+from app.dependencies import get_current_user, get_unidade_db, CurrentUser, unidade_visivel
 from app.db.unidade_db import UnidadeDBManager
 from app.services.baixa import METODOS_APAGAMENTO, MOTIVOS_SEM_POSSE, TIPOS_EXIGEM_APAGAMENTO
 from app.core.config import (
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/constants", tags=["constants"])
 
 @router.get("")
 def get_constants(
-    _: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     unidade_db: UnidadeDBManager = Depends(get_unidade_db),
 ):
     # "revendas" deixou de vir da constante fixa REVENDAS_OPTIONS (app/core/config.py)
@@ -21,7 +21,8 @@ def get_constants(
     # já ordenados por UnidadeDBManager.list_unidades). Banco vazio -> lista vazia,
     # sem estourar.
     unidades_ativas = unidade_db.list_unidades(include_inactive=False)
-    revendas = [u["nome"] for u in unidades_ativas]
+    unidade_id = unidade_visivel(user)
+    revendas = [u["nome"] for u in unidades_ativas if unidade_id is None or u["id"] == unidade_id]
     return {
         "center_costs": CENTER_COST_OPTIONS,
         "revendas": revendas,

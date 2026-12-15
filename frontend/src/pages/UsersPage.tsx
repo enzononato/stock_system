@@ -6,9 +6,11 @@ import {
   removeUser,
   enviarLinkSenha,
   updateUserEmail,
+  updateUserUnidade,
   zerar2fa,
   type User,
 } from '@/api/users'
+import { listUnidades } from '@/api/unidades'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePageSize } from '@/hooks/usePageSize'
 import { Button } from '@/components/ui/button'
@@ -85,6 +87,22 @@ export default function UsersPage() {
   const [erroEdicao, setErroEdicao] = useState('')
 
   const { data: users = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers })
+
+  const { data: unidades } = useQuery({
+    queryKey: ['unidades', 'usuarios'],
+    queryFn: () => listUnidades(),
+    enabled: users.some((usuario) => usuario.role === 'Jovem Aprendiz'),
+  })
+
+  const unidadeMutation = useMutation({
+    mutationFn: ({ id, unidadeId }: { id: number; unidadeId: number | null }) =>
+      updateUserUnidade(id, unidadeId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['users'] })
+      toast('Unidade atualizada.')
+    },
+    onError: (err: unknown) => toast(getErrorMessage(err, 'Erro ao atualizar a unidade.'), 'error'),
+  })
 
   const createMutation = useMutation({
     mutationFn: () => createUser({ email: email.trim(), role }),
@@ -301,7 +319,26 @@ export default function UsersPage() {
                     <td className="py-2.5 pr-4">
                       <PilulaDaConta user={u} />
                     </td>
-                    <td className="py-2.5 pr-4 text-foreground">{u.role}</td>
+                    <td className="py-2.5 pr-4 text-foreground">
+                      <div>{u.role}</div>
+                      {u.role === 'Jovem Aprendiz' && unidades && (
+                        <select
+                          aria-label={`Unidade de ${u.username}`}
+                          className="mt-1 rounded border border-border bg-background px-2 py-1"
+                          value={String(u.unidade_id ?? '')}
+                          disabled={unidadeMutation.isPending}
+                          onChange={(e) => unidadeMutation.mutate({
+                            id: u.id,
+                            unidadeId: e.target.value ? Number(e.target.value) : null,
+                          })}
+                        >
+                          <option value="">Sem unidade</option>
+                          {unidades.map((unidade) => (
+                            <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
                     <td className="py-2.5 pr-4">
                       <PilulaDe2fa user={u} />
                     </td>

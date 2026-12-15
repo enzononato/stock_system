@@ -18,6 +18,7 @@ from app.dependencies import (
     get_audit_context,
     get_colaborador_db,
     get_current_user,
+    unidade_visivel,
     gestor_only,
     gestor_or_tecnico,
 )
@@ -70,7 +71,7 @@ def listar_colaboradores(
     # Sem `busca_por_cpf` para os demais papéis: com o CPF mascarado na resposta, a busca
     # por trechos de dígitos ainda revelaria o CPF inteiro (oráculo).
     itens, total = db.listar(
-        busca=busca, situacao=situacao, unidade_id=unidade_id, limit=limit, offset=offset,
+        busca=busca, situacao=situacao, unidade_id=unidade_visivel(user, unidade_id), limit=limit, offset=offset,
         busca_por_cpf=ve_dados_pessoais,
     )
     if not ve_dados_pessoais:

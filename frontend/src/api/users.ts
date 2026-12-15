@@ -10,6 +10,7 @@ export interface User {
   /** false = convite pendente: a pessoa ainda não criou a própria senha. */
   senha_definida: boolean
   totp_ativo: boolean
+  unidade_id?: number | null
 }
 
 export async function listUsers() {
@@ -26,6 +27,10 @@ export async function createUser(data: { email: string; role: string }) {
 export async function updateUserEmail(id: number, email: string | null) {
   const res = await api.put(`/users/${id}`, { email })
   return res.data as User
+}
+
+export async function updateUserUnidade(id: number, unidadeId: number | null) {
+  await api.put(`/users/${id}/unidade`, { unidade_id: unidadeId })
 }
 
 export async function zerar2fa(id: number) {
