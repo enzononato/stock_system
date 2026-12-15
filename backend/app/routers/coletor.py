@@ -129,7 +129,8 @@ def andamento(coleta_id: int, user: CurrentUser = Depends(gestor_or_tecnico)):
         resposta["status"] = "vencido" if coleta["expira_em"] <= _agora_utc() else "aguardando"
         return resposta
 
-    normalizada = normalizar(ColetaBruta.model_validate(coleta["dados"]))
+    bruta = ColetaBruta.model_validate(coleta["dados"])
+    normalizada = normalizar(bruta)
     campos = normalizada.campos
     if bruta.usuario_windows and bruta.usuario_windows.strip():
         campos["usuario_windows"] = bruta.usuario_windows.strip()
