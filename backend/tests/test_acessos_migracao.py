@@ -64,9 +64,14 @@ def test_carga_inicial_de_sistemas_idempotente(limpar_banco):
 
 
 def test_down_remove_e_up_recria(limpar_banco):
-    _executar_arquivo("0801_acessos.down.sql")
-    assert not (set(TABELAS) & _tabelas_existentes())
-    _executar_arquivo("0801_acessos.sql")
+    # A tabela de movimentações referencia sistemas. Reverta na ordem inversa.
+    _executar_arquivo("1020_acesso_movimentacoes.down.sql")
+    try:
+        _executar_arquivo("0801_acessos.down.sql")
+        assert not (set(TABELAS) & _tabelas_existentes())
+    finally:
+        _executar_arquivo("0801_acessos.sql")
+        _executar_arquivo("1020_acesso_movimentacoes.sql")
     assert set(TABELAS) <= _tabelas_existentes()
     assert contar("sistemas") == 6
 
