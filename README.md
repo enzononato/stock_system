@@ -168,6 +168,9 @@ segredo vai para o repositório: senhas, tokens e chaves só existem no `.env` d
 | `REVSIGN_BASE_URL` | Base completa da API de contrato do RevSign, sem `/` no fim. Internamente: `http://agente_revalle_revsign:3000/api/revalle/patrimonio/v1`. |
 | `REVSIGN_API_TOKEN` | Chave da API (segredo). É o valor de `NEXT_PRIVATE_REVALLE_PATRIMONIO_API_KEY` no RevSign. |
 | `REVSIGN_WEBHOOK_SECRET` | Segredo que valida os webhooks recebidos (segredo). É o valor de `NEXT_PRIVATE_REVALLE_PATRIMONIO_WEBHOOK_SECRET` no RevSign. |
+| `GO2RTC_URL` | Endereço do go2rtc no computador do CPD, alcançado pelo túnel WireGuard da VPS (em produção: `http://100.70.0.2:1984`). **Vazio = tela de câmeras desligada.** |
+| `GO2RTC_USUARIO` | Usuário da ponte das câmeras (padrão `patrimonio`). |
+| `GO2RTC_SENHA` | Senha da ponte (segredo), mostrada pelo `instalar-ponte.bat` no computador do CPD. |
 | `ALERTA_GARANTIA_DIAS` | Garantia que vence em até N dias entra nos alertas do painel (padrão `30`). |
 | `ALERTA_TERMO_PENDENTE_DIAS` | Termo sem assinatura há mais de N dias (padrão `3`). |
 | `ALERTA_DEVOLUCAO_PENDENTE_DIAS` | Devolução pendente há mais de N dias (padrão `7`). |
