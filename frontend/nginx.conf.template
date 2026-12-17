@@ -11,7 +11,7 @@ server {
     # só libera a câmera em HTTPS (ou localhost); em produção o TLS termina no proxy
     # do EasyPanel. Vale para o index.html (location /); o bloco de assets tem
     # add_header próprio e não herda este, o que não importa para a câmera.
-    add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+    add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=()" always;
 
     # 127.0.0.11 é o resolvedor DNS embutido do Docker, disponível em toda rede
     # bridge/overlay — mesmo endereço sob docker-compose, Swarm ou qualquer

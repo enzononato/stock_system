@@ -6,6 +6,8 @@ export interface Camera {
   id: string
   nome: string
   grupo: string
+  /** O aparelho tem alto-falante: dá para falar por ele (botão Falar na câmera ampliada). */
+  fala?: boolean
 }
 
 export async function listarCameras(): Promise<Camera[]> {

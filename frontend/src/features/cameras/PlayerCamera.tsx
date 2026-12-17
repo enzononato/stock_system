@@ -1,8 +1,93 @@
 import { useEffect, useRef, useState } from 'react'
-import { Loader2, VideoOff, Volume2, VolumeX } from 'lucide-react'
+import { Loader2, Mic, MicOff, VideoOff, Volume2, VolumeX } from 'lucide-react'
 import { criarPasse, urlVideo } from '@/api/cameras'
+import { iniciarFala, suportaFala, type MotivoErroFala } from '@/features/cameras/fala'
 import { CODIGO_SEM_SINAL, iniciarVideo, suportaVideo } from '@/features/cameras/mse'
 import { cn } from '@/lib/utils'
+
+type EstadoFala = 'parado' | 'conectando' | 'falando'
+
+const MENSAGEM_ERRO_FALA: Record<MotivoErroFala, string> = {
+  microfone: 'Libere o microfone para este site no navegador e tente de novo.',
+  conexao: 'Não deu para falar com esta câmera agora. Tente de novo.',
+}
+
+/** Botão de falar pela câmera (microfone do navegador → alto-falante do aparelho). */
+function BotaoFalar({ src }: { src: string }) {
+  const [estado, setEstado] = useState<EstadoFala>('parado')
+  const [erro, setErro] = useState<MotivoErroFala | null>(null)
+  const parar = useRef<(() => void) | null>(null)
+
+  // Fechar a câmera (ou trocar de câmera) desliga o microfone.
+  useEffect(
+    () => () => {
+      parar.current?.()
+      parar.current = null
+    },
+    [src]
+  )
+
+  const encerrar = () => {
+    parar.current?.()
+    parar.current = null
+    setEstado('parado')
+  }
+
+  const comecar = () => {
+    setErro(null)
+    setEstado('conectando')
+    let cancelado = false
+    parar.current = () => {
+      cancelado = true
+    }
+    criarPasse()
+      .then((passe) => {
+        if (cancelado) return
+        parar.current = iniciarFala(urlVideo(src, passe), {
+          falando: () => setEstado('falando'),
+          erro: (motivo) => {
+            parar.current = null
+            setEstado('parado')
+            setErro(motivo)
+          },
+        })
+      })
+      .catch(() => {
+        if (cancelado) return
+        parar.current = null
+        setEstado('parado')
+        setErro('conexao')
+      })
+  }
+
+  if (!suportaFala()) return null
+
+  return (
+    <>
+      {erro && (
+        <span role="status" className="rounded-sm bg-black/80 px-2 py-1 text-xs text-white">
+          {MENSAGEM_ERRO_FALA[erro]}
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={estado === 'parado' ? comecar : encerrar}
+        aria-pressed={estado !== 'parado'}
+        className={cn(
+          'flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          estado === 'falando' ? 'bg-red-600 hover:bg-red-700' : 'bg-black/70 hover:bg-black/85'
+        )}
+      >
+        {estado === 'parado' && <Mic className="size-4" aria-hidden="true" />}
+        {estado === 'conectando' && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+        {estado === 'falando' && <MicOff className="size-4" aria-hidden="true" />}
+        {estado === 'parado' && 'Falar'}
+        {estado === 'conectando' && 'Conectando microfone…'}
+        {estado === 'falando' && 'Parar de falar'}
+      </button>
+    </>
+  )
+}
 
 type Estado = 'conectando' | 'ao_vivo' | 'erro' | 'sem_suporte'
 
@@ -47,9 +132,11 @@ interface PlayerCameraProps {
   className?: string
   /** Mostra o botão de som (só na câmera ampliada: na grade, várias falariam ao mesmo tempo). */
   permiteSom?: boolean
+  /** Mostra o botão de falar (aparelho com alto-falante, na câmera ampliada). */
+  permiteFala?: boolean
 }
 
-export function PlayerCamera({ src, titulo, className, permiteSom = false }: PlayerCameraProps) {
+export function PlayerCamera({ src, titulo, className, permiteSom = false, permiteFala = false }: PlayerCameraProps) {
   const caixa = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const visivel = useVisivel(caixa)
@@ -131,21 +218,26 @@ export function PlayerCamera({ src, titulo, className, permiteSom = false }: Pla
           Ao vivo
         </span>
       )}
-      {permiteSom && estado === 'ao_vivo' && temSom !== null && (
-        <button
-          type="button"
-          disabled={!temSom}
-          onClick={() => setSomLigado((ligado) => !ligado)}
-          aria-pressed={temSom ? somLigado : undefined}
-          className="absolute bottom-2 right-2 flex items-center gap-1.5 rounded-sm bg-black/70 px-2 py-1 text-xs font-medium text-white hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {temSom && somLigado ? (
-            <Volume2 className="size-4" aria-hidden="true" />
-          ) : (
-            <VolumeX className="size-4" aria-hidden="true" />
+      {estado === 'ao_vivo' && (permiteFala || (permiteSom && temSom !== null)) && (
+        <div className="absolute bottom-2 right-2 flex flex-wrap items-center justify-end gap-2">
+          {permiteFala && <BotaoFalar src={src} />}
+          {permiteSom && temSom !== null && (
+            <button
+              type="button"
+              disabled={!temSom}
+              onClick={() => setSomLigado((ligado) => !ligado)}
+              aria-pressed={temSom ? somLigado : undefined}
+              className="flex items-center gap-1.5 rounded-sm bg-black/70 px-2 py-1 text-xs font-medium text-white hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {temSom && somLigado ? (
+                <Volume2 className="size-4" aria-hidden="true" />
+              ) : (
+                <VolumeX className="size-4" aria-hidden="true" />
+              )}
+              {!temSom ? 'Esta câmera não envia som' : somLigado ? 'Desativar som' : 'Ativar som'}
+            </button>
           )}
-          {!temSom ? 'Esta câmera não envia som' : somLigado ? 'Desativar som' : 'Ativar som'}
-        </button>
+        </div>
       )}
     </div>
   )
