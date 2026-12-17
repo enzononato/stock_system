@@ -78,6 +78,20 @@ def create_mfa_token(data: dict, proposito: Literal["verificar", "cadastrar", "e
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
+PASSE_CAMERAS_SEGUNDOS = 60
+
+
+def create_passe_cameras(data: dict) -> str:
+    """Passe curto (`type="passe_cameras"`) para abrir o vídeo das câmeras.
+
+    O navegador não manda o header Authorization num WebSocket, então o vídeo
+    é aberto com este passe na URL. Ele dura 60 s e não serve como access token."""
+    payload = data.copy()
+    payload["exp"] = datetime.now(timezone.utc) + timedelta(seconds=PASSE_CAMERAS_SEGUNDOS)
+    payload["type"] = "passe_cameras"
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
 def decode_token(token: str, expected_type: str = "access") -> dict:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,

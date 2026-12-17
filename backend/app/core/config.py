@@ -97,6 +97,12 @@ class Settings(BaseSettings):
     REVSIGN_API_TOKEN: str = ""
     REVSIGN_WEBHOOK_SECRET: str = ""
 
+    # Câmeras: go2rtc no computador do CPD, alcançado pelo túnel WireGuard da VPS.
+    # Vazio = tela de câmeras desligada (a API responde 503 com uma mensagem clara).
+    GO2RTC_URL: str = ""
+    GO2RTC_USUARIO: str = "patrimonio"
+    GO2RTC_SENHA: str = ""
+
     # Limiares dos alertas do painel, em dias
     ALERTA_GARANTIA_DIAS: int = 30
     ALERTA_TERMO_PENDENTE_DIAS: int = 3
