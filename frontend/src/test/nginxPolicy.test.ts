@@ -11,4 +11,15 @@ describe('nginx.conf.template', () => {
     expect(conf).toContain('camera=(self)')
     expect(conf).not.toMatch(/camera=\(\)/)
   })
+
+  it('repassa o WebSocket do vídeo das câmeras sem cortar a conexão', () => {
+    const bloco = conf.match(/location \/api\/cameras\/ws \{([\s\S]*?)\n {4}\}/)
+    expect(bloco).not.toBeNull()
+    const corpo = bloco![1]
+    expect(corpo).toContain('proxy_http_version 1.1;')
+    expect(corpo).toContain('proxy_set_header Upgrade $http_upgrade;')
+    expect(corpo).toContain('proxy_set_header Connection "upgrade";')
+    expect(corpo).toMatch(/proxy_read_timeout \d+[mh];/)
+    expect(corpo).toContain('proxy_buffering off;')
+  })
 })
