@@ -26,7 +26,7 @@ def _basic(usuario: str, senha: str) -> str:
 @pytest.fixture
 def ponte(monkeypatch):
     """Configura a ponte e devolve o registro das chamadas HTTP feitas ao go2rtc."""
-    from app.core.config import settings
+    from app.services.cameras import settings  # a mesma que o serviço usa (test_auth recarrega o config)
     from app.services import cameras
 
     chamadas = []
@@ -75,7 +75,7 @@ def test_lista_exige_login(client, ponte):
 
 
 def test_lista_sem_ponte_configurada(client_tecnico, monkeypatch):
-    from app.core.config import settings
+    from app.services.cameras import settings  # a mesma que o serviço usa (test_auth recarrega o config)
 
     monkeypatch.setattr(settings, "GO2RTC_URL", "")
     resp = client_tecnico.get("/api/cameras")
@@ -129,7 +129,7 @@ def go2rtc_falso(monkeypatch):
     from websockets.http11 import Response
     from websockets.datastructures import Headers
 
-    from app.core.config import settings
+    from app.services.cameras import settings  # a mesma que o serviço usa (test_auth recarrega o config)
 
     recebido = {"pedidos": [], "mensagens": []}
 
@@ -196,7 +196,7 @@ def test_video_recusa_camera_fora_do_padrao(client_tecnico, go2rtc_falso):
 
 
 def test_video_com_ponte_fora_do_ar(client_tecnico, monkeypatch):
-    from app.core.config import settings
+    from app.services.cameras import settings  # a mesma que o serviço usa (test_auth recarrega o config)
 
     passe = _passe(client_tecnico)
     monkeypatch.setattr(settings, "GO2RTC_URL", "http://127.0.0.1:9")  # porta fechada

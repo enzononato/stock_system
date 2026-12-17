@@ -76,8 +76,14 @@ async def _passe_valido(passe: str) -> bool:
 
 
 async def _fechar(websocket: WebSocket, codigo: int) -> None:
-    if websocket.application_state != WebSocketState.DISCONNECTED:
-        await websocket.close(code=codigo)
+    if (
+        websocket.application_state == WebSocketState.CONNECTED
+        and websocket.client_state == WebSocketState.CONNECTED
+    ):
+        try:
+            await websocket.close(code=codigo)
+        except (RuntimeError, OSError):
+            pass  # o navegador saiu no mesmo instante
 
 
 @router.websocket("/ws")
@@ -134,7 +140,9 @@ async def _repassar(websocket: WebSocket, remoto) -> None:
             tarefa.cancel()
         for tarefa in concluidas:
             erro = tarefa.exception()
-            if erro and not isinstance(erro, (WebSocketDisconnect, WebSocketException)):
+            # Quedas de qualquer um dos lados encerram o repasse normalmente; só um
+            # erro de programação sobe.
+            if erro and not isinstance(erro, (WebSocketDisconnect, WebSocketException, OSError, RuntimeError)):
                 raise erro
     finally:
         for tarefa in tarefas:
