@@ -41,10 +41,26 @@ vi.mock('@/features/cameras/mse', () => ({
   },
 }))
 
+interface EventosFalaFalsos {
+  falando: () => void
+  erro: (motivo: 'microfone' | 'conexao') => void
+}
+const falas = vi.hoisted(() => ({
+  chamadas: [] as { url: string; eventos: EventosFalaFalsos; parar: ReturnType<typeof vi.fn> }[],
+}))
+vi.mock('@/features/cameras/fala', () => ({
+  suportaFala: () => true,
+  iniciarFala: (url: string, eventos: EventosFalaFalsos) => {
+    const parar = vi.fn()
+    falas.chamadas.push({ url, eventos, parar })
+    return parar
+  },
+}))
+
 const cameras = [
-  { id: 'cam_10_0_5_9', nome: 'Portaria externo', grupo: 'Portaria' },
-  { id: 'cam_10_0_5_210', nome: 'Portaria interno', grupo: 'Portaria' },
-  { id: 'cam_10_0_5_133', nome: 'G1C02', grupo: 'G1' },
+  { id: 'cam_10_0_5_9', nome: 'Portaria externo', grupo: 'Portaria', fala: true },
+  { id: 'cam_10_0_5_210', nome: 'Portaria interno', grupo: 'Portaria', fala: false },
+  { id: 'cam_10_0_5_133', nome: 'G1C02', grupo: 'G1', fala: false },
 ]
 
 function renderRota() {
@@ -62,6 +78,7 @@ beforeEach(() => {
   videos.urls = []
   videos.parar = []
   videos.porUrl.clear()
+  falas.chamadas = []
   server.use(
     http.get('/api/cameras', () => HttpResponse.json({ cameras })),
     http.post('/api/cameras/passe', () => HttpResponse.json({ passe: 'passe-teste', validade_segundos: 60 }))
@@ -100,18 +117,59 @@ describe('CamerasPage (/cameras)', () => {
     await waitFor(() => expect(videos.urls.some((u) => u.includes('src=cam_10_0_5_9_hd&'))).toBe(true))
   })
 
-  async function abrirAmpliada() {
+  async function abrirAmpliada(nome = 'Portaria externo', id = 'cam_10_0_5_9') {
     renderRota()
-    await userEvent.click(await screen.findByRole('button', { name: 'Ampliar Portaria externo' }))
-    const dialogo = await screen.findByRole('dialog', { name: 'Portaria externo' })
+    await userEvent.click(await screen.findByRole('button', { name: `Ampliar ${nome}` }))
+    const dialogo = await screen.findByRole('dialog', { name: nome })
     let hd!: { video: HTMLVideoElement; eventos: EventosFalsos }
     await waitFor(() => {
-      const url = videos.urls.find((u) => u.includes('src=cam_10_0_5_9_hd&'))
+      const url = videos.urls.find((u) => u.includes(`src=${id}_hd&`))
       expect(url).toBeDefined()
       hd = videos.porUrl.get(url!)!
     })
     return { dialogo, hd }
   }
+
+  it('na câmera com alto-falante, o botão Falar liga e desliga o microfone', async () => {
+    const { dialogo, hd } = await abrirAmpliada()
+    act(() => {
+      hd.eventos.audio?.(true)
+      hd.eventos.aoVivo?.()
+    })
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Falar' }))
+    await waitFor(() => expect(falas.chamadas).toHaveLength(1))
+    expect(falas.chamadas[0].url).toMatch(/\/api\/cameras\/ws\?src=cam_10_0_5_9_hd&passe=passe-teste$/)
+    expect(within(dialogo).getByRole('button', { name: 'Conectando microfone…' })).toBeInTheDocument()
+    act(() => falas.chamadas[0].eventos.falando())
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Parar de falar' }))
+    expect(falas.chamadas[0].parar).toHaveBeenCalled()
+    expect(within(dialogo).getByRole('button', { name: 'Falar' })).toBeInTheDocument()
+  })
+
+  it('explica quando o microfone não foi liberado', async () => {
+    const { dialogo, hd } = await abrirAmpliada()
+    act(() => hd.eventos.aoVivo?.())
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Falar' }))
+    await waitFor(() => expect(falas.chamadas).toHaveLength(1))
+    act(() => falas.chamadas[0].eventos.erro('microfone'))
+    expect(within(dialogo).getByText(/Libere o microfone/)).toBeInTheDocument()
+    expect(within(dialogo).getByRole('button', { name: 'Falar' })).toBeInTheDocument()
+  })
+
+  it('fechar a câmera ampliada para de falar', async () => {
+    const { dialogo, hd } = await abrirAmpliada()
+    act(() => hd.eventos.aoVivo?.())
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Falar' }))
+    await waitFor(() => expect(falas.chamadas).toHaveLength(1))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(falas.chamadas[0].parar).toHaveBeenCalled())
+  })
+
+  it('câmera sem alto-falante não tem botão Falar', async () => {
+    const { dialogo, hd } = await abrirAmpliada('Portaria interno', 'cam_10_0_5_210')
+    act(() => hd.eventos.aoVivo?.())
+    expect(within(dialogo).queryByRole('button', { name: 'Falar' })).not.toBeInTheDocument()
+  })
 
   it('na câmera ampliada, o som começa desligado e liga com um clique', async () => {
     const { dialogo, hd } = await abrirAmpliada()
@@ -143,6 +201,7 @@ describe('CamerasPage (/cameras)', () => {
       eventos.aoVivo?.()
     }))
     expect(screen.queryByRole('button', { name: /som/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Falar' })).not.toBeInTheDocument()
   })
 
   it('explica quando o computador das câmeras não responde', async () => {

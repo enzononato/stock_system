@@ -11,8 +11,8 @@ pytestmark = pytest.mark.integration
 
 SENHA_PONTE = "senha-da-ponte-de-teste"
 LISTA_GO2RTC = [
-    {"id": "cam_10_0_5_9", "nome": "Portaria externo", "grupo": "Portaria"},
-    {"id": "cam_10_0_5_133", "nome": "G1C02", "grupo": "G1"},
+    {"id": "cam_10_0_5_9", "nome": "Portaria externo", "grupo": "Portaria", "fala": True},
+    {"id": "cam_10_0_5_133", "nome": "G1C02", "grupo": "G1", "fala": "sim"},  # só true conta
     {"id": "../api/streams", "nome": "intruso", "grupo": "X"},  # id fora do padrão: descartado
     {"id": "cam_10_0_5_134", "nome": "", "grupo": ""},  # sem nome/grupo: recebe padrão
     "lixo",
@@ -53,9 +53,9 @@ def test_lista_para_tecnico_filtra_e_completa(client_tecnico, ponte):
     assert resp.status_code == 200, resp.text
     assert resp.json() == {
         "cameras": [
-            {"id": "cam_10_0_5_9", "nome": "Portaria externo", "grupo": "Portaria"},
-            {"id": "cam_10_0_5_133", "nome": "G1C02", "grupo": "G1"},
-            {"id": "cam_10_0_5_134", "nome": "Câmera cam_10_0_5_134", "grupo": "Outras"},
+            {"id": "cam_10_0_5_9", "nome": "Portaria externo", "grupo": "Portaria", "fala": True},
+            {"id": "cam_10_0_5_133", "nome": "G1C02", "grupo": "G1", "fala": False},
+            {"id": "cam_10_0_5_134", "nome": "Câmera cam_10_0_5_134", "grupo": "Outras", "fala": False},
         ]
     }
     assert len(ponte) == 1  # uma chamada, com a senha da ponte
