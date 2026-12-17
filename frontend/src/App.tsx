@@ -40,6 +40,7 @@ import PacotesPage from '@/pages/acessos/PacotesPage'
 import AcessoEventosPage from '@/pages/acessos/AcessoEventosPage'
 import AcessoEventoDetailPage from '@/pages/acessos/AcessoEventoDetailPage'
 import ManutencoesPage from '@/pages/ManutencoesPage'
+import CamerasPage from '@/pages/CamerasPage'
 import { ToastContainer } from '@/components/ui/toast'
 
 /**
@@ -190,6 +191,14 @@ export default function App() {
             element={
               <RequireRole roles={['Gestor', 'Técnico']}>
                 <EtiquetasPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="cameras"
+            element={
+              <RequireRole roles={['Gestor', 'Técnico']}>
+                <CamerasPage />
               </RequireRole>
             }
           />
