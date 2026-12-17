@@ -243,3 +243,7 @@ O MSW simula todas as chamadas: rota sem handler é erro de teste. Use os helper
   A chave e o segredo ficam com o responsável.
 - **Fora de escopo até agora** (cartão "Patrimônio – Ajustes e melhorias" no Trello): gestão de telefonia (MDM), envio de termo por WhatsApp, travar o equipamento até a assinatura, restrição de visão por unidade, revisão periódica de acessos pelo superior.
 - O histórico das decisões de cada entrega está em `docs/superpowers/specs/` (desenho) e `docs/superpowers/plans/` (plano). Leia o da área que for mexer.
+
+## Visual e continuidade (16/12/2026)
+
+O sistema visual atual está documentado em DESIGN.md; a finalidade em PRODUCT.md. Preserve a identidade Revalle, fundo preto no tema escuro, APIs e permissões existentes. Consulte CONTINUIDADE.md quando disponível para decisões e pendências. Ao alterar o projeto, atualize a documentação de continuidade e o cofre Obsidian quando acessível; sem acesso ao cofre, registre a limitação no repositório. A branch escolhida pelo responsável nesta entrega é develop.

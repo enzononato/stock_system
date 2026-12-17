@@ -70,7 +70,7 @@ const LINKS_RAPIDOS: LinkRapido[] = [
   {
     to: '/stock',
     label: 'Consultar Estoque',
-    description: 'Tabela densa de patrimônios',
+    description: 'Localizar e consultar patrimônios',
     icon: Boxes,
   },
   {
@@ -161,14 +161,9 @@ export default function DashboardPage() {
     const dias = loansChartQuery.data?.days ?? []
     const valores = loansChartQuery.data?.values ?? []
     const valores2 = loansChartQuery.data?.values2 ?? []
-    // Sem dados no mês: em vez de uma mensagem vazia, o gráfico mostra 15 dias
-    // zerados (eixo e grade continuam visíveis).
+    // Sem dias retornados, mostrar estado vazio em vez de inventar pontos.
     if (dias.length === 0) {
-      return Array.from({ length: 15 }, (_, i) => ({
-        dia: `D${i + 1}`,
-        Empréstimos: 0,
-        Devoluções: 0,
-      }))
+      return []
     }
     const completo: PontoDia[] = dias.map((dia, i) => ({
       dia: `D${dia}`,
@@ -180,14 +175,14 @@ export default function DashboardPage() {
 
   const linksVisiveis = LINKS_RAPIDOS.filter((link) => !link.roles || hasRole(...link.roles))
 
-  const classePainel = 'min-w-0 bg-surface border border-border rounded-lg p-4 sm:p-5 space-y-4'
+  const classePainel = 'min-w-0 bg-surface border border-border rounded-lg p-5 sm:p-6 space-y-5'
   const resumo = resumoQuery.data
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Painel"
-        className="items-start rounded-lg border border-border border-l-4 border-l-lime bg-surface p-4 sm:flex-wrap sm:p-5"
+        className="items-start sm:flex-wrap"
         description={resumo ? `Atualizado em ${formatDateTime(resumo.gerado_em)}` : undefined}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -288,12 +283,7 @@ export default function DashboardPage() {
         <>
           <IndicadoresPainel resumo={resumo} />
 
-          <section className={classePainel}>
-            <div className="border-b border-border pb-3">
-              <h2 className="text-body font-semibold text-foreground">Equipamentos por revenda</h2>
-            </div>
-            <EquipamentosPorUnidade unidades={resumo.equipamentos.por_unidade} />
-          </section>
+
         </>
       )}
 
@@ -304,7 +294,7 @@ export default function DashboardPage() {
             <div>
               <h2 className="text-body font-semibold text-foreground flex items-center gap-2">
                 <TrendingUp className="size-4 text-muted-foreground" />
-                Movimentação Operacional Diária
+                Empréstimos e devoluções
               </h2>
               <p className="text-body-sm text-muted-foreground">
                 Fluxo de empréstimos e devoluções nos últimos dias
@@ -335,7 +325,13 @@ export default function DashboardPage() {
                 </Button>
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              chartData.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+                  <TrendingUp aria-hidden="true" className="size-6 text-muted-foreground" />
+                  <p className="text-sm font-medium">Sem movimentações neste período</p>
+                  <p className="text-body-sm text-muted-foreground">Os empréstimos e as devoluções aparecerão aqui.</p>
+                </div>
+              ) : <ResponsiveContainer width="100%" height="100%">
                 <AreaChart accessibilityLayer data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
                   {/* Degradê vertical sob cada linha; as cores vêm de corDoToken
                       para acompanhar a troca de tema (ver useTheme acima). */}
@@ -405,7 +401,7 @@ export default function DashboardPage() {
         {/* Acesso operacional rápido (4 colunas) */}
         <div className={`lg:col-span-4 ${classePainel}`}>
           <div className="border-b border-border pb-3">
-            <h2 className="text-body font-semibold text-foreground">Fluxos Rápidos de TI</h2>
+            <h2 className="text-body font-semibold text-foreground">Acesso rápido</h2>
             <p className="text-body-sm text-muted-foreground">
               Acesso direto às operações rotineiras
             </p>
@@ -431,6 +427,17 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+      {resumo && (
+        <section className={classePainel} aria-label="Equipamentos por revenda">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <h2 className="text-body font-semibold text-foreground">Equipamentos por revenda</h2>
+            <Link to="/stock" className="inline-flex items-center gap-2 text-body-sm font-medium text-brand-text hover:underline">
+              Consultar estoque <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>
+          <EquipamentosPorUnidade unidades={resumo.equipamentos.por_unidade} />
+        </section>
+      )}
     </div>
   )
 }

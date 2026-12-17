@@ -73,7 +73,7 @@ export default function AppLayout() {
   if (!user) return <Navigate to="/login" replace />
 
   return (
-    <div className="flex h-dvh bg-background text-foreground overflow-hidden font-sans">
+    <div className="app-workspace flex h-dvh bg-background text-foreground overflow-hidden font-sans">
       {/* Sidebar fixa — só a partir de `lg` */}
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-lime focus:text-lime-foreground focus:p-3">Pular para o conteúdo</a>
       <Sidebar className="hidden lg:flex" />

@@ -132,6 +132,13 @@ beforeEach(() => {
 })
 
 describe('DashboardPage', () => {
+  it('mostra ausência de movimentações sem inventar dias no gráfico', async () => {
+    montar()
+    server.use(http.get('/api/reports/charts/loans', () => HttpResponse.json({ days: [], values: [], values2: [] })))
+    expect(await screen.findByText('Sem movimentações neste período')).toBeInTheDocument()
+    expect(screen.queryByText('D1')).not.toBeInTheDocument()
+  })
+
   it('aplica a revenda aos indicadores, ao gráfico e às notificações', async () => {
     montar()
     const rotas = ['/api/painel/resumo', '/api/painel/alertas', '/api/reports/charts/loans']

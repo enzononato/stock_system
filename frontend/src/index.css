@@ -8,10 +8,10 @@
   :root {
     color-scheme: light;
 
-    --canvas: #F6FAFF;
+    --canvas: #F5F7FA;
     --surface: #FFFFFF;
-    --surface-alt: #EAF1FB;
-    --border: #CEDDF1;
+    --surface-alt: #F0F3F7;
+    --border: #DEE4ED;
     --border-strong: #436FA8;
     --text-primary: #001D42;
     --text-secondary: #365474;
@@ -54,10 +54,10 @@
     --lime: #D9AD73;
     --lime-foreground: #001D42;
 
-    --radius-sm: 2px;
-    --radius: 4px;
-    --radius-md: 6px;
-    --radius-lg: 8px;
+    --radius-sm: 4px;
+    --radius: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
 
     --shadow-overlay: 0 2px 12px rgba(0, 0, 0, 0.08);
 
@@ -101,10 +101,10 @@
   .dark {
     color-scheme: dark;
 
-    --canvas: #050505;
-    --surface: #0B1728;
-    --surface-alt: #102D50;
-    --border: #294A6E;
+    --canvas: #000000;
+    --surface: #101318;
+    --surface-alt: #1A202A;
+    --border: #2C3441;
     --border-strong: #436FA8;
     --text-primary: #F6FAFF;
     --text-secondary: #CEDDF1;
@@ -181,6 +181,7 @@
   }
 
   html {
+    overflow-x: clip;
     -webkit-text-size-adjust: 100%;
   }
 
@@ -206,8 +207,7 @@
     font-size: 0.75rem;
     line-height: 1rem;
     font-weight: 500;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
   }
   .text-body-sm {
     font-size: 0.8125rem;

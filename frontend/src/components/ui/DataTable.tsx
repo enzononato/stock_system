@@ -135,10 +135,11 @@ export function DataTable<TData>({
             />
             {currentValue && (
               <button
+                aria-label="Limpar busca"
                 onClick={() => handleSearchInput('')}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded-sm hover:bg-surface-alt"
               >
-                <X size={14} />
+                <X aria-hidden="true" size={14} />
               </button>
             )}
           </div>

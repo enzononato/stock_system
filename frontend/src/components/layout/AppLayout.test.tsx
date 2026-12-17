@@ -43,9 +43,10 @@ describe('AppLayout', () => {
     liberarLogout()
   })
 
-  it('item ativo da navegação usa o destaque azul com marcador dourado', () => {
+  it('item ativo da navegação mantém o destaque visual e a página atual', () => {
     renderLayout()
-    expect(screen.getAllByRole('link', { name: 'Estoque' })[0]).toHaveClass('bg-sidebar-accent', 'shadow-[inset_3px_0_var(--lime)]')
+    expect(screen.getAllByRole('link', { name: 'Estoque' })[0]).toHaveClass('bg-sidebar-accent')
+    expect(screen.getAllByRole('link', { name: 'Estoque' })[0]).toHaveAttribute('aria-current', 'page')
   })
 
   it('em /register/coletor só "Cadastrar esta máquina" fica ativo, não "Cadastro"', () => {

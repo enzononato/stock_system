@@ -26,14 +26,14 @@ export function PageHeader({ eyebrow, eyebrowDetail, title, description, actions
   return (
     <div
       className={cn(
-        'flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:flex-wrap rounded-lg border border-border border-l-4 border-l-lime bg-surface p-4 sm:p-5',
+        'page-heading flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:flex-wrap pb-6 pt-1',
         className
       )}
     >
       <div className="min-w-0 [overflow-wrap:anywhere]">
         {eyebrow && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-caption font-semibold uppercase tracking-wider text-brand-text">
+            <span className="text-caption font-semibold tracking-normal text-brand-text">
               {eyebrow}
             </span>
             {eyebrowDetail && (
@@ -44,7 +44,7 @@ export function PageHeader({ eyebrow, eyebrowDetail, title, description, actions
             )}
           </div>
         )}
-        <h1 className="text-2xl lg:text-[1.75rem] leading-tight text-balance font-semibold tracking-tight text-foreground mt-0.5">{title}</h1>
+        <h1 className="text-[1.75rem] lg:text-[2rem] leading-tight text-balance font-semibold tracking-tight text-foreground mt-0.5">{title}</h1>
         {description && <p className="text-body-sm text-muted-foreground mt-1">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
@@ -70,7 +70,7 @@ export function PanelHeader({ title, description, actions, className }: PanelHea
   return (
     <div className={cn('border-b border-border pb-2.5 flex flex-wrap items-center justify-between gap-3', className)}>
       <div className="min-w-0 [overflow-wrap:anywhere]">
-        <span className="text-caption font-semibold uppercase tracking-wider text-brand-text">{title}</span>
+        <span className="text-caption font-semibold tracking-normal text-brand-text">{title}</span>
         {description && <p className="text-body-sm text-muted-foreground mt-1">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 max-w-full">{actions}</div>}

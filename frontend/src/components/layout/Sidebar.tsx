@@ -45,7 +45,7 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
   }
 
   return (
-    <aside className={cn('flex flex-col w-64 h-full bg-sidebar border-r border-sidebar-border select-none shrink-0', className)}>
+    <aside className={cn('flex flex-col w-64 h-full workspace-sidebar bg-sidebar border-r border-sidebar-border select-none shrink-0', className)}>
       <Link
         to="/"
         onClick={onNavigate}
@@ -79,10 +79,10 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
               <button
                 type="button"
                 onClick={() => alternarGrupo(group.title)}
-                className="flex w-full items-center justify-between px-2.5 py-1 text-caption text-sidebar-foreground hover:text-sidebar-accent-foreground transition-colors cursor-pointer group/hdr"
+                className="flex w-full items-center justify-between px-2.5 py-2 text-caption focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime rounded-md text-sidebar-foreground hover:text-sidebar-accent-foreground transition-colors cursor-pointer group/hdr"
                 aria-expanded={aberto}
               >
-                <span className="font-semibold tracking-wider">{group.title}</span>
+                <span className="font-medium tracking-normal">{group.title}</span>
                 <ChevronRight
                   className={cn(
                     'size-3.5 text-sidebar-foreground transition-transform duration-micro group-hover/hdr:text-sidebar-accent-foreground',
@@ -108,7 +108,7 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
                           // partir do hover/focus do item inteiro, não só do SVG.
                           'group flex items-center gap-3 px-3 min-h-11 lg:min-h-9 focus-visible:outline focus-visible:outline-2 focus-visible:outline-lime rounded-md text-body-sm transition-colors duration-micro',
                           isActive
-                            ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_3px_0_var(--lime)] font-semibold'
+                            ? 'bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-inset ring-white/15 font-semibold'
                             : 'text-sidebar-foreground hover:text-sidebar-accent-foreground hover:bg-sidebar-accent'
                         )
                       }

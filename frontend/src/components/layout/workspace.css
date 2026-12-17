@@ -30,3 +30,47 @@
 }
 :root { --wave-return: #946020; }
 .dark { --wave-return: var(--lime); }
+
+/* Patrimônio: superfícies operacionais, marca Revalle e dados em primeiro plano. */
+.app-workspace { font-feature-settings: "cv11", "tnum"; }
+.workspace-sidebar { width: 248px; --sidebar-border: #193C68; }
+.workspace-sidebar nav { padding: 20px 12px; }
+.workspace-sidebar nav > div { margin-bottom: 20px; }
+.workspace-sidebar nav a { min-height: 40px; padding-inline: 12px; }
+.workspace-topbar { background: var(--canvas); border-bottom-color: var(--border); }
+.workspace-topbar kbd { background: var(--surface); font-size: 10px; }
+.page-heading { border-bottom: 1px solid var(--border); border-radius: 0; }
+.page-heading > div:first-child > div { margin-top: 12px; order: 2; }
+.page-heading > div:first-child { display: flex; flex-direction: column; }
+#conteudo { scroll-padding-top: 24px; }
+#conteudo .surface-panel { box-shadow: none; }
+#conteudo .surface-panel table th { font-weight: 500; font-size: 12px; letter-spacing: 0; text-transform: none; padding-block: 14px; }
+#conteudo .surface-panel table td { padding-block: 14px; }
+#conteudo .surface-panel table tbody tr { transition: background-color 120ms ease-out; }
+#conteudo .surface-panel table tbody tr:hover { background: var(--surface-alt); }
+.app-workspace .ui-field { background: var(--surface); border-radius: 8px; }
+.app-workspace .ui-action { border-radius: 8px; font-weight: 500; }
+.app-workspace .ui-field:focus-visible { border-color: var(--brand); }
+.app-workspace .stat-block > span { font-size: 12px; text-transform: none; letter-spacing: 0; }
+.app-workspace .stat-block > div > span:nth-child(2) { font-size: 12px; line-height: 1.5; }
+.app-workspace ::selection { background: var(--brand-soft); color: var(--brand-soft-foreground); }
+@media (min-width: 1024px) { #conteudo { padding: 32px 40px 48px; } }
+@media (max-width: 639px) {
+  .page-heading { padding-bottom: 20px; }
+  .page-heading > div:last-child { width: 100%; gap: 8px; }
+  .dashboard-indicators > div { padding: 16px; }
+  #conteudo .surface-panel table td { padding-block: 16px; }
+}
+
+.app-workspace .surface-panel { border-radius: 12px; }
+.app-workspace [role="tablist"] { gap: 8px; padding-bottom: 8px; }
+.app-workspace [role="tab"] { border-radius: 8px; }
+.app-workspace [role="tab"][aria-selected="true"] { background: var(--brand-soft); color: var(--brand-soft-foreground); }
+.app-workspace textarea { border-radius: 8px; padding: 12px; }
+.app-workspace .page-container-dense > div { min-width: 0; }
+@media (min-width: 1536px) { .dashboard-indicators { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.app-workspace .page-heading { padding: 4px 0 24px; background: transparent; border-width: 0 0 1px; border-radius: 0; border-color: var(--border); }
+#conteudo { overflow-x: hidden; }
+#conteudo [role="region"] { max-width: 100%; contain: inline-size; }
+@media (max-width: 1535px) { .dashboard-indicators > div:first-child { grid-column: span 2; } }
+@media (max-width: 359px) { .dashboard-indicators > div:first-child { grid-column: auto; } }

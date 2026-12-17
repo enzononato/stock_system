@@ -22,10 +22,10 @@ interface StatBlockProps {
  */
 export function StatBlock({ label, value, hint, symbol, className }: StatBlockProps) {
   return (
-    <div className={cn('flex flex-col gap-0.5', className)}>
+    <div className={cn('stat-block flex flex-col gap-2', className)}>
       <span className="text-caption text-muted-foreground">{label}</span>
-      <div className="flex items-baseline gap-2">
-        <span className="text-heading-lg font-semibold tracking-tight text-foreground num font-mono">{value}</span>
+      <div className="flex flex-col items-start gap-1">
+        <span className="text-[2rem] leading-tight font-semibold tracking-tight text-foreground tabular-nums">{value}</span>
         {hint && <span className="text-body-sm text-muted-foreground">{hint}</span>}
         {symbol && <span className="text-body-lg text-muted-foreground font-mono">{symbol}</span>}
       </div>

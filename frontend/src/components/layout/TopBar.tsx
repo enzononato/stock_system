@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { UserRound, LogOut, Menu, Moon, Search, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/lib/theme'
+import { getVisibleNavGroups } from './navigation'
 
 interface TopBarProps {
   /** Abre a gaveta de navegação mobile (abaixo do breakpoint `lg`). */
@@ -16,6 +17,11 @@ interface TopBarProps {
 export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBarProps) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const destinos = getVisibleNavGroups(user?.role).flatMap((group) => group.items)
+  const destinoAtual = destinos.find((item) => item.to === pathname)
+    ?? destinos.filter((item) => item.to !== '/' && pathname.startsWith(item.to + '/'))
+      .sort((a, b) => b.to.length - a.to.length)[0]
   const { theme, toggle } = useTheme()
   const [saindo, setSaindo] = useState(false)
 
@@ -31,7 +37,7 @@ export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBar
   }
 
   return (
-    <header className="h-16 bg-surface border-b border-border px-4 sm:px-6 flex items-center justify-between gap-1 sm:gap-3 shrink-0 z-30">
+    <header className="workspace-topbar h-16 bg-surface border-b border-border px-4 sm:px-6 flex items-center justify-between gap-1 sm:gap-3 shrink-0 z-30">
       {/* Abre a gaveta de navegação — só existe abaixo de lg, onde a sidebar fixa some */}
       <Button
         variant="ghost"
@@ -43,14 +49,18 @@ export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBar
         <Menu size={18} />
       </Button>
 
+      <div className="hidden min-w-0 items-center gap-2 text-sm lg:flex">
+        <span className="text-muted-foreground">Patrimônio</span>
+        {destinoAtual && <><span aria-hidden="true" className="text-muted-foreground">/</span><span className="truncate font-medium">{destinoAtual.label}</span></>}
+      </div>
       {user && (
-        <div className="flex flex-1 min-w-0 items-center gap-1 sm:gap-2">
+        <div className="flex flex-1 min-w-0 items-center justify-end gap-1 sm:gap-2">
           <Button
             variant="outline"
             onClick={onOpenCommandPalette}
             aria-label="Buscar tela (Ctrl+K)"
             title="Buscar tela (Ctrl+K)"
-            className="mr-auto h-10 w-10 shrink-0 px-0 sm:w-56 sm:justify-start sm:px-3 lg:w-72 text-muted-foreground"
+            className="mr-auto lg:mr-3 h-10 w-10 shrink-0 px-0 sm:w-56 sm:justify-start sm:px-3 lg:w-72 text-muted-foreground"
           >
             <Search aria-hidden />
             <span className="hidden sm:inline">Buscar tela</span>
