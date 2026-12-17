@@ -97,10 +97,10 @@ function listarArquivosFonte(dir: string): string[] {
 
 describe('tokens de design', () => {
   it('define a paleta azul Revalle no modo claro', () => {
-    expect(css).toContain('--canvas: #F6FAFF')
+    expect(css).toContain('--canvas: #F5F7FA')
     expect(css).toContain('--surface: #FFFFFF')
-    expect(css).toContain('--surface-alt: #EAF1FB')
-    expect(css).toContain('--border: #CEDDF1')
+    expect(css).toContain('--surface-alt: #F0F3F7')
+    expect(css).toContain('--border: #DEE4ED')
     expect(css).toContain('--border-strong: #436FA8')
     expect(css).toContain('--text-primary: #001D42')
     expect(css).toContain('--primary: #174075')
@@ -108,18 +108,18 @@ describe('tokens de design', () => {
   })
 
   it('define a paleta do modo escuro', () => {
-    expect(css).toContain('--canvas: #050505')
-    expect(css).toContain('--surface: #0B1728')
+    expect(css).toContain('--canvas: #000000')
+    expect(css).toContain('--surface: #101318')
     expect(css).toContain('--text-primary: #F6FAFF')
     expect(css).toContain('--ring: #D9AD73')
     expect(css).toContain('--brand-text: #CEDDF1')
   })
 
-  it('define os raios editoriais (2/4/6/8px)', () => {
-    expect(css).toContain('--radius-sm: 2px')
-    expect(css).toContain('--radius: 4px')
-    expect(css).toContain('--radius-md: 6px')
-    expect(css).toContain('--radius-lg: 8px')
+  it('define os raios do sistema visual (4/6/10/14px)', () => {
+    expect(css).toContain('--radius-sm: 4px')
+    expect(css).toContain('--radius: 6px')
+    expect(css).toContain('--radius-md: 10px')
+    expect(css).toContain('--radius-lg: 14px')
   })
 
   it('mantém os tokens de status (cor funcional) além da marca azul e do destaque dourado', () => {

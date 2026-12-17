@@ -25,7 +25,7 @@ from app.routers import auth_senha
 from app.routers import perfil
 from app.routers import painel
 from app.routers import exportacoes
-from app.routers import coletor
+from app.routers import coletor, infraestrutura
 
 logger = logging.getLogger(__name__)
 
@@ -220,6 +220,7 @@ app.include_router(integracoes_revsign.router)
 app.include_router(painel.router)
 app.include_router(exportacoes.router)
 app.include_router(coletor.router)
+app.include_router(infraestrutura.router)
 
 
 @app.on_event("startup")

@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import { Contact, MapPin, ScrollText, type LucideIcon } from 'lucide-react'
+import { Camera, DoorOpen, Contact, MapPin, ScrollText, type LucideIcon } from 'lucide-react'
 import { Smartphone } from 'lucide-react'
 import { QrCode } from 'lucide-react'
 import { ClipboardCheck } from 'lucide-react'
@@ -68,6 +68,8 @@ export const navGroups: NavGroup[] = [
     title: 'Principal',
     items: [
       { to: '/', label: 'Dashboard', icon: DashboardIcon },
+      { to: '/cameras', label: 'Câmeras e gravadores', icon: Camera },
+      { to: '/catracas', label: 'Catracas', icon: DoorOpen },
     ],
   },
   {

@@ -6,7 +6,7 @@ name: CI
 # o GitHub Actions entendendo esta chave normalmente.
 "on":
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 # Cancela execuções supérfluas do mesmo branch/PR quando um novo push chega
@@ -72,6 +72,19 @@ jobs:
           --health-timeout=5s
           --health-retries=10
           --health-start-period=20s
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: stock_test
+          POSTGRES_PASSWORD: stock_test_pw
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U stock_test -d postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     defaults:
       run:
         working-directory: backend
@@ -85,6 +98,7 @@ jobs:
       TEST_DB_USER: stock_test
       TEST_DB_PASSWORD: stock_test_pw
       TEST_DB_NAME: stock_sys_test
+      COLAB_TEST_PG_ADMIN_URL: postgresql://stock_test:stock_test_pw@127.0.0.1:5432/postgres
       # Obrigatória no Settings (mín. 32 caracteres). Valor só de teste — o job não
       # tem backend/.env, e sem ela a coleta dos testes falha ao importar a config.
       JWT_SECRET: teste-ci-jwt-secret-com-mais-de-32-caracteres
@@ -101,6 +115,9 @@ jobs:
 
       - name: Instalar dependências (requirements-dev.txt)
         run: pip install -r requirements-dev.txt
+
+      - name: Preparar conversão de documentos
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libreoffice-writer poppler-utils fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea
 
       - name: Rodar a suíte (pytest), exceto "mudanca_esperada"
         # "mudanca_esperada" documenta bugs com correção já em andamento em

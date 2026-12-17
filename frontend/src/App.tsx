@@ -8,6 +8,7 @@ import RedefinirSenhaPage from '@/pages/RedefinirSenhaPage'
 import PerfilPage from '@/pages/PerfilPage'
 import DashboardPage from '@/pages/DashboardPage'
 import StockPage from '@/pages/StockPage'
+import InfraestruturaPage from '@/pages/InfraestruturaPage'
 import ItemDetailPage from '@/pages/ItemDetailPage'
 import RegisterItemPage from '@/pages/RegisterItemPage'
 import PeripheralsPage from '@/pages/PeripheralsPage'
@@ -73,6 +74,8 @@ export default function App() {
           {/* Acessível por todos os roles — Dashboard é a nova home (Task 7);
               o estoque, que ocupava "/", mudou para "/stock". */}
           <Route index element={<DashboardPage />} />
+          <Route path="/cameras" element={<InfraestruturaPage key="cameras" tipo="camera" />} />
+          <Route path="/catracas" element={<InfraestruturaPage key="catracas" tipo="catraca" />} />
           <Route path="stock" element={<StockPage />} />
           <Route path="items/:id" element={<ItemDetailPage />} />
           <Route path="charts" element={<ChartsPage />} />
