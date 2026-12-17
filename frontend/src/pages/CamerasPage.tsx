@@ -106,7 +106,7 @@ export default function CamerasPage() {
             <DialogTitle>{ampliada?.nome}</DialogTitle>
             <DialogDescription>Imagem principal, ao vivo.</DialogDescription>
           </DialogHeader>
-          {ampliada && <PlayerCamera src={`${ampliada.id}_hd`} titulo={ampliada.nome} />}
+          {ampliada && <PlayerCamera src={`${ampliada.id}_hd`} titulo={ampliada.nome} permiteSom />}
         </DialogContent>
       </Dialog>
     </div>

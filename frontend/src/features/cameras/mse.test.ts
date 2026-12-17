@@ -72,7 +72,7 @@ function preparar() {
     }
   }
   const MS = Capturado as unknown as typeof MediaSource
-  const eventos = { aoVivo: vi.fn(), erro: vi.fn() }
+  const eventos = { aoVivo: vi.fn(), erro: vi.fn(), audio: vi.fn() }
   const parar = iniciarVideo(video, 'ws://x/api/cameras/ws?src=a&passe=p', eventos, {
     WebSocket: WebSocketFalso as unknown as typeof WebSocket,
     MediaSource: MS,
@@ -108,6 +108,16 @@ describe('iniciarVideo (MSE pelo WebSocket do go2rtc)', () => {
     expect(sb.anexados).toHaveLength(1)
     sb.terminar()
     expect(sb.anexados[1]).toEqual(new Uint8Array([2, 3]))
+  })
+
+  it('avisa se o vídeo traz som', () => {
+    const comSom = preparar()
+    comSom.ws().onmessage?.({ data: JSON.stringify({ type: 'mse', value: 'video/mp4; codecs="avc1.640029,flac"' }) })
+    expect(comSom.eventos.audio).toHaveBeenCalledWith(true)
+
+    const semSom = preparar()
+    semSom.ws().onmessage?.({ data: JSON.stringify({ type: 'mse', value: 'video/mp4; codecs="avc1.640029"' }) })
+    expect(semSom.eventos.audio).toHaveBeenCalledWith(false)
   })
 
   it('avisa o motivo quando a conexão cai', () => {

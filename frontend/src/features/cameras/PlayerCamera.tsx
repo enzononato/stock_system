@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Loader2, VideoOff } from 'lucide-react'
+import { Loader2, VideoOff, Volume2, VolumeX } from 'lucide-react'
 import { criarPasse, urlVideo } from '@/api/cameras'
 import { CODIGO_SEM_SINAL, iniciarVideo, suportaVideo } from '@/features/cameras/mse'
 import { cn } from '@/lib/utils'
@@ -45,15 +45,27 @@ interface PlayerCameraProps {
   src: string
   titulo: string
   className?: string
+  /** Mostra o botão de som (só na câmera ampliada: na grade, várias falariam ao mesmo tempo). */
+  permiteSom?: boolean
 }
 
-export function PlayerCamera({ src, titulo, className }: PlayerCameraProps) {
+export function PlayerCamera({ src, titulo, className, permiteSom = false }: PlayerCameraProps) {
   const caixa = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const visivel = useVisivel(caixa)
   const [estado, setEstado] = useState<Estado>('conectando')
   const [codigo, setCodigo] = useState<number | null>(null)
   const [tentativa, setTentativa] = useState(0)
+  const [temSom, setTemSom] = useState<boolean | null>(null)
+  // O vídeo sempre começa mudo: o navegador só deixa tocar sozinho sem som,
+  // e o som só liga com um clique da pessoa.
+  const [somLigado, setSomLigado] = useState(false)
+
+  // O atributo `muted` do React só vale na primeira renderização; o som é
+  // controlado direto no elemento (também depois de reconectar).
+  useEffect(() => {
+    if (video.current) video.current.muted = !somLigado
+  }, [somLigado, estado])
 
   useEffect(() => {
     if (!visivel || !video.current) return
@@ -80,6 +92,7 @@ export function PlayerCamera({ src, titulo, className }: PlayerCameraProps) {
         if (cancelado || !video.current) return
         parar = iniciarVideo(video.current, urlVideo(src, passe), {
           aoVivo: () => !cancelado && setEstado('ao_vivo'),
+          audio: (tem) => !cancelado && setTemSom(tem),
           erro: falhar,
         })
       })
@@ -117,6 +130,22 @@ export function PlayerCamera({ src, titulo, className }: PlayerCameraProps) {
         <span className="absolute left-2 top-2 rounded-sm bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
           Ao vivo
         </span>
+      )}
+      {permiteSom && estado === 'ao_vivo' && temSom !== null && (
+        <button
+          type="button"
+          disabled={!temSom}
+          onClick={() => setSomLigado((ligado) => !ligado)}
+          aria-pressed={temSom ? somLigado : undefined}
+          className="absolute bottom-2 right-2 flex items-center gap-1.5 rounded-sm bg-black/70 px-2 py-1 text-xs font-medium text-white hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {temSom && somLigado ? (
+            <Volume2 className="size-4" aria-hidden="true" />
+          ) : (
+            <VolumeX className="size-4" aria-hidden="true" />
+          )}
+          {!temSom ? 'Esta câmera não envia som' : somLigado ? 'Desativar som' : 'Ativar som'}
+        </button>
       )}
     </div>
   )

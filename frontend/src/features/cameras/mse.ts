@@ -31,7 +31,12 @@ const HISTORICO_S = 10
 export interface EventosVideo {
   aoVivo?: () => void
   erro?: (codigo: number) => void
+  /** Se o fluxo traz som (o go2rtc só manda áudio quando a câmera tem microfone ligado). */
+  audio?: (temSom: boolean) => void
 }
+
+/** Codecs de áudio que o go2rtc pode mandar no MSE (o G.711 das câmeras chega convertido em FLAC). */
+const CODECS_DE_AUDIO = /mp4a|flac|opus/i
 
 export interface DependenciasVideo {
   WebSocket: typeof WebSocket
@@ -151,6 +156,7 @@ export function iniciarVideo(
         buffer.addEventListener('updateend', () => {
           if (!manterAoVivo()) anexar()
         })
+        eventos.audio?.(CODECS_DE_AUDIO.test(msg.value))
       } else if (msg.type === 'error') {
         eventos.erro?.(CODIGO_SEM_SINAL)
       }
