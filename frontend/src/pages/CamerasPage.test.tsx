@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { server } from '@/test/server'
@@ -19,11 +19,22 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }))
 
-const videos = vi.hoisted(() => ({ urls: [] as string[], parar: [] as ReturnType<typeof vi.fn>[] }))
+interface EventosFalsos {
+  aoVivo?: () => void
+  erro?: (codigo: number) => void
+  audio?: (tem: boolean) => void
+}
+const videos = vi.hoisted(() => ({
+  urls: [] as string[],
+  parar: [] as ReturnType<typeof vi.fn>[],
+  porUrl: new Map<string, { video: HTMLVideoElement; eventos: EventosFalsos }>(),
+}))
 vi.mock('@/features/cameras/mse', () => ({
+  CODIGO_SEM_SINAL: 4404,
   suportaVideo: () => true,
-  iniciarVideo: (_video: HTMLVideoElement, url: string) => {
+  iniciarVideo: (video: HTMLVideoElement, url: string, eventos: EventosFalsos) => {
     videos.urls.push(url)
+    videos.porUrl.set(url, { video, eventos })
     const parar = vi.fn()
     videos.parar.push(parar)
     return parar
@@ -50,6 +61,7 @@ beforeEach(() => {
   role = 'Técnico'
   videos.urls = []
   videos.parar = []
+  videos.porUrl.clear()
   server.use(
     http.get('/api/cameras', () => HttpResponse.json({ cameras })),
     http.post('/api/cameras/passe', () => HttpResponse.json({ passe: 'passe-teste', validade_segundos: 60 }))
@@ -86,6 +98,51 @@ describe('CamerasPage (/cameras)', () => {
     const dialogo = await screen.findByRole('dialog', { name: 'Portaria externo' })
     expect(dialogo).toBeInTheDocument()
     await waitFor(() => expect(videos.urls.some((u) => u.includes('src=cam_10_0_5_9_hd&'))).toBe(true))
+  })
+
+  async function abrirAmpliada() {
+    renderRota()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ampliar Portaria externo' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Portaria externo' })
+    let hd!: { video: HTMLVideoElement; eventos: EventosFalsos }
+    await waitFor(() => {
+      const url = videos.urls.find((u) => u.includes('src=cam_10_0_5_9_hd&'))
+      expect(url).toBeDefined()
+      hd = videos.porUrl.get(url!)!
+    })
+    return { dialogo, hd }
+  }
+
+  it('na câmera ampliada, o som começa desligado e liga com um clique', async () => {
+    const { dialogo, hd } = await abrirAmpliada()
+    act(() => {
+      hd.eventos.audio?.(true)
+      hd.eventos.aoVivo?.()
+    })
+    expect(hd.video.muted).toBe(true)
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Ativar som' }))
+    expect(hd.video.muted).toBe(false)
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Desativar som' }))
+    expect(hd.video.muted).toBe(true)
+  })
+
+  it('avisa quando a câmera não envia som', async () => {
+    const { dialogo, hd } = await abrirAmpliada()
+    act(() => {
+      hd.eventos.audio?.(false)
+      hd.eventos.aoVivo?.()
+    })
+    expect(within(dialogo).getByRole('button', { name: 'Esta câmera não envia som' })).toBeDisabled()
+  })
+
+  it('a grade não tem botão de som', async () => {
+    renderRota()
+    await waitFor(() => expect(videos.urls).toHaveLength(2))
+    act(() => videos.porUrl.forEach(({ eventos }) => {
+      eventos.audio?.(true)
+      eventos.aoVivo?.()
+    }))
+    expect(screen.queryByRole('button', { name: /som/i })).not.toBeInTheDocument()
   })
 
   it('explica quando o computador das câmeras não responde', async () => {

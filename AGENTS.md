@@ -137,7 +137,7 @@ Detalhes que importam:
 - `cameras` (`/api/cameras`, `pages/CamerasPage.tsx`, `features/cameras/`): câmeras da empresa ao vivo, só para Gestor e Técnico.
   - O vídeo vem do **go2rtc** que roda no computador do CPD (a "ponte das câmeras", instalada fora deste repositório). A VPS alcança esse computador por um túnel WireGuard (`wg-cpd`, VPS `100.70.0.1` ↔ CPD `100.70.0.2`).
   - O backend lista as câmeras (`/cameras.json` da ponte), emite um passe de 60 s (`type="passe_cameras"`) e repassa o WebSocket do vídeo (`/api/cameras/ws`), sem olhar o conteúdo. O navegador nunca fala com a ponte nem vê a senha dela; a senha das câmeras fica só no computador do CPD.
-  - O frontend toca o vídeo com Media Source Extensions (`features/cameras/mse.ts`) e só transmite as câmeras do grupo aberto que estão na tela.
+  - O frontend toca o vídeo com Media Source Extensions (`features/cameras/mse.ts`) e só transmite as câmeras do grupo aberto que estão na tela. Tudo começa mudo; só a câmera ampliada tem o botão de som (aparece desativado quando a câmera não envia áudio).
 
 ### Tarefas agendadas (`app/jobs.py`, `services/scheduler.py`)
 Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs são:
