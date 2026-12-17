@@ -3,10 +3,8 @@
 O go2rtc fica na rede da empresa e é alcançado pela VPS por um túnel WireGuard
 (GO2RTC_URL, ex.: http://100.70.0.2:1984). Ele exige usuário e senha (Basic) e
 guarda a senha das câmeras só no computador do CPD. Daqui só saem:
-- a lista de câmeras (`/cameras.json`, gerada pelo instalador da ponte: id, nome, grupo, fala);
-- o vídeo de uma câmera (`/api/ws?src=<id>`), repassado ao navegador pelo router. Pelo
-  mesmo WebSocket passa a negociação WebRTC do botão de falar (a voz em si vai direto
-  ao go2rtc pela porta WebRTC encaminhada na VPS).
+- a lista de câmeras (`/cameras.json`, gerada pelo instalador da ponte: id, nome, grupo);
+- o vídeo de uma câmera (`/api/ws?src=<id>`), repassado ao navegador pelo router.
 
 Tudo o que vem do go2rtc é tratado como dado não confiável.
 """
@@ -57,7 +55,7 @@ def _texto(valor, padrao: str) -> str:
 
 
 def listar_cameras() -> list[dict]:
-    """Lista [{id, nome, grupo, fala}] publicada pela ponte, só com ids válidos."""
+    """Lista [{id, nome, grupo}] publicada pela ponte, só com ids válidos."""
     if not configurada():
         raise PonteNaoConfigurada()
     try:
@@ -83,8 +81,6 @@ def listar_cameras() -> list[dict]:
             "id": ident,
             "nome": _texto(item.get("nome"), f"Câmera {ident}"),
             "grupo": _texto(item.get("grupo"), "Outras"),
-            # Aparelho com saída de som (alto-falante): mostra o botão de falar.
-            "fala": item.get("fala") is True,
         })
     return cameras
 

@@ -138,7 +138,6 @@ Detalhes que importam:
   - O vídeo vem do **go2rtc** que roda no computador do CPD (a "ponte das câmeras", instalada fora deste repositório). A VPS alcança esse computador por um túnel WireGuard (`wg-cpd`, VPS `100.70.0.1` ↔ CPD `100.70.0.2`).
   - O backend lista as câmeras (`/cameras.json` da ponte), emite um passe de 60 s (`type="passe_cameras"`) e repassa o WebSocket do vídeo (`/api/cameras/ws`), sem olhar o conteúdo. O navegador nunca fala com a ponte nem vê a senha dela; a senha das câmeras fica só no computador do CPD.
   - O frontend toca o vídeo com Media Source Extensions (`features/cameras/mse.ts`) e só transmite as câmeras do grupo aberto que estão na tela. Tudo começa mudo; só a câmera ampliada tem o botão de som (aparece desativado quando a câmera não envia áudio).
-  - Botão **Falar** (`features/cameras/fala.ts`): só na câmera ampliada dos aparelhos com alto-falante (`fala: true` na lista da ponte). Abre um WebRTC que só envia o microfone; a negociação passa pelo mesmo `/api/cameras/ws`, e a voz vai direto ao go2rtc pela porta 8555 que a VPS encaminha pelo túnel. Por isso o nginx libera `microphone=(self)` no `Permissions-Policy`.
 
 ### Tarefas agendadas (`app/jobs.py`, `services/scheduler.py`)
 Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs são:
@@ -209,7 +208,7 @@ O MSW simula todas as chamadas: rota sem handler é erro de teste. Use os helper
   - Postgres de RH `agente_revalle_postgres`, com usuário de leitura;
   - RevSign `agente_revalle_revsign`, em https://assinatura.revalle.com.br.
 - A porta do MySQL está fechada para a internet.
-- **Câmeras:** a VPS tem o túnel WireGuard `wg-cpd` (serviço `wg-quick@wg-cpd`, porta UDP 51820) até o computador do CPD. O backend usa `GO2RTC_URL=http://100.70.0.2:1984`, `GO2RTC_USUARIO` e `GO2RTC_SENHA`. Sem `GO2RTC_URL`, a tela de câmeras mostra que não está configurada. Para o botão Falar, a VPS encaminha a porta 8555 (TCP e UDP) do IP público para `100.70.0.2:8555` pelo túnel (regras iptables marcadas `ponte-voz`, ligadas pelo `PostUp` do `wg-cpd.conf`; script `vps-encaminhar-voz.sh` da ponte).
+- **Câmeras:** a VPS tem o túnel WireGuard `wg-cpd` (serviço `wg-quick@wg-cpd`, porta UDP 51820) até o computador do CPD. O backend usa `GO2RTC_URL=http://100.70.0.2:1984`, `GO2RTC_USUARIO` e `GO2RTC_SENHA`. Sem `GO2RTC_URL`, a tela de câmeras mostra que não está configurada.
 - **Variáveis:** lista completa e comentada em `backend/.env.example` e na tabela do `README.md`. Novas variáveis precisam de valor padrão seguro, para o sistema não parar de subir quando faltarem.
 - **E-mail:** SMTP `mail.revalle.com.br:465`, conta `naoresponda@revalle.com.br`.
 - **Depois de um deploy:** `python -m scripts.migrate pendentes` dentro do container do backend precisa responder "nenhuma".
