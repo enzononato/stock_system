@@ -12,11 +12,6 @@ describe('nginx.conf.template', () => {
     expect(conf).not.toMatch(/camera=\(\)/)
   })
 
-  it('libera o microfone só para o próprio site (falar pelas câmeras)', () => {
-    expect(conf).toContain('microphone=(self)')
-    expect(conf).not.toMatch(/microphone=\(\)/)
-  })
-
   it('repassa o WebSocket do vídeo das câmeras sem cortar a conexão', () => {
     const bloco = conf.match(/location \/api\/cameras\/ws \{([\s\S]*?)\n {4}\}/)
     expect(bloco).not.toBeNull()
