@@ -134,6 +134,10 @@ Detalhes que importam:
 - `acessos`: catálogo de sistemas, pacotes por cargo e tarefas de criar ou desativar acesso. Guarda só o login, **nunca senha**.
 - `audit`: registro de alterações (`services/audit.py`, `audit.record(...)`) em todo fluxo de escrita. Mantenha isso em funcionalidades novas.
 - `locais` e `unidades`: locais físicos por unidade; a unidade tem `alias_rh` para ligar ao código da base de RH (RV-PE, RV-JZ...).
+- `cameras` (`/api/cameras`, `pages/CamerasPage.tsx`, `features/cameras/`): câmeras da empresa ao vivo, só para Gestor e Técnico.
+  - O vídeo vem do **go2rtc** que roda no computador do CPD (a "ponte das câmeras", instalada fora deste repositório). A VPS alcança esse computador por um túnel WireGuard (`wg-cpd`, VPS `100.70.0.1` ↔ CPD `100.70.0.2`).
+  - O backend lista as câmeras (`/cameras.json` da ponte), emite um passe de 60 s (`type="passe_cameras"`) e repassa o WebSocket do vídeo (`/api/cameras/ws`), sem olhar o conteúdo. O navegador nunca fala com a ponte nem vê a senha dela; a senha das câmeras fica só no computador do CPD.
+  - O frontend toca o vídeo com Media Source Extensions (`features/cameras/mse.ts`) e só transmite as câmeras do grupo aberto que estão na tela.
 
 ### Tarefas agendadas (`app/jobs.py`, `services/scheduler.py`)
 Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs são:
@@ -204,6 +208,7 @@ O MSW simula todas as chamadas: rota sem handler é erro de teste. Use os helper
   - Postgres de RH `agente_revalle_postgres`, com usuário de leitura;
   - RevSign `agente_revalle_revsign`, em https://assinatura.revalle.com.br.
 - A porta do MySQL está fechada para a internet.
+- **Câmeras:** a VPS tem o túnel WireGuard `wg-cpd` (serviço `wg-quick@wg-cpd`, porta UDP 51820) até o computador do CPD. O backend usa `GO2RTC_URL=http://100.70.0.2:1984`, `GO2RTC_USUARIO` e `GO2RTC_SENHA`. Sem `GO2RTC_URL`, a tela de câmeras mostra que não está configurada.
 - **Variáveis:** lista completa e comentada em `backend/.env.example` e na tabela do `README.md`. Novas variáveis precisam de valor padrão seguro, para o sistema não parar de subir quando faltarem.
 - **E-mail:** SMTP `mail.revalle.com.br:465`, conta `naoresponda@revalle.com.br`.
 - **Depois de um deploy:** `python -m scripts.migrate pendentes` dentro do container do backend precisa responder "nenhuma".
