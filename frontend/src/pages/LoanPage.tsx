@@ -46,7 +46,7 @@ import { toast } from '@/components/ui/toast'
 // - "Empréstimos Pendentes de Termo" é uma tabela de NAVEGAÇÃO — paginação
 //   real no servidor (limit/offset), com o visual de tabela da FT_STC.
 // - Os contadores do cabeçalho usam o `total` devolvido pelo servidor.
-const ITEM_SEARCH_LIMIT = 20
+const ITEM_SEARCH_LIMIT = 50
 
 // Assistente de 4 passos: `currentStep` mora aqui na página porque o
 // `Stepper` é só a barra visual — não sabe nada de empréstimo nem valida.
@@ -103,6 +103,7 @@ export default function LoanPage() {
     placeholderData: keepPreviousData,
   })
   const disponivel = disponivelData?.items ?? []
+  const disponivelEncontrados = disponivelData?.total ?? 0
   const selectedItem = disponivel.find((i) => String(i.id) === selectedItemId)
 
   // Contador "Disponíveis" do cabeçalho: total real no servidor, sem a busca
@@ -339,6 +340,12 @@ export default function LoanPage() {
                   search={itemSearch}
                   onSearchChange={setItemSearch}
                 />
+                {disponivelEncontrados > disponivel.length && (
+                  <p className="text-caption text-muted-foreground">
+                    Mostrando {disponivel.length} de {disponivelEncontrados} equipamentos encontrados. Digite mais
+                    para refinar a busca.
+                  </p>
+                )}
               </div>
 
               {selectedItem && (

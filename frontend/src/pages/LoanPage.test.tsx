@@ -104,6 +104,32 @@ async function avancarParaCondicoes(user: ReturnType<typeof userEvent.setup>, c 
 }
 
 describe('LoanPage — assistente de 4 passos', () => {
+  it('avisa quando a busca de equipamento tem mais resultados do que os mostrados', async () => {
+    const limites: (string | null)[] = []
+    server.use(
+      http.get('/api/items', ({ request }) => {
+        const url = new URL(request.url)
+        if (url.searchParams.get('status') === 'Pendente') return HttpResponse.json({ items: [], total: 0 })
+        limites.push(url.searchParams.get('limit'))
+        return HttpResponse.json({ items: [itemDisponivel], total: 63 })
+      })
+    )
+    renderPage()
+
+    expect(
+      await screen.findByText('Mostrando 1 de 63 equipamentos encontrados. Digite mais para refinar a busca.')
+    ).toBeInTheDocument()
+    expect(limites).toContain('50')
+  })
+
+  it('não mostra o aviso quando todos os equipamentos encontrados cabem na lista', async () => {
+    mockListItems()
+    renderPage()
+
+    await screen.findByRole('heading', { name: TITULO_ETAPA_1 })
+    expect(screen.queryByText(/Digite mais para refinar a busca/)).not.toBeInTheDocument()
+  })
+
   it('não avança da etapa Equipamento sem selecionar um item disponível', async () => {
     mockListItems()
     const user = userEvent.setup()
