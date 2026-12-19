@@ -238,6 +238,57 @@ def montar_order_by_items(sort: str, direcao: str) -> str:
     return ", ".join(termos)
 
 
+CAMPOS_BUSCA_ITEMS = ("i.tipo", "i.brand", "i.model", "i.identificador", "i.assigned_to", "i.host")
+MAX_PALAVRAS_BUSCA = 8
+
+
+def _escapar_like(texto: str) -> str:
+    """Escapa os curingas do LIKE (`%`, `_`) para que sejam procurados como texto."""
+    return texto.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+
+
+def montar_busca_items(search: str | None) -> tuple[str | None, list, int | None]:
+    """Monta a condição de busca de list_items.
+
+    O texto é dividido em palavras e TODAS precisam aparecer, cada uma em qualquer
+    campo (tipo, marca, modelo, serial, responsável, host): assim "Dell Latitude"
+    acha marca "Dell" com modelo "Latitude 3420". Uma letra solta casa só com o
+    começo de uma palavra ("Dell L" acha Latitude, não todo Dell). Uma palavra só de
+    dígitos (com ou sem "#") também casa com o ID exato do equipamento.
+
+    Devolve (sql, params, id_exato): `sql` é None quando não há o que buscar;
+    `id_exato` é o ID que deve vir primeiro na ordenação quando a busca é um único
+    número.
+    """
+    palavras = (search or "").split()[:MAX_PALAVRAS_BUSCA]
+    if not palavras:
+        return None, [], None
+    partes: list[str] = []
+    params: list = []
+    for palavra in palavras:
+        texto = _escapar_like(palavra)
+        if len(palavra) == 1 and not palavra.isdigit():
+            # Uma letra solta (quem está digitando "Dell L…") só casa com o começo de
+            # uma palavra: no meio do texto ela casaria com quase tudo ("l" de "Dell").
+            campos = [f"({c} LIKE %s ESCAPE '!' OR {c} LIKE %s ESCAPE '!')" for c in CAMPOS_BUSCA_ITEMS]
+            for _ in CAMPOS_BUSCA_ITEMS:
+                params.extend([f"{texto}%", f"% {texto}%"])
+        else:
+            campos = [f"{c} LIKE %s ESCAPE '!'" for c in CAMPOS_BUSCA_ITEMS]
+            params.extend([f"%{texto}%"] * len(CAMPOS_BUSCA_ITEMS))
+        numero = palavra.lstrip("#")
+        if numero.isascii() and numero.isdigit() and len(numero) <= 9:
+            campos.append("i.id = %s")
+            params.append(int(numero))
+        partes.append("(" + " OR ".join(campos) + ")")
+    id_exato = None
+    if len(palavras) == 1:
+        numero = palavras[0].lstrip("#")
+        if numero.isascii() and numero.isdigit() and len(numero) <= 9:
+            id_exato = int(numero)
+    return " AND ".join(partes), params, id_exato
+
+
 class InventoryDBManager:
     def __init__(self):
         self._create_tables()
@@ -437,10 +488,11 @@ class InventoryDBManager:
         """Lista itens ativos aplicando filtros e paginação em SQL.
 
         Retorna (linhas, total_sem_paginacao). `limit=None` retorna tudo
-        (mantém compatibilidade com quem não pagina). `search` varre brand,
-        model, identificador, assigned_to e host via LIKE (sempre com
-        placeholders `%s` — nunca f-string, para não abrir brecha de SQL
-        injection).
+        (mantém compatibilidade com quem não pagina). `search` segue
+        `montar_busca_items`: cada palavra precisa aparecer em algum campo
+        (tipo, marca, modelo, serial, responsável, host), um número também casa
+        com o ID, e o ID exato vem primeiro. Sempre com placeholders `%s`, nunca
+        f-string de valor, para não abrir brecha de SQL injection.
         """
         where = ["i.is_active = 1"]
         params: list = []
@@ -456,15 +508,18 @@ class InventoryDBManager:
         if colaborador_id is not None:
             where.append("i.colaborador_id = %s")
             params.append(colaborador_id)
-        if search:
-            like = f"%{search}%"
-            where.append(
-                "(i.brand LIKE %s OR i.model LIKE %s OR i.identificador LIKE %s "
-                "OR i.assigned_to LIKE %s OR i.host LIKE %s)"
-            )
-            params.extend([like, like, like, like, like])
+        busca_sql, busca_params, id_exato = montar_busca_items(search)
+        if busca_sql:
+            where.append(busca_sql)
+            params.extend(busca_params)
         where_sql = " AND ".join(where)
         order_by = montar_order_by_items(sort, direcao)
+        order_params: list = []
+        if id_exato is not None:
+            # Quem digitou o número de um equipamento quer ele no topo, antes dos que
+            # só têm esse número no host ou no serial.
+            order_by = f"(i.id = %s) DESC, {order_by}"
+            order_params.append(id_exato)
 
         with get_cursor(commit=False) as cur:
             cur.execute(f"SELECT COUNT(*) as total FROM items i WHERE {where_sql}", params)
@@ -484,7 +539,7 @@ class InventoryDBManager:
                 WHERE {where_sql}
                 ORDER BY {order_by}
             """
-            query_params = list(params)
+            query_params = list(params) + order_params
             if limit is not None:
                 query += " LIMIT %s OFFSET %s"
                 query_params.extend([limit, offset])
