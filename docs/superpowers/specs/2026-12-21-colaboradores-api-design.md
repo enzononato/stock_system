@@ -19,7 +19,7 @@ A meta é: o desligamento cadastrado no Tangerino aparece no Patrimônio em até
 - **Tangerino** (`https://employer.tangerino.com.br`, header `Authorization: <TANGERINO_TOKEN>`, sem "Bearer"):
   - `GET /employee/find-all?page=&size=`: funcionários com `id, name, email, cpf, admissionDate, resignationDate, jobRoleDTO{id}, company{id}, lastManager{id}` (datas em ms).
   - **Armadilhas:** paginação começa em 1 (`page=0` e `page=1` devolvem a mesma página; usar `size=1000`); sem parâmetro devolve **só ativos**, com `showFired=1` devolve **só demitidos** (conjuntos disjuntos, chamar os dois); o status confiável é `resignationDate` preenchido, não o campo `fired`.
-  - Nomes de cargo, filial e gestor vêm de listas próprias (cargos, filiais e `/manager/find-all`); ver `lib/tangerino.ts` do Painel DP para os caminhos exatos.
+  - Nomes de cargo e filial vêm de listas próprias (`/job-role/find-all` e `/companies`); ver `lib/tangerino.ts` do Painel DP. (O gestor existe na API, mas não é usado: ver Objetivo 2.)
   - A mesma pessoa pode aparecer mais de uma vez (readmissão, troca de empresa) com IDs diferentes e o mesmo CPF.
   - Filiais vêm com nome tipo "Revalle Juazeiro", "Revalle Serrinha".
 - **Sólides RH** (`https://app.solides.com/pt-BR/api/v1`, header `Authorization: Token token=<SOLIDES_TOKEN>`):
@@ -28,7 +28,7 @@ A meta é: o desligamento cadastrado no Tangerino aparece no Patrimônio em até
 
 ## Objetivos
 1. A sincronização de colaboradores passa a usar as APIs do Tangerino e da Sólides, a cada `COLABORADORES_SYNC_MINUTOS` (padrão **15**).
-2. O cadastro recebe automaticamente: nome, CPF, cargo, setor, unidade (filial), e-mail, gestor (vira superior imediato) e situação. Regras de edição manual continuam: o que foi editado à mão não é sobrescrito.
+2. O cadastro recebe automaticamente: nome, CPF, cargo, setor, unidade (filial), e-mail e situação. **O gestor não vem da API** (decisão do responsável em 21/12: o Tangerino devolve o último gestor cadastrado, que nem sempre é o atual); gestor e superior imediato ficam como estão no cadastro. Regras de edição manual continuam: o que foi editado à mão não é sobrescrito.
 3. Quando a sincronização muda alguém para `desligado` e essa pessoa **está com equipamento ou tem acesso ativo**, o Patrimônio **abre sozinho o evento de desligamento**, como se um técnico tivesse aberto, com `aberto_por = "sistema"` e a observação "Aberto automaticamente: desligamento informado pelo Tangerino (demissão em dd/mm/aaaa)."
 4. O painel mostra, além do alerta de equipamento que já existe, um alerta novo `acessos_a_desativar`: "Fulano (desligado) tem N acessos a desativar", para cada evento de desligamento aberto com tarefa pendente, levando ao evento.
 5. A fonte antiga (Postgres de RH) continua disponível como alternativa, para voltar atrás sem novo deploy.
@@ -56,10 +56,10 @@ A meta é: o desligamento cadastrado no Tangerino aparece no Patrimônio em até
 
 ### Fonte nova: `backend/app/services/colaboradores_api.py`
 - `ler_todos() -> list[ColaboradorRH]` (mesmo tipo da fonte atual, para `sincronizar` não mudar de contrato).
-- Busca no Tangerino: ativos e demitidos (duas chamadas paginadas), cargos, filiais e gestores; na Sólides: `/colaboradores`.
+- Busca no Tangerino: ativos e demitidos (duas chamadas paginadas), cargos (`/job-role/find-all`, nome em `description`) e filiais (`/companies`, nome em `fantasyName`, senão `descriptionName`, senão `socialReason`); na Sólides: `/colaboradores`. **Não** consulta gestores.
 - Montagem por CPF (só dígitos, `cpf_valido`):
   - **Unificação:** se o CPF aparece em vários registros do Tangerino, vale o **ativo** (sem `resignationDate`); entre vários ativos ou vários demitidos, o de admissão mais recente.
-  - `nome` = `name`; `email` = `email`; `cargo` = nome do cargo; `unidade` = nome da filial; `gestor_nome` = nome do gestor; `matricula` = id do Tangerino do registro escolhido; `setor` = parte "Setor" do departamento da Sólides (pelo CPF); `telefone` = o da API se existir, senão `None`; `situacao` = `desligado` se `resignationDate`, senão `ativo`.
+  - `nome` = `name`; `email` = `email`; `cargo` = nome do cargo; `unidade` = nome da filial; `gestor_nome` = `None` e o `sincronizar` **não altera** `gestor_nome_rh` nem o superior com a fonte `api`; `matricula` = ver "Matrícula" nas regras abaixo (o id do Tangerino **não** é matrícula); `setor` = parte "Setor" do departamento da Sólides (pelo CPF); `telefone` = o da API se existir, senão `None`; `situacao` = `desligado` se `resignationDate`, senão `ativo`.
   - A data de demissão (`resignationDate`) é devolvida junto (campo novo opcional em `ColaboradorRH`, `demissao: date | None`) para a observação do evento.
 - Timeout de 30 s por chamada; até 3 tentativas com espera crescente em erro de rede ou 5xx; token nunca em log nem em mensagem.
 - Falha do Tangerino (qualquer chamada essencial: ativos ou demitidos) levanta `ColaboradoresIndisponivel` e a sincronização inteira é cancelada sem mexer em nada. Falha da Sólides só deixa o setor como está (o registro vem com `setor = None` e um aviso no log) e a sincronização continua.
@@ -93,7 +93,7 @@ A meta é: o desligamento cadastrado no Tangerino aparece no Patrimônio em até
 
 ## Restrições
 - Convenções do projeto (`AGENTS.md`): branch + PR, TDD, mensagens em português, `audit.record` nas escritas, migração só se precisar (aditiva, com `.down.sql`, faixa nova 1100+).
-- Testes sem rede: respostas das APIs simuladas (`httpx.MockTransport`), com fixtures que reproduzem as armadilhas (paginação base 1, ativos e demitidos disjuntos, CPF repetido, gestor e filial por id).
+- Testes sem rede: respostas das APIs simuladas (`httpx.MockTransport`), com fixtures que reproduzem as armadilhas (paginação base 1, ativos e demitidos disjuntos, CPF repetido, cargo e filial por id).
 - Nenhum token no repositório nem em log.
 
 ## Regras que fecham pontas (revisão de 21/12)
@@ -116,6 +116,6 @@ A meta é: o desligamento cadastrado no Tangerino aparece no Patrimônio em até
 - Unidade casada pelo nome da filial quando não há alias.
 
 ## Deixado para quem constrói
-- Os caminhos exatos de cargos, filiais e gestores no Tangerino (copiar de `lib/tangerino.ts` do Painel DP, em `C:/Users/enzo.jz/dev/solides-bi-mcp`).
+- Detalhes de chamada de cargos e filiais no Tangerino (copiar de `lib/tangerino.ts` do Painel DP, em `C:/Users/enzo.jz/dev/solides-bi-mcp`).
 - Se `colaboradores` precisa de coluna nova para guardar a data de demissão (só se for útil para a tela; a observação do evento já leva a data).
 - Organização interna do módulo da API e dos testes.
