@@ -13,6 +13,10 @@ Devolve o mesmo `list[ColaboradorRH]` que a fonte Postgres (`colaboradores_sourc
 - O gestor NÃO vem da API (o Tangerino só devolve o último gestor cadastrado, que nem sempre é o
   atual) e o id do Tangerino não é matrícula; ambos ficam `None`. Não há campo de telefone.
 - Quem aparece como ativo e demitido ao mesmo tempo (readmissão, troca de empresa) fica ATIVO.
+  Entre registros do mesmo CPF e mesma situação vale a admissão mais recente e, no empate, o
+  maior id do Tangerino (a escolha não muda de uma execução para outra).
+- Registro da lista de demitidos sem `resignationDate` fica DESLIGADO com `demissao=None`
+  (não cria CPF novo nem abre evento de desligamento, mas também não vira ativo).
 
 O token nunca vai para log nem para mensagem de erro. As configurações são lidas a cada chamada.
 """
@@ -183,15 +187,30 @@ def _setores_da_solides(http: httpx.Client, base: str, token: str) -> dict[str, 
     return setores
 
 
-def _escolher(atual: tuple[ColaboradorRH, date | None] | None, novo: tuple[ColaboradorRH, date | None]):
-    """Entre dois registros do mesmo CPF: ativo vence; no empate, admissão mais recente."""
+_Candidato = tuple[ColaboradorRH, date | None, int]  # (registro, admissão, id do Tangerino)
+
+
+def _escolher(atual: _Candidato | None, novo: _Candidato) -> _Candidato:
+    """Entre dois registros do mesmo CPF: ativo vence; no empate, admissão mais recente; e,
+    com a mesma admissão, o maior id do Tangerino (a escolha fica estável entre execuções)."""
     if atual is None:
         return novo
 
-    def chave(par: tuple[ColaboradorRH, date | None]):
-        return (par[0].situacao == "ativo", par[1] or date.min)
+    def chave(par: _Candidato):
+        return (par[0].situacao == "ativo", par[1] or date.min, par[2])
 
     return novo if chave(novo) > chave(atual) else atual
+
+
+def _id_tangerino(valor: object) -> int:
+    """Id numérico do Tangerino para o desempate (-1 se ausente ou não numérico)."""
+    if isinstance(valor, bool):
+        return -1
+    if isinstance(valor, int):
+        return valor
+    if isinstance(valor, str) and valor.strip().isdigit():
+        return int(valor.strip())
+    return -1
 
 
 def ler_todos(*, transport: httpx.BaseTransport | None = None, hoje: date | None = None) -> list[ColaboradorRH]:
@@ -228,15 +247,20 @@ def ler_todos(*, transport: httpx.BaseTransport | None = None, hoje: date | None
     nome_filial = {c.get("id"): _nome_filial(c) for c in filiais if isinstance(c, dict)}
     nome_cargo = {c.get("id"): _texto(c.get("description")) for c in cargos}
 
-    escolhidos: dict[str, tuple[ColaboradorRH, date | None]] = {}
+    escolhidos: dict[str, _Candidato] = {}
     ignorados = 0
-    for bruto in [*ativos, *demitidos]:
+    for da_lista_de_demitidos, bruto in [*((False, b) for b in ativos), *((True, b) for b in demitidos)]:
         cpf = _cpf_normalizado(bruto.get("cpf"))
         nome = _texto(bruto.get("name"))
         if cpf is None or nome is None:
             ignorados += 1
             continue
         demissao = _dia(bruto.get("resignationDate"))
+        if demissao is not None:
+            situacao = "desligado" if demissao <= hoje else "ativo"
+        else:
+            # Veio de `showFired=1` sem data: é demitido mesmo assim (nunca "ativo" para sempre).
+            situacao = "desligado" if da_lista_de_demitidos else "ativo"
         cargo = bruto.get("jobRoleDTO")
         filial = bruto.get("company")
         colaborador = ColaboradorRH(
@@ -248,11 +272,13 @@ def ler_todos(*, transport: httpx.BaseTransport | None = None, hoje: date | None
             matricula=None,
             email=_texto(bruto.get("email")),
             telefone=None,
-            situacao="desligado" if demissao is not None and demissao <= hoje else "ativo",
+            situacao=situacao,
             gestor_nome=None,
             demissao=demissao,
         )
-        escolhidos[cpf] = _escolher(escolhidos.get(cpf), (colaborador, _dia(bruto.get("admissionDate"))))
+        escolhidos[cpf] = _escolher(
+            escolhidos.get(cpf), (colaborador, _dia(bruto.get("admissionDate")), _id_tangerino(bruto.get("id")))
+        )
     if ignorados:
         # Só a contagem, nunca dados pessoais.
         logger.info("Tangerino: %d registro(s) ignorado(s) por CPF inválido/ausente ou nome vazio.", ignorados)

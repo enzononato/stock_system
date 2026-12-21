@@ -230,6 +230,41 @@ def test_cpf_repetido_dois_demitidos_vale_admissao_mais_recente(apis):
     assert resultado[0].situacao == "desligado"
 
 
+def test_demitido_sem_data_na_lista_de_demitidos_fica_desligado(apis):
+    apis.demitidos = [pagina([func(1, "Ana", CPF_A, demissao=None)])]
+
+    (ana,) = ler(apis)
+
+    assert ana.situacao == "desligado"
+    assert ana.demissao is None
+
+
+def test_sem_data_na_lista_de_ativos_continua_ativo(apis):
+    apis.ativos = [pagina([func(1, "Ana", CPF_A, demissao=None)])]
+    assert ler(apis)[0].situacao == "ativo"
+
+
+def test_ativo_vence_demitido_sem_data_do_mesmo_cpf(apis):
+    apis.ativos = [pagina([func(1, "Ana ativa", CPF_A, admissao=date(2024, 3, 1))])]
+    apis.demitidos = [pagina([func(9, "Ana antiga", CPF_A, admissao=date(2025, 6, 1), demissao=None)])]
+
+    (ana,) = ler(apis)
+
+    assert (ana.nome, ana.situacao) == ("Ana ativa", "ativo")
+
+
+def test_mesma_admissao_vale_o_maior_id_em_qualquer_ordem(apis):
+    registros = [
+        func(5, "Id menor", CPF_A, admissao=date(2022, 1, 1), demissao=date(2023, 1, 1)),
+        func(12, "Id maior", CPF_A, admissao=date(2022, 1, 1), demissao=date(2023, 6, 1)),
+    ]
+    for ordem in (registros, list(reversed(registros))):
+        apis.demitidos = [pagina(ordem)]
+        (escolhido,) = ler(apis)
+        assert escolhido.nome == "Id maior"
+        assert escolhido.demissao == date(2023, 6, 1)
+
+
 def test_demissao_futura_continua_ativo(apis):
     apis.ativos = [pagina([func(1, "Ana", CPF_A, demissao=date(2026, 12, 22))])]
     resultado = ler(apis)
