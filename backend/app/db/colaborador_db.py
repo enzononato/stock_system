@@ -106,7 +106,8 @@ class ResumoSync:
 
     Só na fonte `api`: `desligados_agora` lista quem estava ativo/afastado e passou a
     desligado nesta execução (`{"id", "demissao"}`); `eventos_abertos` conta os eventos de
-    desligamento abertos automaticamente depois. Nenhum dos dois vai para `colaboradores_sync`."""
+    desligamento abertos automaticamente depois (desses e, pelo passe de recuperação, de
+    desligados recentes que ficaram sem evento). Nenhum dos dois vai para `colaboradores_sync`."""
 
     total_base: int
     criados: int
@@ -658,7 +659,8 @@ def executar_sincronizacao(db: ColaboradorDBManager, ctx: AuditContext) -> Resum
         erro: Optional[str] = None
         try:
             fonte = fonte_configurada()
-            resumo = db.sincronizar(ler_da_fonte(fonte), fonte=fonte)
+            registros = ler_da_fonte(fonte)
+            resumo = db.sincronizar(registros, fonte=fonte)
         except ColaboradoresSourceError as e:
             erro = str(e)
             raise
@@ -671,10 +673,15 @@ def executar_sincronizacao(db: ColaboradorDBManager, ctx: AuditContext) -> Resum
             if resumo is None and erro is None:
                 erro = "Sincronização interrompida."
             _registrar_fim(db, sync_id, resumo, erro)
-    if resumo.desligados_agora:
+    if fonte == "api":
         # Depois da transação e do registro do fim: falha aqui nunca vira erro de sincronização.
+        # Roda a cada execução (não só quando alguém acabou de ser desligado): o passe de
+        # recuperação abre o evento de quem ficou sem ele numa execução anterior.
+        demissoes = {r.cpf: r.demissao for r in registros if r.situacao == "desligado" and r.demissao}
         try:
-            resumo.eventos_abertos = abrir_eventos_de_desligamento(resumo.desligados_agora)
+            resumo.eventos_abertos = abrir_eventos_de_desligamento(
+                resumo.desligados_agora, demissoes_por_cpf=demissoes
+            )
         except Exception:
             logger.exception("Falha ao abrir os eventos de desligamento automáticos.")
     if _houve_mudanca(resumo):
