@@ -45,7 +45,8 @@ MAX_PAGINAS = 200  # trava de segurança contra `totalPages` absurdo
 MSG_TANGERINO = "Base de colaboradores (Tangerino) indisponível no momento."
 
 _cache: tuple[float, list[ColaboradorRH]] | None = None
-# Requisições simultâneas com o cache vencido fazem UMA leitura completa, não uma cada.
+# Uma leitura completa do Tangerino por vez (o token é dividido com o Painel DP): requisições
+# simultâneas com o cache vencido fazem UMA leitura, e a sincronização espera a vez.
 _cache_lock = threading.Lock()
 
 
@@ -256,6 +257,16 @@ def ler_todos(*, transport: httpx.BaseTransport | None = None, hoje: date | None
         # Só a contagem, nunca dados pessoais.
         logger.info("Tangerino: %d registro(s) ignorado(s) por CPF inválido/ausente ou nome vazio.", ignorados)
     return [par[0] for par in escolhidos.values()]
+
+
+def ler_todos_e_guardar() -> list[ColaboradorRH]:
+    """`ler_todos` com a trava do cache, guardando o resultado no cache da consulta por CPF
+    (usada pela sincronização: não corre junto com uma recarga do cache)."""
+    global _cache
+    with _cache_lock:
+        lidos = ler_todos()
+        _cache = (time.monotonic(), lidos)
+        return lidos
 
 
 def buscar_por_cpf(cpf: str) -> ColaboradorRH | None:

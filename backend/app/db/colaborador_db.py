@@ -55,6 +55,8 @@ MSG_QUEDA_DE_ATIVOS = (
 )
 
 _PREFIXO_DO_LOCK = "patrimonio_colaboradores_sync"
+_QUEDA_MAXIMA_LIMITES = (0.0, 0.9)
+_quedas_fora_do_limite_avisadas: set[float] = set()
 _TAMANHO_DO_LOTE = 500
 
 
@@ -113,6 +115,24 @@ class ResumoSync:
     duplicados: int = 0
     desligados_agora: list[dict] = field(default_factory=list)
     eventos_abertos: int = 0
+
+
+def _queda_maxima() -> float:
+    """`COLABORADORES_QUEDA_MAXIMA` limitada a [0.0, 0.9] (fora disso, ajusta e avisa uma vez)."""
+    valor = float(_config.settings.COLABORADORES_QUEDA_MAXIMA)
+    minimo, maximo = _QUEDA_MAXIMA_LIMITES
+    ajustado = min(max(valor, minimo), maximo)
+    if ajustado != valor and valor not in _quedas_fora_do_limite_avisadas:
+        _quedas_fora_do_limite_avisadas.add(valor)
+        logger.warning(
+            "COLABORADORES_QUEDA_MAXIMA=%s fora de [%s, %s]; usando %s.", valor, minimo, maximo, ajustado
+        )
+    return ajustado
+
+
+def _houve_mudanca(resumo: "ResumoSync") -> bool:
+    """Se a sincronização mudou alguma coisa (sem mudança, não vai para a auditoria)."""
+    return bool(resumo.criados or resumo.atualizados or resumo.desligados or resumo.eventos_abertos)
 
 
 def _agora() -> datetime:
@@ -252,6 +272,8 @@ class ColaboradorDBManager:
           `(1 - COLABORADORES_QUEDA_MAXIMA)` × os ativos `origem='rh'` do cadastro, levanta
           `ColaboradoresSourceError` antes de gravar qualquer coisa;
         - CPF novo já desligado não é criado (o histórico de demitidos não interessa);
+        - cadastro `origem='manual'` só é adotado como desligado se a demissão for no dia
+          do cadastro ou depois; senão o registro da fonte é ignorado para essa linha;
         - ausente da fonte NÃO vira desligado (só a demissão desliga);
         - e-mail/telefone vazios da fonte não apagam o gravado; `gestor_nome_rh` e o
           superior não são tocados (o gestor não vem da API);
@@ -305,6 +327,15 @@ class ColaboradorDBManager:
                     criados += 1
                     continue
 
+                if (
+                    modo_api
+                    and atual["origem"] == "manual"
+                    and r.situacao == "desligado"
+                    and (r.demissao is None or r.demissao < atual["criado_em"].date())
+                ):
+                    # A API traz todo o histórico de demitidos: um cadastro manual (ex.: ex-funcionário
+                    # que voltou como terceiro) só é adotado e desligado por demissão posterior a ele.
+                    continue
                 vistos.append(atual["id"])
                 # Regra para toda linha (do RH ou adotada de cadastro manual): valor vazio do RH não apaga
                 # o que já está gravado em cargo/setor/matrícula, e unidade do RH que não resolve não
@@ -383,7 +414,7 @@ class ColaboradorDBManager:
         (ativos/afastados `origem='rh'`). Cadastro sem ativos (primeira carga) não tem limite."""
         no_cadastro = sum(1 for linha in existentes if linha["origem"] == "rh" and linha["situacao"] != "desligado")
         na_fonte = sum(1 for r in validos if r.situacao in ("ativo", "afastado"))
-        minimo = (1 - _config.settings.COLABORADORES_QUEDA_MAXIMA) * no_cadastro
+        minimo = (1 - _queda_maxima()) * no_cadastro
         if no_cadastro > 0 and na_fonte < minimo:
             logger.warning(
                 "Sincronização de colaboradores cancelada: %d ativo(s) na fonte para %d no cadastro.",
@@ -639,7 +670,9 @@ def executar_sincronizacao(db: ColaboradorDBManager, ctx: AuditContext) -> Resum
             if resumo is None and erro is None:
                 erro = "Sincronização interrompida."
             _registrar_fim(db, sync_id, resumo, erro)
-    audit.record(ctx, "colaborador", None, "sincronizar", depois=asdict(resumo))
+    if _houve_mudanca(resumo):
+        # Sem mudança (o normal a cada 15 min no modo api) fica só a linha do log de sincronização.
+        audit.record(ctx, "colaborador", None, "sincronizar", depois=asdict(resumo))
     return resumo
 
 

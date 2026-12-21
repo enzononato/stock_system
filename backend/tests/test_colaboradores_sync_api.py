@@ -402,3 +402,144 @@ def test_queda_grande_fica_no_log_de_sincronizacao(colab_db, monkeypatch, fonte_
 
     ultima = colab_db.ultima_sync()
     assert (ultima["status"], ultima["erro"]) == ("erro", MSG_QUEDA)
+
+
+# ── Rodada de revisão 1 ─────────────────────────────────────────────────────
+
+@pytest.mark.integration
+def test_modo_api_manual_nao_e_desligado_por_demissao_antiga(colab_db):
+    from datetime import timedelta
+
+    manual_id = colab_db.criar_manual({"cpf": _cpf(1), "nome": "Terceiro Manual"})
+
+    resumo = colab_db.sincronizar(
+        [_reg(1, situacao="desligado", demissao=date.today() - timedelta(days=730))], fonte="api"
+    )
+
+    linha = colab_db.obter(manual_id)
+    assert (linha["origem"], linha["situacao"], linha["nome"]) == ("manual", "ativo", "Terceiro Manual")
+    assert linha["sincronizado_em"] is None
+    assert resumo.desligados_agora == []
+    assert (resumo.atualizados, resumo.desligados) == (0, 0)
+
+
+@pytest.mark.integration
+def test_modo_api_manual_e_desligado_por_demissao_posterior_ao_cadastro(colab_db, executar_sql):
+    from datetime import timedelta
+
+    manual_id = colab_db.criar_manual({"cpf": _cpf(1), "nome": "Terceiro Manual"})
+    executar_sql(
+        "UPDATE colaboradores SET criado_em = UTC_TIMESTAMP() - INTERVAL 10 DAY WHERE id=%s", (manual_id,)
+    )
+    ontem = date.today() - timedelta(days=1)
+
+    resumo = colab_db.sincronizar([_reg(1, situacao="desligado", demissao=ontem)], fonte="api")
+
+    linha = colab_db.obter(manual_id)
+    assert (linha["origem"], linha["situacao"]) == ("rh", "desligado")
+    assert resumo.desligados_agora == [{"id": manual_id, "demissao": ontem}]
+
+
+@pytest.mark.integration
+def test_sincronizacao_sem_mudanca_nao_vai_para_a_auditoria(colab_db, monkeypatch, fonte_api):
+    from app.db.colaborador_db import executar_sincronizacao
+    from app.db.database_mysql import get_cursor
+    from app.services import colaboradores_api
+    from app.services.audit import AuditContext
+
+    monkeypatch.setattr(colaboradores_api, "ler_todos", lambda: _base(3))
+    executar_sincronizacao(colab_db, AuditContext.sistema())
+    executar_sincronizacao(colab_db, AuditContext.sistema())  # nada mudou
+
+    with get_cursor(commit=False) as cur:
+        cur.execute("SELECT COUNT(*) AS n FROM audit_log WHERE entidade='colaborador' AND acao='sincronizar'")
+        assert cur.fetchone()["n"] == 1
+        cur.execute("SELECT COUNT(*) AS n FROM colaboradores_sync WHERE status='ok'")
+        assert cur.fetchone()["n"] == 2
+
+
+@pytest.mark.unit
+def test_houve_mudanca():
+    from app.db.colaborador_db import ResumoSync, _houve_mudanca
+
+    assert not _houve_mudanca(ResumoSync(10, 0, 0, 0, ignorados=2))
+    assert _houve_mudanca(ResumoSync(10, 1, 0, 0))
+    assert _houve_mudanca(ResumoSync(10, 0, 1, 0))
+    assert _houve_mudanca(ResumoSync(10, 0, 0, 1))
+    assert _houve_mudanca(ResumoSync(10, 0, 0, 0, eventos_abertos=1))
+
+
+@pytest.mark.unit
+def test_leitura_da_sincronizacao_segura_a_trava_e_guarda_no_cache(monkeypatch, fonte_api):
+    from app.services import colaboradores_api, colaboradores_source
+
+    leituras = []
+
+    def ler():
+        assert colaboradores_api._cache_lock.locked()
+        leituras.append(1)
+        return [_reg(1)]
+
+    monkeypatch.setattr(colaboradores_api, "ler_todos", ler)
+
+    assert [r.cpf for r in colaboradores_source.ler_da_fonte("api")] == [_cpf(1)]
+    # A consulta por CPF aproveita o que a sincronização leu.
+    assert colaboradores_api.buscar_por_cpf(_cpf(1)).nome == "Pessoa 01"
+    assert len(leituras) == 1
+
+
+@pytest.mark.integration
+def test_queda_maxima_acima_do_limite_vale_0_9(colab_db, monkeypatch, caplog):
+    import logging
+
+    from app.db import colaborador_db
+
+    colab_db.sincronizar(_base(10), fonte="api")
+    monkeypatch.setattr(_config.settings, "COLABORADORES_QUEDA_MAXIMA", 1.5)
+    monkeypatch.setattr(colaborador_db, "_quedas_fora_do_limite_avisadas", set())
+    so_demitido = [_reg(1, situacao="desligado", demissao=date(2026, 12, 20))]
+
+    with caplog.at_level(logging.WARNING, logger="app.db.colaborador_db"):
+        for _ in range(2):
+            with pytest.raises(ColaboradoresSourceError, match="muito menos ativos"):
+                colab_db.sincronizar(so_demitido, fonte="api")  # 0 < 10% de 10
+
+    avisos = [r for r in caplog.records if "COLABORADORES_QUEDA_MAXIMA" in r.getMessage()]
+    assert len(avisos) == 1
+
+
+@pytest.mark.integration
+def test_queda_maxima_negativa_vale_zero(colab_db, monkeypatch):
+    colab_db.sincronizar(_base(10), fonte="api")
+    monkeypatch.setattr(_config.settings, "COLABORADORES_QUEDA_MAXIMA", -0.5)
+
+    colab_db.sincronizar(_base(10), fonte="api")  # sem o limite, exigiria 15 ativos
+    with pytest.raises(ColaboradoresSourceError):
+        colab_db.sincronizar(_base(9), fonte="api")
+
+
+@pytest.mark.unit
+def test_fonte_invalida_avisa_uma_vez(monkeypatch, caplog):
+    import logging
+
+    from app.services import colaboradores_source
+
+    monkeypatch.setattr(colaboradores_source, "_fontes_invalidas_avisadas", set())
+    monkeypatch.setattr(_config.settings, "COLABORADORES_FONTE", "tangerino")
+    monkeypatch.setattr(_config.settings, "TANGERINO_TOKEN", "tok")
+
+    with caplog.at_level(logging.WARNING, logger="app.services.colaboradores_source"):
+        assert colaboradores_source.fonte_configurada() == "api"
+        assert colaboradores_source.fonte_configurada() == "api"
+
+    assert len([r for r in caplog.records if "COLABORADORES_FONTE" in r.getMessage()]) == 1
+
+
+@pytest.mark.unit
+def test_suite_presa_a_fonte_postgres():
+    # conftest força a fonte postgres e esvazia os tokens, mesmo com backend/.env preenchido.
+    from app.services.colaboradores_source import fonte_configurada
+
+    assert fonte_configurada() == "postgres"
+    assert _config.settings.TANGERINO_TOKEN == ""
+    assert _config.settings.SOLIDES_TOKEN == ""

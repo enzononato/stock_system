@@ -323,6 +323,8 @@ def buscar_por_cpf(cpf: str) -> ColaboradorRH | None:
 
 Fonte = Literal["api", "postgres"]
 
+_fontes_invalidas_avisadas: set[str] = set()
+
 
 def fonte_configurada() -> Fonte:
     """`COLABORADORES_FONTE` (`api` | `postgres`). Vazio (ou valor desconhecido): `api` se
@@ -331,7 +333,8 @@ def fonte_configurada() -> Fonte:
     escolhida = (cfg.COLABORADORES_FONTE or "").strip().lower()
     if escolhida in ("api", "postgres"):
         return escolhida  # type: ignore[return-value]
-    if escolhida:
+    if escolhida and escolhida not in _fontes_invalidas_avisadas:
+        _fontes_invalidas_avisadas.add(escolhida)
         logger.warning(
             "COLABORADORES_FONTE=%r não é 'api' nem 'postgres'; usando a escolha automática.", escolhida
         )
@@ -344,7 +347,7 @@ def ler_da_fonte(fonte: Fonte | None = None) -> list[ColaboradorRH]:
         # Import tardio: `colaboradores_api` importa este módulo.
         from app.services import colaboradores_api
 
-        return colaboradores_api.ler_todos()
+        return colaboradores_api.ler_todos_e_guardar()
     return ler_todos()
 
 
