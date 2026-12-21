@@ -33,6 +33,7 @@ from app.db.database_mysql import get_cursor
 from app.schemas.validators import normalizar_telefone, validar_email
 from app.services import audit
 from app.services.audit import AuditContext
+from app.services.desligamento_automatico import abrir_eventos_de_desligamento
 from app.services.colaboradores_source import (
     ColaboradorRH,
     ColaboradoresIndisponivel,
@@ -670,6 +671,12 @@ def executar_sincronizacao(db: ColaboradorDBManager, ctx: AuditContext) -> Resum
             if resumo is None and erro is None:
                 erro = "Sincronização interrompida."
             _registrar_fim(db, sync_id, resumo, erro)
+    if resumo.desligados_agora:
+        # Depois da transação e do registro do fim: falha aqui nunca vira erro de sincronização.
+        try:
+            resumo.eventos_abertos = abrir_eventos_de_desligamento(resumo.desligados_agora)
+        except Exception:
+            logger.exception("Falha ao abrir os eventos de desligamento automáticos.")
     if _houve_mudanca(resumo):
         # Sem mudança (o normal a cada 15 min no modo api) fica só a linha do log de sincronização.
         audit.record(ctx, "colaborador", None, "sincronizar", depois=asdict(resumo))
