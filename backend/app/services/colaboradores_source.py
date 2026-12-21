@@ -19,6 +19,7 @@ import logging
 import re
 import unicodedata
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 
 import psycopg
@@ -84,6 +85,7 @@ class ColaboradorRH:
     telefone: str | None
     situacao: str
     gestor_nome: str | None
+    demissao: date | None = None
 
 
 # ────────────────────────────────────────────────────────────────────────────

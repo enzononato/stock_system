@@ -82,6 +82,19 @@ class Settings(BaseSettings):
     COLABORADORES_COLUMNS: str = ""
     COLABORADORES_SYNC_HORA: str = "05:00"
 
+    # Colaboradores pelas APIs do Tangerino (cadastro) e da Sólides (setor, por CPF).
+    # COLABORADORES_FONTE vazio = "api" se TANGERINO_TOKEN estiver preenchido, senão "postgres".
+    TANGERINO_TOKEN: str = ""
+    SOLIDES_TOKEN: str = ""
+    TANGERINO_EMPLOYER_BASE: str = "https://employer.tangerino.com.br"
+    SOLIDES_BASE: str = "https://app.solides.com/pt-BR/api/v1"
+    COLABORADORES_FONTE: str = ""
+    COLABORADORES_SYNC_MINUTOS: int = 15
+    # Fração máxima de ativos que a sincronização aceita perder de uma vez (proteção contra base incompleta)
+    COLABORADORES_QUEDA_MAXIMA: float = 0.2
+    # Só desligamentos com data de demissão nos últimos N dias abrem o evento automático
+    COLABORADORES_DESLIGAMENTO_DIAS: int = 30
+
     # Agendador de tarefas em segundo plano (sincronização, alertas)
     SCHEDULER_ENABLED: bool = True
 
