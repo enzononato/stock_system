@@ -927,7 +927,7 @@ def test_erro_inesperado_responde_503_e_nao_deixa_em_andamento(client_gestor, co
     from app.db.database_mysql import get_cursor
 
     with monkeypatch.context() as m:
-        def quebrar(self, registros):
+        def quebrar(self, registros, **_):
             raise RuntimeError("segredo-do-driver")
 
         m.setattr(ColaboradorDBManager, "sincronizar", quebrar)

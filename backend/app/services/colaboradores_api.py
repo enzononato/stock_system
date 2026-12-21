@@ -18,6 +18,7 @@ O token nunca vai para log nem para mensagem de erro. As configurações são li
 """
 import logging
 import re
+import threading
 import time
 from datetime import date, datetime
 from typing import Any
@@ -44,6 +45,8 @@ MAX_PAGINAS = 200  # trava de segurança contra `totalPages` absurdo
 MSG_TANGERINO = "Base de colaboradores (Tangerino) indisponível no momento."
 
 _cache: tuple[float, list[ColaboradorRH]] | None = None
+# Requisições simultâneas com o cache vencido fazem UMA leitura completa, não uma cada.
+_cache_lock = threading.Lock()
 
 
 class _Falha(Exception):
@@ -259,12 +262,17 @@ def buscar_por_cpf(cpf: str) -> ColaboradorRH | None:
     """Um colaborador pelo CPF (com ou sem máscara), usando `ler_todos` com cache de 15 min."""
     global _cache
     digitos = _cpf_normalizado(cpf)
-    if _cache is None or time.monotonic() - _cache[0] > CACHE_SEGUNDOS:
+    cache = _cache
+    if cache is None or time.monotonic() - cache[0] > CACHE_SEGUNDOS:
         if not (_config.settings.TANGERINO_TOKEN or "").strip():
             raise ColaboradoresIndisponivel(MSG_TANGERINO)
         if digitos is None:
             return None  # CPF inválido não existe na base: não gasta uma leitura completa
-        _cache = (time.monotonic(), ler_todos())
+        with _cache_lock:
+            cache = _cache  # outra requisição pode ter recarregado enquanto esta esperava
+            if cache is None or time.monotonic() - cache[0] > CACHE_SEGUNDOS:
+                cache = (time.monotonic(), ler_todos())
+                _cache = cache
     if digitos is None:
         return None
-    return next((c for c in _cache[1] if c.cpf == digitos), None)
+    return next((c for c in cache[1] if c.cpf == digitos), None)

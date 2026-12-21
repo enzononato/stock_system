@@ -38,8 +38,9 @@ from app.services.audit import AuditContext, mascarar_cpf
 from app.services.colaboradores_source import (
     MSG_INDISPONIVEL,
     ColaboradoresSourceError,
-    buscar_por_cpf,
+    buscar_por_cpf_na_fonte,
     cpf_valido,
+    fonte_configurada,
 )
 
 logger = logging.getLogger(__name__)
@@ -96,7 +97,11 @@ def status_sincronizacao(
     _: CurrentUser = Depends(get_current_user),
     db: ColaboradorDBManager = Depends(get_colaborador_db),
 ):
-    configurado = bool((_config.settings.COLABORADORES_DATABASE_URL or "").strip())
+    cfg = _config.settings
+    if fonte_configurada() == "api":
+        configurado = bool((cfg.TANGERINO_TOKEN or "").strip())
+    else:
+        configurado = bool((cfg.COLABORADORES_DATABASE_URL or "").strip())
     return {"ultima": db.ultima_sync(), "configurado": configurado}
 
 
@@ -120,14 +125,14 @@ def consultar_por_cpf(
     _: CurrentUser = Depends(gestor_or_tecnico),
     db: ColaboradorDBManager = Depends(get_colaborador_db),
 ):
-    """Cadastro local pelo CPF; se não houver, o que a base de RH tem (sem gravar)."""
+    """Cadastro local pelo CPF; se não houver, o que a fonte configurada tem (sem gravar)."""
     if not cpf_valido(cpf):
         raise HTTPException(status_code=422, detail="CPF inválido.")
     local = db.obter_por_cpf(cpf)
     if local is not None:
         return {**local, "local": True}
     try:
-        rh = buscar_por_cpf(cpf)
+        rh = buscar_por_cpf_na_fonte(cpf)
     except ColaboradoresSourceError as e:
         raise _base_indisponivel(e)
     if rh is None:
