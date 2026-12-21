@@ -202,6 +202,8 @@ class ResumoSyncResponse(BaseModel):
     desligados: int
     ignorados: int = 0
     duplicados: int = 0
+    # Eventos de desligamento abertos automaticamente nesta execução (só na fonte api).
+    eventos_abertos: int = 0
 
 
 class SyncStatus(BaseModel):

@@ -57,6 +57,8 @@ export interface ResumoSincronizacao {
   criados: number
   atualizados: number
   desligados: number
+  /** Eventos de desligamento abertos automaticamente nesta execução (só na fonte API). */
+  eventos_abertos?: number
 }
 
 export interface SyncStatus {

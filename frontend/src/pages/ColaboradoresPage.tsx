@@ -46,6 +46,11 @@ function resumo(r: { criados: number | null; atualizados: number | null; desliga
   return `${plural(criados, 'criado', 'criados')}, ${plural(atualizados, 'atualizado', 'atualizados')}, ${plural(desligados, 'desligado', 'desligados')}`
 }
 
+function textoEventosAbertos(n: number | undefined): string {
+  if (!n || n <= 0) return ''
+  return `, ${n} ${n === 1 ? 'evento de desligamento aberto' : 'eventos de desligamento abertos'}`
+}
+
 function textoSincronizacao(status: SyncStatus | undefined): string | null {
   if (!status) return null
   if (!status.ultima) {
@@ -115,7 +120,7 @@ export default function ColaboradoresPage() {
     mutationFn: sincronizarColaboradores,
     onSuccess: (r) => {
       queryClient.invalidateQueries({ queryKey: ['colaboradores'] })
-      toast(`Sincronização concluída: ${r.total_base} na base, ${resumo(r)}.`)
+      toast(`Sincronização concluída: ${r.total_base} na base, ${resumo(r)}${textoEventosAbertos(r.eventos_abertos)}.`)
     },
     onError: (err: unknown) => {
       queryClient.invalidateQueries({ queryKey: ['colaboradores', 'sincronizacao'] })

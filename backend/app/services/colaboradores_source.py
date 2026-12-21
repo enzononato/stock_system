@@ -1,5 +1,6 @@
 """
-Fonte de colaboradores: leitura SOMENTE LEITURA da base de RH (Postgres).
+Fonte de colaboradores: leitura SOMENTE LEITURA da base de RH (Postgres), e a escolha
+entre ela e as APIs do Tangerino/Sólides (`fonte_configurada`, `ler_da_fonte`).
 
 Este é o único módulo do sistema que fala com o Postgres de RH (tabela
 `"colaboradores-revalle"` do database `agente_revalle`). A base é de outro sistema:
@@ -19,6 +20,7 @@ import logging
 import re
 import unicodedata
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 
 import psycopg
@@ -84,6 +86,7 @@ class ColaboradorRH:
     telefone: str | None
     situacao: str
     gestor_nome: str | None
+    demissao: date | None = None
 
 
 # ────────────────────────────────────────────────────────────────────────────
@@ -312,3 +315,46 @@ def buscar_por_cpf(cpf: str) -> ColaboradorRH | None:
         return None
     achados = _executar(digitos.zfill(11))
     return achados[0] if achados else None
+
+
+# ────────────────────────────────────────────────────────────────────────────
+# Escolha da fonte (Postgres de RH ou APIs do Tangerino/Sólides)
+# ────────────────────────────────────────────────────────────────────────────
+
+Fonte = Literal["api", "postgres"]
+
+_fontes_invalidas_avisadas: set[str] = set()
+
+
+def fonte_configurada() -> Fonte:
+    """`COLABORADORES_FONTE` (`api` | `postgres`). Vazio (ou valor desconhecido): `api` se
+    `TANGERINO_TOKEN` estiver preenchido, senão `postgres`."""
+    cfg = _config.settings
+    escolhida = (cfg.COLABORADORES_FONTE or "").strip().lower()
+    if escolhida in ("api", "postgres"):
+        return escolhida  # type: ignore[return-value]
+    if escolhida and escolhida not in _fontes_invalidas_avisadas:
+        _fontes_invalidas_avisadas.add(escolhida)
+        logger.warning(
+            "COLABORADORES_FONTE=%r não é 'api' nem 'postgres'; usando a escolha automática.", escolhida
+        )
+    return "api" if (cfg.TANGERINO_TOKEN or "").strip() else "postgres"
+
+
+def ler_da_fonte(fonte: Fonte | None = None) -> list[ColaboradorRH]:
+    """Todos os colaboradores da fonte configurada (ou da `fonte` indicada)."""
+    if (fonte or fonte_configurada()) == "api":
+        # Import tardio: `colaboradores_api` importa este módulo.
+        from app.services import colaboradores_api
+
+        return colaboradores_api.ler_todos_e_guardar()
+    return ler_todos()
+
+
+def buscar_por_cpf_na_fonte(cpf: str) -> ColaboradorRH | None:
+    """Um colaborador pelo CPF na fonte configurada."""
+    if fonte_configurada() == "api":
+        from app.services import colaboradores_api
+
+        return colaboradores_api.buscar_por_cpf(cpf)
+    return buscar_por_cpf(cpf)

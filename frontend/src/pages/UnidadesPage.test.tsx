@@ -383,6 +383,17 @@ describe('UnidadesPage — mostrar inativas e reativação', () => {
 })
 
 describe('UnidadesPage — nome na base de RH (alias_rh)', () => {
+  it('explica que o campo aceita mais de um nome separado por ponto e vírgula', async () => {
+    mockListUnidades()
+    renderPage()
+    await screen.findByText('Petrolina')
+
+    const ajuda = await screen.findByText(
+      'Pode ter mais de um nome, separados por ";" (ex.: RV-RP; Revalle Ribeira do Pombal).'
+    )
+    expect(screen.getByLabelText('Nome na base de RH')).toHaveAccessibleDescription(ajuda.textContent ?? '')
+  })
+
   it('envia alias_rh ao criar uma unidade', async () => {
     mockListUnidades()
     let corpo: Record<string, unknown> = {}

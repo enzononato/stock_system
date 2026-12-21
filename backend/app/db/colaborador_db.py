@@ -14,6 +14,7 @@ O cadastro é um espelho da base de RH (somente leitura, ver
   Essas três escritas são condicionais no próprio SQL, então uma edição feita durante
   a sincronização nunca é sobrescrita;
 - só uma sincronização roda por vez (`GET_LOCK`);
+- com a fonte `api` (Tangerino/Sólides) valem regras próprias, ver `sincronizar`;
 - colaboradores `origem='manual'` não vêm do RH e podem ser editados por inteiro;
 - datas são gravadas em UTC e devolvidas com fuso (`+00:00`).
 """
@@ -21,7 +22,7 @@ import logging
 import re
 import unicodedata
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Iterator, Optional
 
@@ -32,12 +33,15 @@ from app.db.database_mysql import get_cursor
 from app.schemas.validators import normalizar_telefone, validar_email
 from app.services import audit
 from app.services.audit import AuditContext
+from app.services.desligamento_automatico import abrir_eventos_de_desligamento
 from app.services.colaboradores_source import (
     ColaboradorRH,
     ColaboradoresIndisponivel,
     ColaboradoresSourceError,
+    Fonte,
     cpf_valido,
-    ler_todos,
+    fonte_configurada,
+    ler_da_fonte,
 )
 
 logger = logging.getLogger(__name__)
@@ -46,8 +50,14 @@ MSG_CAMPO_DO_RH = "Campo vem da base de RH e não pode ser editado aqui."
 MSG_SUPERIOR_DE_SI = "O colaborador não pode ser superior de si mesmo."
 MSG_CPF_DUPLICADO = "Já existe um colaborador com este CPF."
 MSG_SYNC_EM_ANDAMENTO = "Sincronização já em andamento."
+MSG_QUEDA_DE_ATIVOS = (
+    "A base de colaboradores devolveu muito menos ativos que o esperado; "
+    "sincronização cancelada para não desligar pessoas por engano."
+)
 
 _PREFIXO_DO_LOCK = "patrimonio_colaboradores_sync"
+_QUEDA_MAXIMA_LIMITES = (0.0, 0.9)
+_quedas_fora_do_limite_avisadas: set[float] = set()
 _TAMANHO_DO_LOTE = 500
 
 
@@ -92,7 +102,12 @@ _SELECT_COM_NOMES = (
 class ResumoSync:
     """Resultado de uma sincronização. `total_base` é o número de linhas lidas da
     base de RH; `ignorados` (CPF inválido) e `duplicados` (CPF repetido, vale o
-    primeiro por ordem de nome) são subconjuntos dele que não entram no cadastro."""
+    primeiro por ordem de nome) são subconjuntos dele que não entram no cadastro.
+
+    Só na fonte `api`: `desligados_agora` lista quem estava ativo/afastado e passou a
+    desligado nesta execução (`{"id", "demissao"}`); `eventos_abertos` conta os eventos de
+    desligamento abertos automaticamente depois (desses e, pelo passe de recuperação, de
+    desligados recentes que ficaram sem evento). Nenhum dos dois vai para `colaboradores_sync`."""
 
     total_base: int
     criados: int
@@ -100,6 +115,26 @@ class ResumoSync:
     desligados: int
     ignorados: int = 0
     duplicados: int = 0
+    desligados_agora: list[dict] = field(default_factory=list)
+    eventos_abertos: int = 0
+
+
+def _queda_maxima() -> float:
+    """`COLABORADORES_QUEDA_MAXIMA` limitada a [0.0, 0.9] (fora disso, ajusta e avisa uma vez)."""
+    valor = float(_config.settings.COLABORADORES_QUEDA_MAXIMA)
+    minimo, maximo = _QUEDA_MAXIMA_LIMITES
+    ajustado = min(max(valor, minimo), maximo)
+    if ajustado != valor and valor not in _quedas_fora_do_limite_avisadas:
+        _quedas_fora_do_limite_avisadas.add(valor)
+        logger.warning(
+            "COLABORADORES_QUEDA_MAXIMA=%s fora de [%s, %s]; usando %s.", valor, minimo, maximo, ajustado
+        )
+    return ajustado
+
+
+def _houve_mudanca(resumo: "ResumoSync") -> bool:
+    """Se a sincronização mudou alguma coisa (sem mudança, não vai para a auditoria)."""
+    return bool(resumo.criados or resumo.atualizados or resumo.desligados or resumo.eventos_abertos)
 
 
 def _agora() -> datetime:
@@ -153,12 +188,17 @@ def _telefone_do_rh(valor: Optional[str]) -> Optional[str]:
 
 class _ResolvedorUnidades:
     """Liga o nome de unidade do RH a `unidades.id`, entre as unidades ativas:
-    primeiro por `alias_rh` igual (sem acento/caixa), na falta por `unidades.nome`
-    contendo o nome do RH (só se houver exatamente uma). Chaves normalizadas uma vez."""
+    primeiro por `alias_rh` igual (sem acento/caixa; vários nomes separados por `;`,
+    ex.: `RV-RP; Revalle Ribeira do Pombal`), na falta por `unidades.nome` contendo o
+    nome do RH (só se houver exatamente uma). Chaves normalizadas uma vez."""
 
     def __init__(self, unidades: list[dict]):
         self._unidades = [
-            (u["id"], _chave(u.get("alias_rh")), _chave(u["nome"]))
+            (
+                u["id"],
+                {chave for parte in (u.get("alias_rh") or "").split(";") if (chave := _chave(parte))},
+                _chave(u["nome"]),
+            )
             for u in sorted(unidades, key=lambda u: u["id"])
         ]
         self._cache: dict[str, Optional[int]] = {}
@@ -172,8 +212,8 @@ class _ResolvedorUnidades:
         return self._cache[alvo]
 
     def _buscar(self, alvo: str) -> Optional[int]:
-        for id_, alias, _ in self._unidades:
-            if alias == alvo:
+        for id_, aliases, _ in self._unidades:
+            if alvo in aliases:
                 return id_
         contem = [id_ for id_, _, nome in self._unidades if alvo in nome]
         return contem[0] if len(contem) == 1 else None
@@ -221,14 +261,27 @@ class ColaboradorDBManager:
                 except Exception:
                     logger.exception("Falha ao liberar o bloqueio da sincronização de colaboradores.")
 
-    def sincronizar(self, registros: list[ColaboradorRH]) -> ResumoSync:
+    def sincronizar(self, registros: list[ColaboradorRH], *, fonte: Fonte = "postgres") -> ResumoSync:
         """Upsert por CPF dos registros da base de RH, tudo numa transação.
 
         Colaboradores `origem='rh'` ausentes da base viram `desligado`. Um colaborador
         criado manualmente cujo CPF aparece na base passa a `origem='rh'`, mas os valores
         preenchidos à mão ficam onde o RH não tem valor. Base sem nenhum CPF válido
         levanta `ColaboradoresSourceError` (senão todos seriam desligados).
+
+        Com `fonte="api"` (Tangerino/Sólides) as regras mudam:
+        - proteção de queda: se a fonte traz menos ativos/afastados que
+          `(1 - COLABORADORES_QUEDA_MAXIMA)` × os ativos `origem='rh'` do cadastro, levanta
+          `ColaboradoresSourceError` antes de gravar qualquer coisa;
+        - CPF novo já desligado não é criado (o histórico de demitidos não interessa);
+        - cadastro `origem='manual'` só é adotado como desligado se a demissão for no dia
+          do cadastro ou depois; senão o registro da fonte é ignorado para essa linha;
+        - ausente da fonte NÃO vira desligado (só a demissão desliga);
+        - e-mail/telefone vazios da fonte não apagam o gravado; `gestor_nome_rh` e o
+          superior não são tocados (o gestor não vem da API);
+        - `desligados_agora` lista quem passou de ativo/afastado a desligado.
         """
+        modo_api = fonte == "api"
         validos, ignorados, duplicados = _depurar(registros)
         if not validos:
             raise ColaboradoresSourceError(
@@ -236,12 +289,15 @@ class ColaboradorDBManager:
             )
         agora = _agora()
         criados = atualizados = desligados = 0
+        desligados_agora: list[dict] = []
 
         with get_cursor() as cur:
             cur.execute("SELECT id, nome, alias_rh FROM unidades WHERE is_active = 1")
             unidades = _ResolvedorUnidades(cur.fetchall())
             cur.execute("SELECT * FROM colaboradores")
             existentes = {linha["cpf"]: linha for linha in cur.fetchall()}
+            if modo_api:
+                self._exigir_sem_queda(validos, existentes.values())
             vistos: list[int] = []
 
             for r in validos:
@@ -261,6 +317,8 @@ class ColaboradorDBManager:
                 atual = existentes.get(r.cpf)
 
                 if atual is None:
+                    if modo_api and r.situacao == "desligado":
+                        continue  # demitido que nunca esteve no cadastro: não é criado
                     novo.update(email=email, telefone=telefone)
                     colunas = ["cpf", *novo, "sincronizado_em", "criado_em", "atualizado_em"]
                     cur.execute(
@@ -271,6 +329,15 @@ class ColaboradorDBManager:
                     criados += 1
                     continue
 
+                if (
+                    modo_api
+                    and atual["origem"] == "manual"
+                    and r.situacao == "desligado"
+                    and (r.demissao is None or r.demissao < atual["criado_em"].date())
+                ):
+                    # A API traz todo o histórico de demitidos: um cadastro manual (ex.: ex-funcionário
+                    # que voltou como terceiro) só é adotado e desligado por demissão posterior a ele.
+                    continue
                 vistos.append(atual["id"])
                 # Regra para toda linha (do RH ou adotada de cadastro manual): valor vazio do RH não apaga
                 # o que já está gravado em cargo/setor/matrícula, e unidade do RH que não resolve não
@@ -280,6 +347,8 @@ class ColaboradorDBManager:
                         novo[campo] = atual[campo]
                 if novo["unidade_id"] is None:
                     novo["unidade_id"] = atual["unidade_id"]
+                if modo_api:
+                    del novo["gestor_nome_rh"]  # o gestor não vem da API: fica o gravado
                 mudou = {k: v for k, v in novo.items() if atual[k] != v}
                 if mudou:
                     sets = ", ".join(f"{k}=%s" for k in mudou)
@@ -290,6 +359,8 @@ class ColaboradorDBManager:
                 mudou_contato = False
                 # Condicionais no SQL: um PUT concorrente marca o flag e a escrita aqui não acontece.
                 for campo, valor in (("email", email), ("telefone", telefone)):
+                    if modo_api and valor is None:
+                        continue  # a API não trouxe: não apaga o gravado
                     if not atual[f"{campo}_manual"] and atual[campo] != valor:
                         cur.execute(
                             f"UPDATE colaboradores SET {campo}=%s, atualizado_em=%s "
@@ -299,6 +370,8 @@ class ColaboradorDBManager:
                         mudou_contato = mudou_contato or cur.rowcount > 0
                 if mudou or mudou_contato:
                     atualizados += 1
+                if modo_api and r.situacao == "desligado" and atual["situacao"] in ("ativo", "afastado"):
+                    desligados_agora.append({"id": atual["id"], "demissao": r.demissao})
 
             for lote in _lotes(vistos):
                 cur.execute(
@@ -307,21 +380,25 @@ class ColaboradorDBManager:
                     [agora, *lote],
                 )
 
-            cpfs_na_base = {r.cpf for r in validos}
-            ausentes = [
-                linha["id"]
-                for cpf, linha in existentes.items()
-                if linha["origem"] == "rh" and cpf not in cpfs_na_base and linha["situacao"] != "desligado"
-            ]
-            for lote in _lotes(ausentes):
-                cur.execute(
-                    "UPDATE colaboradores SET situacao='desligado', atualizado_em=%s "
-                    f"WHERE id IN ({', '.join(['%s'] * len(lote))})",
-                    [agora, *lote],
-                )
-            desligados = len(ausentes)
+            if modo_api:
+                # Ausente da API não é desligado; o gestor não vem da API, então o superior fica.
+                desligados = len(desligados_agora)
+            else:
+                cpfs_na_base = {r.cpf for r in validos}
+                ausentes = [
+                    linha["id"]
+                    for cpf, linha in existentes.items()
+                    if linha["origem"] == "rh" and cpf not in cpfs_na_base and linha["situacao"] != "desligado"
+                ]
+                for lote in _lotes(ausentes):
+                    cur.execute(
+                        "UPDATE colaboradores SET situacao='desligado', atualizado_em=%s "
+                        f"WHERE id IN ({', '.join(['%s'] * len(lote))})",
+                        [agora, *lote],
+                    )
+                desligados = len(ausentes)
 
-            self._alinhar_superiores(cur, agora)
+                self._alinhar_superiores(cur, agora)
 
         return ResumoSync(
             total_base=len(registros),
@@ -330,7 +407,23 @@ class ColaboradorDBManager:
             desligados=desligados,
             ignorados=ignorados,
             duplicados=duplicados,
+            desligados_agora=desligados_agora,
         )
+
+    @staticmethod
+    def _exigir_sem_queda(validos: list[ColaboradorRH], existentes) -> None:
+        """Proteção da fonte `api`: cancela se a fonte trouxe ativos demais a menos que o cadastro
+        (ativos/afastados `origem='rh'`). Cadastro sem ativos (primeira carga) não tem limite."""
+        no_cadastro = sum(1 for linha in existentes if linha["origem"] == "rh" and linha["situacao"] != "desligado")
+        na_fonte = sum(1 for r in validos if r.situacao in ("ativo", "afastado"))
+        minimo = (1 - _queda_maxima()) * no_cadastro
+        if no_cadastro > 0 and na_fonte < minimo:
+            logger.warning(
+                "Sincronização de colaboradores cancelada: %d ativo(s) na fonte para %d no cadastro.",
+                na_fonte,
+                no_cadastro,
+            )
+            raise ColaboradoresSourceError(MSG_QUEDA_DE_ATIVOS)
 
     @staticmethod
     def _alinhar_superiores(cur, agora: datetime) -> None:
@@ -550,7 +643,8 @@ class ColaboradorDBManager:
 
 
 def executar_sincronizacao(db: ColaboradorDBManager, ctx: AuditContext) -> ResumoSync:
-    """Lê a base de RH e sincroniza o cadastro, registrando início, fim e auditoria.
+    """Lê a fonte configurada (`fonte_configurada`) e sincroniza o cadastro, registrando
+    início, fim e auditoria.
 
     - Só uma por vez: se outra está rodando levanta `SincronizacaoEmAndamento` (sem registrar nada).
     - Falha da base (indisponível, mal configurada, sem CPF válido) é gravada no log de
@@ -564,7 +658,9 @@ def executar_sincronizacao(db: ColaboradorDBManager, ctx: AuditContext) -> Resum
         resumo: Optional[ResumoSync] = None
         erro: Optional[str] = None
         try:
-            resumo = db.sincronizar(ler_todos())
+            fonte = fonte_configurada()
+            registros = ler_da_fonte(fonte)
+            resumo = db.sincronizar(registros, fonte=fonte)
         except ColaboradoresSourceError as e:
             erro = str(e)
             raise
@@ -577,7 +673,20 @@ def executar_sincronizacao(db: ColaboradorDBManager, ctx: AuditContext) -> Resum
             if resumo is None and erro is None:
                 erro = "Sincronização interrompida."
             _registrar_fim(db, sync_id, resumo, erro)
-    audit.record(ctx, "colaborador", None, "sincronizar", depois=asdict(resumo))
+    if fonte == "api":
+        # Depois da transação e do registro do fim: falha aqui nunca vira erro de sincronização.
+        # Roda a cada execução (não só quando alguém acabou de ser desligado): o passe de
+        # recuperação abre o evento de quem ficou sem ele numa execução anterior.
+        demissoes = {r.cpf: r.demissao for r in registros if r.situacao == "desligado" and r.demissao}
+        try:
+            resumo.eventos_abertos = abrir_eventos_de_desligamento(
+                resumo.desligados_agora, demissoes_por_cpf=demissoes
+            )
+        except Exception:
+            logger.exception("Falha ao abrir os eventos de desligamento automáticos.")
+    if _houve_mudanca(resumo):
+        # Sem mudança (o normal a cada 15 min no modo api) fica só a linha do log de sincronização.
+        audit.record(ctx, "colaborador", None, "sincronizar", depois=asdict(resumo))
     return resumo
 
 

@@ -10,13 +10,26 @@ from app.db.colaborador_db import (
 )
 from app.services import scheduler
 from app.services.audit import AuditContext
-from app.services.colaboradores_source import ColaboradoresSourceError
+from app.services.colaboradores_source import ColaboradoresSourceError, fonte_configurada
 
 logger = logging.getLogger(__name__)
 
+_minutos_fora_do_limite_avisados: set[int] = set()
+
+
+def _minutos_da_sincronizacao() -> int:
+    """`COLABORADORES_SYNC_MINUTOS` com mínimo de 1 (abaixo disso, ajusta e avisa uma vez)."""
+    valor = int(_config.settings.COLABORADORES_SYNC_MINUTOS)
+    if valor >= 1:
+        return valor
+    if valor not in _minutos_fora_do_limite_avisados:
+        _minutos_fora_do_limite_avisados.add(valor)
+        logger.warning("COLABORADORES_SYNC_MINUTOS=%s abaixo de 1; usando 1.", valor)
+    return 1
+
 
 def sincronizar_colaboradores() -> None:
-    """Sincroniza o cadastro de colaboradores com a base de RH."""
+    """Sincroniza o cadastro de colaboradores com a fonte configurada (API ou base de RH)."""
     try:
         resumo = executar_sincronizacao(ColaboradorDBManager(), AuditContext.sistema())
     except SincronizacaoEmAndamento:
@@ -38,7 +51,14 @@ def registrar_jobs() -> None:
     """Registra os jobs da aplicação. Chamada uma vez no startup."""
     cfg = _config.settings
     scheduler.registrar_job("limpar_coletas", limpar_coletas, diariamente_as="03:30")
-    if cfg.COLABORADORES_DATABASE_URL:
+    if fonte_configurada() == "api":
+        # APIs do Tangerino/Sólides: a cada COLABORADORES_SYNC_MINUTOS (não depende da URL do Postgres).
+        scheduler.registrar_job(
+            "sincronizar_colaboradores",
+            sincronizar_colaboradores,
+            a_cada_segundos=_minutos_da_sincronizacao() * 60,
+        )
+    elif cfg.COLABORADORES_DATABASE_URL:
         scheduler.registrar_job(
             "sincronizar_colaboradores",
             sincronizar_colaboradores,

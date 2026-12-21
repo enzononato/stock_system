@@ -217,6 +217,69 @@ def test_colaborador_ativo_nao_alerta(client_gestor, criar_colaborador, criar_it
     assert _alertas(client_gestor, "colaborador_desligado") == []
 
 
+# ── Acessos a desativar de desligado ────────────────────────────────────────
+
+def test_alerta_acessos_a_desativar(client_gestor, client_tecnico):
+    from tests.acessos_helpers import criar_acesso, criar_colaborador as colab_acessos, criar_sistema
+
+    ad, vpn, email = criar_sistema("AD"), criar_sistema("VPN"), criar_sistema("E-mail")
+    maria = colab_acessos("Maria Silva", "11144477735", situacao="desligado")
+    joao = colab_acessos("João Souza", "52998224725", situacao="desligado")
+    criar_acesso(maria, ad, "maria.silva")
+    criar_acesso(maria, vpn, "msilva")
+    criar_acesso(joao, email, "joao@revalle")
+    ev_maria = client_tecnico.post(
+        "/api/acessos/eventos", json={"colaborador_id": maria, "tipo": "desligamento"}
+    ).json()
+    ev_joao = client_tecnico.post(
+        "/api/acessos/eventos", json={"colaborador_id": joao, "tipo": "desligamento"}
+    ).json()
+
+    alertas = _alertas(client_gestor, "acessos_a_desativar")
+    por_evento = {a["link"]: a for a in alertas}
+    assert set(por_evento) == {
+        f"/acessos/eventos/{ev_maria['id']}", f"/acessos/eventos/{ev_joao['id']}",
+    }
+    a = por_evento[f"/acessos/eventos/{ev_maria['id']}"]
+    assert a["titulo"] == "Maria Silva (desligado) tem 2 acessos a desativar"
+    assert a["descricao"] == f"Evento de desligamento #{ev_maria['id']}"
+    assert a["chave"] == f"acessos_a_desativar:{ev_maria['id']}"
+    assert a["severidade"] == "alta"
+    assert a["colaborador_id"] == maria
+    assert a["desde"] is not None
+    assert por_evento[f"/acessos/eventos/{ev_joao['id']}"]["titulo"] == (
+        "João Souza (desligado) tem 1 acesso a desativar"
+    )
+
+    # Concluído (todas as tarefas resolvidas): sai do painel.
+    resp = client_tecnico.get(f"/api/acessos/eventos/{ev_joao['id']}")
+    for t in resp.json()["tarefas"]:
+        r = client_tecnico.post(
+            f"/api/acessos/tarefas/{t['id']}/resolver",
+            json={"status": "feito"},
+        )
+        assert r.status_code == 200, r.text
+    assert [a["colaborador_id"] for a in _alertas(client_gestor, "acessos_a_desativar")] == [maria]
+
+    # Cancelado: também sai.
+    r = client_tecnico.post(
+        f"/api/acessos/eventos/{ev_maria['id']}/cancelar", json={"motivo_cancelamento": "Teste"}
+    )
+    assert r.status_code == 200, r.text
+    assert _alertas(client_gestor, "acessos_a_desativar") == []
+
+
+def test_admissao_com_tarefa_pendente_nao_gera_alerta_de_desativar(client_gestor, executar_sql):
+    from tests.acessos_helpers import criar_colaborador as colab_acessos
+
+    c = colab_acessos("Maria Silva", "11144477735")
+    executar_sql(
+        "INSERT INTO acesso_eventos (colaborador_id, tipo, status, aberto_por, aberto_em) "
+        "VALUES (%s, 'admissao', 'aberto', 'x', NOW())", (c,)
+    )
+    assert _alertas(client_gestor, "acessos_a_desativar") == []
+
+
 # ── Linha em aparelho baixado ───────────────────────────────────────────────
 
 def test_linha_ativa_em_aparelho_baixado(client_gestor, criar_aparelho, nova_linha, executar_sql):
@@ -282,10 +345,11 @@ def test_ordem_e_contagens(
 
     corpo = _todos(client_gestor)
     assert set(corpo["por_tipo"]) == {
-        "colaborador_desligado", "devolucao_pendente", "termo_pendente",
+        "colaborador_desligado", "acessos_a_desativar", "devolucao_pendente", "termo_pendente",
         "manutencao_parada", "linha_aparelho_baixado", "garantia_vencendo",
     }
-    assert all(n == 1 for n in corpo["por_tipo"].values())
+    assert corpo["por_tipo"]["acessos_a_desativar"] == 0
+    assert all(n == 1 for t, n in corpo["por_tipo"].items() if t != "acessos_a_desativar")
     assert corpo["total"] == sum(corpo["por_tipo"].values()) == len(corpo["alertas"]) == 6
     assert corpo["alertas"][0]["severidade"] == "alta"
     ordem = [a["severidade"] for a in corpo["alertas"]]
@@ -305,7 +369,7 @@ def test_alertas_vazios(client_gestor):
     corpo = _todos(client_gestor)
     assert corpo["total"] == 0 and corpo["alertas"] == []
     assert corpo["por_tipo"] == {
-        "colaborador_desligado": 0, "devolucao_pendente": 0, "termo_pendente": 0,
+        "colaborador_desligado": 0, "acessos_a_desativar": 0, "devolucao_pendente": 0, "termo_pendente": 0,
         "manutencao_parada": 0, "linha_aparelho_baixado": 0, "garantia_vencendo": 0,
     }
 
