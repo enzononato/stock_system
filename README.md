@@ -203,15 +203,22 @@ sincronização roda a cada `COLABORADORES_SYNC_MINUTOS` minutos. Sem o token, c
 - **Desligamento:** a data de demissão no futuro só vale a partir desse dia. O evento de
   desligamento abre sozinho só para quem foi desligado nos últimos 30 dias
   (`COLABORADORES_DESLIGAMENTO_DIAS`) **e** está com equipamento ou acesso ativo; quem já tem
-  evento aberto não ganha outro. Enquanto houver acesso a desativar, o painel mostra o alerta
-  "Acessos a desativar de desligado" (sem e-mail).
+  evento aberto não ganha outro. Se o evento não abrir numa execução (falha, ou a pessoa ainda
+  tinha outro evento aberto, como uma admissão), a sincronização seguinte tenta de novo; um evento
+  de desligamento aberto depois da demissão, mesmo cancelado por um técnico, não é reaberto.
+  Enquanto houver acesso a desativar, o painel mostra o alerta "Acessos a desativar de
+  desligado" (sem e-mail).
 - **Proteção de queda (20%):** se a API devolver bem menos ativos que o esperado, ou uma página
   vier faltando, dar timeout ou o token for recusado, a sincronização é cancelada e nada é
   gravado nem desligado.
 - **Deploy:** (1) defina `TANGERINO_TOKEN` e `SOLIDES_TOKEN` no `.env` do servidor; (2) em
-  Unidades, complete o "Nome na base de RH" (aceita mais de um nome, separados por `;`) de
-  Revalle Ribeira do Pombal com `RV-RP; Revalle Ribeira do Pombal` e de Revalle Senhor do Bonfim
-  com `RV-BF; Revalle Senhor do Bonfim`; (3) reinicie o backend.
+  Unidades, o "Nome na base de RH" aceita mais de um nome, separados por `;`. Na unidade
+  **Revalle Ribeira**, acrescente `; Revalle Ribeira do Pombal` ao Nome na base de RH que já existe
+  (ex.: `RV-RP; Revalle Ribeira do Pombal`); na **Revalle Bonfim**, acrescente
+  `; Revalle Senhor do Bonfim`; (3) reinicie o backend.
+- **Depois da troca de fonte:** a API não tem "afastado", então quem estava afastado passa a
+  aparecer como ativo. A primeira execução atualiza nome, cargo e e-mail de cerca de 1.260
+  cadastros, numa única linha grande de auditoria (`colaborador` / `sincronizar`).
 
 Os alertas do painel são calculados na hora, a cada consulta; mudar um `ALERTA_*` no `.env`
 vale depois de reiniciar o backend e não grava nada no banco.

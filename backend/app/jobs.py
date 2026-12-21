@@ -14,6 +14,19 @@ from app.services.colaboradores_source import ColaboradoresSourceError, fonte_co
 
 logger = logging.getLogger(__name__)
 
+_minutos_fora_do_limite_avisados: set[int] = set()
+
+
+def _minutos_da_sincronizacao() -> int:
+    """`COLABORADORES_SYNC_MINUTOS` com mínimo de 1 (abaixo disso, ajusta e avisa uma vez)."""
+    valor = int(_config.settings.COLABORADORES_SYNC_MINUTOS)
+    if valor >= 1:
+        return valor
+    if valor not in _minutos_fora_do_limite_avisados:
+        _minutos_fora_do_limite_avisados.add(valor)
+        logger.warning("COLABORADORES_SYNC_MINUTOS=%s abaixo de 1; usando 1.", valor)
+    return 1
+
 
 def sincronizar_colaboradores() -> None:
     """Sincroniza o cadastro de colaboradores com a fonte configurada (API ou base de RH)."""
@@ -43,7 +56,7 @@ def registrar_jobs() -> None:
         scheduler.registrar_job(
             "sincronizar_colaboradores",
             sincronizar_colaboradores,
-            a_cada_segundos=cfg.COLABORADORES_SYNC_MINUTOS * 60,
+            a_cada_segundos=_minutos_da_sincronizacao() * 60,
         )
     elif cfg.COLABORADORES_DATABASE_URL:
         scheduler.registrar_job(

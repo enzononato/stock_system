@@ -112,6 +112,9 @@ def pytest_configure(config):
     os.environ["COLABORADORES_FONTE"] = "postgres"
     os.environ["TANGERINO_TOKEN"] = ""
     os.environ["SOLIDES_TOKEN"] = ""
+    # Mesmo que um teste ligue o token sem trocar a leitura, nada sai para os hosts reais.
+    os.environ["TANGERINO_EMPLOYER_BASE"] = "http://tangerino.invalid"
+    os.environ["SOLIDES_BASE"] = "http://solides.invalid"
 
     host = (os.environ.get("TEST_DB_HOST") or "").strip()
     name = (os.environ.get("TEST_DB_NAME") or "").strip()

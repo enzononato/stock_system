@@ -304,6 +304,35 @@ def test_job_a_cada_15_min_com_api(monkeypatch, fonte_api):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("minutos", [0, -5])
+def test_job_com_intervalo_menor_que_1_minuto_usa_1(monkeypatch, fonte_api, caplog, minutos):
+    import logging
+
+    from app import jobs
+    from app.services import scheduler
+
+    jobs._minutos_fora_do_limite_avisados.discard(minutos)
+    scheduler.limpar_jobs()
+    try:
+        monkeypatch.setattr(_config.settings, "COLABORADORES_DATABASE_URL", "")
+        monkeypatch.setattr(_config.settings, "COLABORADORES_SYNC_MINUTOS", minutos)
+        with caplog.at_level(logging.WARNING, logger="app.jobs"):
+            jobs.registrar_jobs()
+            jobs.registrar_jobs()
+        assert scheduler.jobs_registrados()["sincronizar_colaboradores"].a_cada_segundos == 60
+        avisos = [r for r in caplog.records if r.name == "app.jobs" and "COLABORADORES_SYNC_MINUTOS" in r.getMessage()]
+        assert len(avisos) == 1  # avisa uma vez só
+    finally:
+        scheduler.limpar_jobs()
+
+
+@pytest.mark.unit
+def test_testes_nunca_apontam_para_as_apis_reais():
+    assert _config.settings.TANGERINO_EMPLOYER_BASE == "http://tangerino.invalid"
+    assert _config.settings.SOLIDES_BASE == "http://solides.invalid"
+
+
+@pytest.mark.unit
 def test_cache_da_consulta_por_cpf_le_a_api_uma_vez_com_requisicoes_simultaneas(monkeypatch, fonte_api):
     from app.services import colaboradores_api
 
