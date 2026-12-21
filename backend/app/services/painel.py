@@ -17,6 +17,7 @@ from app.services.termos import ROTULO_TIPO
 
 TipoAlerta = Literal[
     "colaborador_desligado",
+    "acessos_a_desativar",
     "devolucao_pendente",
     "termo_pendente",
     "manutencao_parada",
@@ -26,6 +27,7 @@ TipoAlerta = Literal[
 
 TIPOS_ALERTA: tuple[str, ...] = (
     "colaborador_desligado",
+    "acessos_a_desativar",
     "devolucao_pendente",
     "termo_pendente",
     "manutencao_parada",
@@ -35,6 +37,7 @@ TIPOS_ALERTA: tuple[str, ...] = (
 
 SEVERIDADE = {
     "colaborador_desligado": "alta",
+    "acessos_a_desativar": "alta",
     "devolucao_pendente": "alta",
     "termo_pendente": "media",
     "manutencao_parada": "media",
@@ -201,6 +204,23 @@ def _desligados(db: PainelDBManager) -> list[dict]:
     return saida
 
 
+def _acessos_a_desativar(db: PainelDBManager) -> list[dict]:
+    saida = []
+    for e in db.eventos_desligamento_com_acessos_pendentes():
+        n = int(e["pendentes"])
+        acessos = "acesso" if n == 1 else "acessos"
+        saida.append(
+            _alerta(
+                "acessos_a_desativar", e["evento_id"],
+                f"{e['colaborador_nome']} (desligado) tem {n} {acessos} a desativar",
+                f"Evento de desligamento #{e['evento_id']}",
+                f"/acessos/eventos/{e['evento_id']}",
+                colaborador_id=e["colaborador_id"], desde=e["aberto_em"],
+            )
+        )
+    return saida
+
+
 def _linhas(db: PainelDBManager) -> list[dict]:
     saida = []
     for linha in db.linhas_em_aparelho_baixado():
@@ -242,6 +262,7 @@ def calcular_alertas(
 
     alertas = [
         *_desligados(db),
+        *_acessos_a_desativar(db),
         *_devolucoes(db, agora, limites),
         *_termos(db, agora, agora_termos, limites),
         *_manutencoes(db, agora, limites),

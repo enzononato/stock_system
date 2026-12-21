@@ -37,6 +37,7 @@ export interface ResumoPainel {
 
 export type TipoAlerta =
   | 'colaborador_desligado'
+  | 'acessos_a_desativar'
   | 'devolucao_pendente'
   | 'termo_pendente'
   | 'manutencao_parada'

@@ -3,6 +3,7 @@ import type { StatusTone } from '@/lib/status'
 
 export const ORDEM_TIPOS_ALERTA: TipoAlerta[] = [
   'colaborador_desligado',
+  'acessos_a_desativar',
   'devolucao_pendente',
   'termo_pendente',
   'manutencao_parada',
@@ -12,6 +13,7 @@ export const ORDEM_TIPOS_ALERTA: TipoAlerta[] = [
 
 export const ROTULO_TIPO_ALERTA: Record<TipoAlerta, string> = {
   colaborador_desligado: 'Colaborador desligado com equipamento',
+  acessos_a_desativar: 'Acessos a desativar de desligado',
   devolucao_pendente: 'Devolução pendente',
   termo_pendente: 'Termo pendente',
   manutencao_parada: 'Manutenção parada',

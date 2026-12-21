@@ -497,7 +497,11 @@ export default function UnidadesPage() {
               value={form.aliasRh}
               onChange={(e) => setForm((f) => ({ ...f, aliasRh: e.target.value }))}
               placeholder="Como a unidade aparece no RH (opcional)"
+              aria-describedby="unidade-alias-rh-ajuda"
             />
+            <p id="unidade-alias-rh-ajuda" className="text-caption text-muted-foreground">
+              Pode ter mais de um nome, separados por ";" (ex.: RV-RP; Revalle Ribeira do Pombal).
+            </p>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="unidade-endereco">Endereço</Label>

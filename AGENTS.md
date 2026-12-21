@@ -82,7 +82,7 @@ As regras ficam no backend (`gestor_only`, `gestor_or_tecnico`, `require_role` e
 
 **Bancos:**
 - **MySQL** (produção: MySQL 9; testes: MySQL 8.0.40) é o banco do sistema. As tabelas antigas (`items`, `history`, `peripherals`, `equipment_peripherals`, `usuarios`, `unidades`, `revoked_tokens`) são criadas pelos managers em `app/db/`; todo o resto vem das migrações.
-- **Postgres de RH** (tabela `"colaboradores-revalle"`) é só leitura. Uma sincronização diária copia os colaboradores para a tabela `colaboradores` do MySQL.
+- **Fontes de colaboradores:** as APIs do Tangerino e da Sólides (padrão, quando há `TANGERINO_TOKEN`) ou o **Postgres de RH** (tabela `"colaboradores-revalle"`, só leitura). Qualquer uma copia os colaboradores para a tabela `colaboradores` do MySQL.
 
 ---
 
@@ -94,7 +94,9 @@ Também há `Em Manutenção`. A baixa marca `is_active = 0`; equipamentos de da
 Toda operação grava em `history`, que também alimenta o estorno (só Gestor, com reconfirmação de senha). Os campos que cada tipo de equipamento mostra ficam em `frontend/src/components/equipment/TypeSpecificFields.tsx` (`TYPE_FIELDS`).
 
 ### Colaboradores (`/api/colaboradores`)
-Vêm da base de RH, com sincronização diária (`COLABORADORES_SYNC_HORA`) ou manual pelo Gestor. E-mail, telefone e superior imediato podem ser completados à mão, e a sincronização não sobrescreve o que foi editado. Quem sai da base vira `desligado`, sem ser apagado. O CPF é validado pelos dígitos verificadores.
+Vêm das APIs do Tangerino (cadastro, cargo, filial, datas) e da Sólides (setor), sincronizadas a cada `COLABORADORES_SYNC_MINUTOS` (15), ou manualmente pelo Gestor. Sem `TANGERINO_TOKEN`, vêm da base de RH (Postgres), com sincronização diária (`COLABORADORES_SYNC_HORA`). E-mail, telefone e superior imediato podem ser completados à mão, e a sincronização não sobrescreve o que foi editado. Quem sai da base vira `desligado`, sem ser apagado. O CPF é validado pelos dígitos verificadores.
+  - Na fonte API o gestor **não** vem da API (o Tangerino devolve o último cadastrado, não o atual): a sincronização não toca no superior. `desligado` só vale com a demissão em data ≤ hoje (Brasília). Se vierem menos ativos que o esperado (queda acima de `COLABORADORES_QUEDA_MAXIMA`, 20%) ou a API falhar, nada é gravado. O "Nome na base de RH" da unidade aceita vários nomes separados por `;`.
+  - Depois da sincronização, quem foi desligado nos últimos `COLABORADORES_DESLIGAMENTO_DIAS` (30) dias e tem equipamento ou acesso ativo ganha, sozinho, um evento de desligamento (`services/desligamento_automatico.py`), sem duplicar. O painel mostra o alerta `acessos_a_desativar` enquanto houver tarefa `desativar` pendente.
 
 ### Termos de responsabilidade (`/api/termos`, `services/termos*.py`)
 Tipos: `entrega`, `devolucao` e `uso`. O termo `uso` é pedido a qualquer momento e pode ser agendado. O termo é gerado em `.docx` a partir de `backend/modelos/`, preenchendo marcadores `{{campo}}`.
@@ -141,7 +143,7 @@ Detalhes que importam:
 
 ### Tarefas agendadas (`app/jobs.py`, `services/scheduler.py`)
 Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs são:
-- `sincronizar_colaboradores` (diário);
+- `sincronizar_colaboradores` (a cada `COLABORADORES_SYNC_MINUTOS` na fonte API; diário, em `COLABORADORES_SYNC_HORA`, na fonte Postgres);
 - `limpar_coletas` (diário, 03:30);
 - `termos_envios_agendados` e `termos_consulta_revsign` (só com o RevSign ligado).
 

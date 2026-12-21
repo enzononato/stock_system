@@ -158,7 +158,15 @@ segredo vai para o repositório: senhas, tokens e chaves só existem no `.env` d
 | `COLABORADORES_DATABASE_URL` | Conexão (somente leitura) com o Postgres da base de RH. Use um usuário de leitura. |
 | `COLABORADORES_TABLE`, `COLABORADORES_SCHEMA` | Tabela e schema dos colaboradores na base de RH. |
 | `COLABORADORES_COLUMNS` | Mapeamento opcional de colunas; vazio usa o padrão. |
-| `COLABORADORES_SYNC_HORA` | Horário (`HH:MM`) da sincronização diária de colaboradores. |
+| `COLABORADORES_SYNC_HORA` | Horário (`HH:MM`) da sincronização diária de colaboradores (só na fonte `postgres`). |
+| `COLABORADORES_FONTE` | `api` (Tangerino + Sólides) ou `postgres` (base de RH). Vazio = `api` se `TANGERINO_TOKEN` estiver preenchido, senão `postgres`. |
+| `TANGERINO_TOKEN` | Token da API do Tangerino (segredo), enviado em `Authorization` sem `Bearer`. |
+| `SOLIDES_TOKEN` | Token da API da Sólides (segredo), enviado como `Token token=<valor>`. Dá o setor (departamento) de cada pessoa. |
+| `TANGERINO_EMPLOYER_BASE` | Base da API do Tangerino (padrão `https://employer.tangerino.com.br`). |
+| `SOLIDES_BASE` | Base da API da Sólides (padrão `https://app.solides.com/pt-BR/api/v1`). |
+| `COLABORADORES_SYNC_MINUTOS` | Intervalo da sincronização pela API, em minutos (padrão `15`). |
+| `COLABORADORES_QUEDA_MAXIMA` | Proteção de queda: se a API devolver menos ativos que o esperado por mais que essa fração (padrão `0.2` = 20%), a sincronização é cancelada e ninguém é desligado. |
+| `COLABORADORES_DESLIGAMENTO_DIAS` | Janela, em dias, dos desligamentos que abrem evento automático (padrão `30`). |
 | `COLETOR_RATE_LIMIT` | Limite por IP das rotas públicas do coletor de dados da máquina (padrão `30/minute`). |
 | `COLETOR_VALIDADE_MINUTOS` | Minutos de validade do código do coletor (padrão `15`); cada código aceita um único envio. |
 | `SCHEDULER_ENABLED` | `False` desliga o agendador de tarefas (sincronização, envio agendado de termos, consulta ao RevSign). |
@@ -181,6 +189,29 @@ segredo vai para o repositório: senhas, tokens e chaves só existem no `.env` d
 - **Webhook:** cadastre no RevSign a URL `http://agente_revalle_stock-sys-backend:8000/api/integrations/revsign/webhook` (rede interna do EasyPanel; fora dela, `<APP_PUBLIC_URL>/api/integrations/revsign/webhook`), com o mesmo segredo de `REVSIGN_WEBHOOK_SECRET`.
 - **Modelos de termo:** cada `.docx` em `backend/modelos` traz o marcador `{{assinatura}}` (fonte branca, não aparece na impressão). O RevSign o procura no PDF para posicionar o campo de assinatura. Se um modelo for substituído, rode `python scripts/marcar_assinatura.py` a partir de `backend/` para marcá-lo de novo.
 - **PDF:** a API só aceita PDF, então a imagem do backend inclui o LibreOffice (conversão do termo `.docx`). Depois de atualizar o `Dockerfile`, refaça o build da imagem.
+
+### Colaboradores pela API (Tangerino e Sólides)
+
+Com `TANGERINO_TOKEN` preenchido (e `COLABORADORES_FONTE` vazio ou `api`), os colaboradores vêm direto
+das APIs do Tangerino (cadastro, cargo, filial, admissão e demissão) e da Sólides (setor), e a
+sincronização roda a cada `COLABORADORES_SYNC_MINUTOS` minutos. Sem o token, continua a base de RH
+(Postgres), como antes.
+
+- **Gestor:** não vem da API. O Tangerino devolve o último gestor cadastrado, que não é
+  necessariamente o atual; por isso a sincronização pela API não toca no superior imediato.
+  Preencha-o à mão. Matrícula, telefone e e-mail que a API não traz também não são apagados.
+- **Desligamento:** a data de demissão no futuro só vale a partir desse dia. O evento de
+  desligamento abre sozinho só para quem foi desligado nos últimos 30 dias
+  (`COLABORADORES_DESLIGAMENTO_DIAS`) **e** está com equipamento ou acesso ativo; quem já tem
+  evento aberto não ganha outro. Enquanto houver acesso a desativar, o painel mostra o alerta
+  "Acessos a desativar de desligado" (sem e-mail).
+- **Proteção de queda (20%):** se a API devolver bem menos ativos que o esperado, ou uma página
+  vier faltando, dar timeout ou o token for recusado, a sincronização é cancelada e nada é
+  gravado nem desligado.
+- **Deploy:** (1) defina `TANGERINO_TOKEN` e `SOLIDES_TOKEN` no `.env` do servidor; (2) em
+  Unidades, complete o "Nome na base de RH" (aceita mais de um nome, separados por `;`) de
+  Revalle Ribeira do Pombal com `RV-RP; Revalle Ribeira do Pombal` e de Revalle Senhor do Bonfim
+  com `RV-BF; Revalle Senhor do Bonfim`; (3) reinicie o backend.
 
 Os alertas do painel são calculados na hora, a cada consulta; mudar um `ALERTA_*` no `.env`
 vale depois de reiniciar o backend e não grava nada no banco.

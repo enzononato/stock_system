@@ -239,6 +239,21 @@ class PainelDBManager:
             cur.execute(f"({por_vinculo}) UNION ({por_cpf}) ORDER BY item_id")
             return list(cur.fetchall())
 
+    def eventos_desligamento_com_acessos_pendentes(self) -> list[dict]:
+        """Eventos de desligamento abertos com ao menos uma tarefa `desativar` pendente."""
+        with get_cursor(commit=False) as cur:
+            cur.execute(
+                "SELECT e.id AS evento_id, e.colaborador_id, e.aberto_em, "
+                "c.nome AS colaborador_nome, COUNT(t.id) AS pendentes "
+                "FROM acesso_eventos e "
+                "JOIN colaboradores c ON c.id = e.colaborador_id "
+                "JOIN acesso_tarefas t ON t.evento_id = e.id "
+                "AND t.acao = 'desativar' AND t.status = 'pendente' "
+                "WHERE e.tipo = 'desligamento' AND e.status = 'aberto' "
+                "GROUP BY e.id, e.colaborador_id, e.aberto_em, c.nome ORDER BY e.id"
+            )
+            return list(cur.fetchall())
+
     def linhas_em_aparelho_baixado(self) -> list[dict]:
         with get_cursor(commit=False) as cur:
             cur.execute(

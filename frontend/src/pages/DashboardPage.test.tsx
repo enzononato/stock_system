@@ -187,6 +187,27 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/Limites: garantia em até 30 dias, termo há mais de 3 dias/)).toBeInTheDocument()
   })
 
+  it('mostra o grupo de acessos a desativar de desligado com o link do evento', async () => {
+    montar({
+      alertas: alertas([
+        alerta({
+          chave: 'acessos_a_desativar:7',
+          tipo: 'acessos_a_desativar',
+          severidade: 'alta',
+          titulo: 'Maria Souza (desligado) tem 2 acessos a desativar',
+          descricao: 'Evento de desligamento #7',
+          link: '/acessos/eventos/7',
+          item_id: null,
+          colaborador_id: 3,
+          dias: null,
+        }),
+      ]),
+    })
+    expect(await screen.findByText('Acessos a desativar de desligado')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: /Maria Souza \(desligado\) tem 2 acessos a desativar/ })
+    expect(link).toHaveAttribute('href', '/acessos/eventos/7')
+  })
+
   it('mostra até 5 por grupo e expande', async () => {
     const lista = Array.from({ length: 7 }, (_, i) =>
       alerta({ chave: `termo_pendente:${i}`, titulo: `Termo pendente ${i}`, link: `/items/${i}?aba=termos` })
