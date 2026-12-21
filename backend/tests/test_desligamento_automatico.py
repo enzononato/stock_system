@@ -413,3 +413,23 @@ def test_recuperacao_ignora_cadastro_manual_e_quem_esta_ativo(limpar_banco, com_
     assert abrir_eventos_de_desligamento([], demissoes_por_cpf=demissoes, hoje=HOJE) == 1
     assert _eventos(manual) == []
     assert len(_eventos(ativo_rh)) == 1
+
+
+def test_rota_de_sincronizacao_devolve_eventos_abertos(
+    client_gestor, colab_db, fonte_api, com_equipamento, monkeypatch  # noqa: F811
+):
+    from app.core import config as _config
+    from app.services import colaboradores_api
+
+    monkeypatch.setattr(_config.settings, "COLABORADORES_DATABASE_URL", "")
+    colab_db.sincronizar(_base(10), fonte="api")
+    com_equipamento(_por_cpf(colab_db, 1)["id"])
+    registros, _ = _desligando_pessoa_1()
+    monkeypatch.setattr(colaboradores_api, "ler_todos", lambda: registros)
+
+    resp = client_gestor.post("/api/colaboradores/sincronizar")
+
+    assert resp.status_code == 200
+    corpo = resp.json()
+    assert (corpo["desligados"], corpo["eventos_abertos"]) == (1, 1)
+    assert "desligados_agora" not in corpo

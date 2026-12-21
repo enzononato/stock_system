@@ -197,6 +197,46 @@ describe('ColaboradoresPage', () => {
     expect(await screen.findByText(/Sincronização concluída: 100 na base, 3 criados, 5 atualizados, 1 desligado/)).toBeInTheDocument()
   })
 
+  it('o toast conta os eventos de desligamento abertos quando há algum', async () => {
+    mockBase()
+    server.use(
+      http.post('/api/colaboradores/sincronizar', () =>
+        HttpResponse.json({ total_base: 100, criados: 0, atualizados: 2, desligados: 2, eventos_abertos: 2 })
+      )
+    )
+    renderPage()
+    await userEvent.setup().click(await screen.findByRole('button', { name: /sincronizar agora/i }))
+    expect(
+      await screen.findByText(
+        'Sincronização concluída: 100 na base, 0 criados, 2 atualizados, 2 desligados, 2 eventos de desligamento abertos.'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('o toast fala em um evento no singular e omite quando não abriu nenhum', async () => {
+    mockBase()
+    let eventos = 1
+    server.use(
+      http.post('/api/colaboradores/sincronizar', () =>
+        HttpResponse.json({ total_base: 100, criados: 0, atualizados: 1, desligados: 1, eventos_abertos: eventos })
+      )
+    )
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /sincronizar agora/i }))
+    expect(
+      await screen.findByText(
+        'Sincronização concluída: 100 na base, 0 criados, 1 atualizado, 1 desligado, 1 evento de desligamento aberto.'
+      )
+    ).toBeInTheDocument()
+
+    eventos = 0
+    await user.click(await screen.findByRole('button', { name: /sincronizar agora/i }))
+    expect(
+      await screen.findByText('Sincronização concluída: 100 na base, 0 criados, 1 atualizado, 1 desligado.')
+    ).toBeInTheDocument()
+  })
+
   it('mostra a mensagem da API quando a base de RH está indisponível', async () => {
     mockBase()
     server.use(

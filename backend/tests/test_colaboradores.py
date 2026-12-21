@@ -299,6 +299,7 @@ def test_sincronizar_endpoint_exige_gestor(client, client_tecnico, client_gestor
     assert resp.status_code == 200
     assert resp.json() == {
         "total_base": 4, "criados": 4, "atualizados": 0, "desligados": 0, "ignorados": 0, "duplicados": 0,
+        "eventos_abertos": 0,
     }
     status = client_gestor.get("/api/colaboradores/sincronizacao").json()
     assert status["configurado"] is True
