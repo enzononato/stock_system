@@ -121,6 +121,73 @@ describe('aba Termos do equipamento', () => {
     expect(await screen.findByText('Termo enviado para assinatura em maria@gmail.com.')).toBeInTheDocument()
   })
 
+  describe('e-mail do colaborador no "Solicitar assinatura"', () => {
+    const itemComColaborador = { id: 12, status: 'Indisponível', colaborador_id: 7 } as Item
+
+    function mockColaborador(email: string | null, eventos: string[]) {
+      server.use(
+        http.get('/api/items/12/termos', () => HttpResponse.json(resposta(null, [], true))),
+        http.get('/api/colaboradores/7', () =>
+          HttpResponse.json({ id: 7, cpf: '52998224725', nome: 'Maria Souza', email, situacao: 'ativo' })
+        ),
+        http.put('/api/colaboradores/7', async ({ request }) => {
+          eventos.push(`put:${JSON.stringify(await request.json())}`)
+          return HttpResponse.json({ id: 7, cpf: '52998224725', nome: 'Maria Souza', email: 'maria@gmail.com' })
+        }),
+        http.post('/api/items/12/termos', () => {
+          eventos.push('post')
+          return HttpResponse.json(termo({ id: 41, status: 'enviado', destinatario_email: 'maria@gmail.com' }), {
+            status: 201,
+          })
+        })
+      )
+    }
+
+    it('mostra o e-mail do cadastro e grava o e-mail trocado antes de solicitar', async () => {
+      const user = userEvent.setup()
+      const eventos: string[] = []
+      mockColaborador('maria.souza@revalle.com.br', eventos)
+      renderTab(itemComColaborador)
+
+      await user.click(await screen.findByRole('button', { name: 'Solicitar assinatura' }))
+      const campo = await screen.findByLabelText(/E-mail do colaborador/)
+      await waitFor(() => expect(campo).toHaveValue('maria.souza@revalle.com.br'))
+      await user.clear(campo)
+      await user.type(campo, 'Maria@Gmail.com')
+      await user.click(screen.getByRole('button', { name: 'Solicitar' }))
+
+      await waitFor(() => expect(eventos).toEqual(['put:{"email":"maria@gmail.com"}', 'post']))
+      expect(await screen.findByText('Termo enviado para assinatura em maria@gmail.com.')).toBeInTheDocument()
+    })
+
+    it('com o mesmo e-mail não altera o cadastro', async () => {
+      const user = userEvent.setup()
+      const eventos: string[] = []
+      mockColaborador('maria@gmail.com', eventos)
+      renderTab(itemComColaborador)
+
+      await user.click(await screen.findByRole('button', { name: 'Solicitar assinatura' }))
+      await waitFor(() => expect(screen.getByLabelText(/E-mail do colaborador/)).toHaveValue('maria@gmail.com'))
+      await user.click(screen.getByRole('button', { name: 'Solicitar' }))
+
+      await waitFor(() => expect(eventos).toEqual(['post']))
+    })
+
+    it('e-mail inválido não solicita', async () => {
+      const user = userEvent.setup()
+      const eventos: string[] = []
+      mockColaborador(null, eventos)
+      renderTab(itemComColaborador)
+
+      await user.click(await screen.findByRole('button', { name: 'Solicitar assinatura' }))
+      await user.type(await screen.findByLabelText(/E-mail do colaborador/), 'maria@')
+      await user.click(screen.getByRole('button', { name: 'Solicitar' }))
+
+      expect(await screen.findByText('E-mail inválido.')).toBeInTheDocument()
+      expect(eventos).toEqual([])
+    })
+  })
+
   it('sem RevSign o agendamento fica indisponível', async () => {
     const user = userEvent.setup()
     server.use(http.get('/api/items/12/termos', () => HttpResponse.json(resposta(null, [], false))))

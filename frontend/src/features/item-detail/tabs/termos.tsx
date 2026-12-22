@@ -50,6 +50,8 @@ function TermosTab({ item }: { item: Item }) {
         itemStatus={item.status}
         vigente={data.vigente}
         revsignAtivo={data.revsign_ativo}
+        colaboradorId={item.colaborador_id}
+        cpf={item.cpf}
       />
 
       <section className="space-y-3">

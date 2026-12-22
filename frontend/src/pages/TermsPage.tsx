@@ -355,6 +355,8 @@ export default function TermsPage() {
                   itemStatus={selectedItem.status}
                   vigente={vigenteQuery.data.vigente}
                   revsignAtivo={vigenteQuery.data.revsign_ativo}
+                  colaboradorId={selectedItem.colaborador_id}
+                  cpf={selectedItem.cpf}
                 />
               )}
             </div>
