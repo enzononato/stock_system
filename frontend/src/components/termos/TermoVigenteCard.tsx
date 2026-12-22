@@ -35,6 +35,9 @@ interface TermoVigenteCardProps {
   itemStatus?: string | null
   vigente: TermoSolicitacao | null
   revsignAtivo: boolean
+  /** Colaborador com o equipamento: o "Solicitar assinatura" mostra o e-mail dele para conferir ou trocar. */
+  colaboradorId?: number | null
+  cpf?: string | null
 }
 
 function salvarBlob(blob: Blob, nome: string) {
@@ -58,7 +61,14 @@ function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode
 }
 
 /** Termo vigente do equipamento, com as ações de assinatura (solicitar, reenviar, cancelar, anexar, baixar). */
-export function TermoVigenteCard({ itemId, itemStatus, vigente, revsignAtivo }: TermoVigenteCardProps) {
+export function TermoVigenteCard({
+  itemId,
+  itemStatus,
+  vigente,
+  revsignAtivo,
+  colaboradorId,
+  cpf,
+}: TermoVigenteCardProps) {
   const queryClient = useQueryClient()
   const [solicitarAberto, setSolicitarAberto] = useState(false)
   const [anexarAberto, setAnexarAberto] = useState(false)
@@ -177,6 +187,8 @@ export function TermoVigenteCard({ itemId, itemStatus, vigente, revsignAtivo }: 
         onOpenChange={setSolicitarAberto}
         revsignAtivo={revsignAtivo}
         temPendente={pendente}
+        colaboradorId={colaboradorId}
+        cpf={cpf}
       />
       {real && <AnexarAssinadoDialog termo={real} open={anexarAberto} onOpenChange={setAnexarAberto} />}
 
