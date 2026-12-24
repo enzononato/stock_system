@@ -7,7 +7,7 @@ import { AppWindow, Boxes, KeyRound } from 'lucide-react'
 import { Wrench } from 'lucide-react'
 import { MonitorCheck } from 'lucide-react'
 import { UserCog } from 'lucide-react'
-import { Cctv } from 'lucide-react'
+import { Activity, Cctv } from 'lucide-react'
 import {
   DashboardIcon,
   EstoqueIcon,
@@ -69,6 +69,7 @@ export const navGroups: NavGroup[] = [
     title: 'Principal',
     items: [
       { to: '/', label: 'Dashboard', icon: DashboardIcon },
+      { to: '/monitoramento', label: 'Monitoramento', icon: Activity, roles: ['Gestor', 'Técnico'] },
       { to: '/cameras', label: 'Câmeras', icon: Cctv, roles: ['Gestor', 'Técnico', 'Portaria'] },
     ],
   },

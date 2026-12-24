@@ -1,0 +1,110 @@
+import { useMemo, useState } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
+import type { Problema } from '@/api/zabbix'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DataTable } from '@/components/ui/DataTable'
+import { StatusPill } from '@/components/ui/StatusPill'
+import { formatDateTime } from '@/lib/utils'
+import { FiltroSelect } from './FiltroSelect'
+import { SEM_NIVEL, contarPorNivel, haQuanto } from './monitoramento'
+
+const COLUNAS: ColumnDef<Problema, unknown>[] = [
+  {
+    id: 'nivel',
+    header: 'Nível',
+    accessorFn: (p) => p.severidade,
+    cell: ({ row }) => (
+      <span title={row.original.nivel?.descricao ?? undefined}>
+        <StatusPill status={row.original.nivel?.nome ?? SEM_NIVEL} tone={row.original.nivel?.tom ?? 'neutral'} />
+      </span>
+    ),
+  },
+  {
+    id: 'problema',
+    header: 'Problema',
+    accessorFn: (p) => p.nome,
+    cell: ({ row }) => <span className="block min-w-64 whitespace-normal font-medium">{row.original.nome}</span>,
+  },
+  {
+    id: 'equipamento',
+    header: 'Equipamento',
+    accessorFn: (p) => `${p.equipamento.nome} ${p.equipamento.tipo} ${p.equipamento.local ?? ''}`,
+    cell: ({ row: { original: p } }) => (
+      <>
+        <span className="block font-medium">{p.equipamento.nome}</span>
+        <span className="block text-xs text-muted-foreground">
+          {[p.equipamento.tipo, p.equipamento.local].filter(Boolean).join(' · ')}
+        </span>
+      </>
+    ),
+  },
+  {
+    id: 'desde',
+    header: 'Desde',
+    accessorFn: (p) => p.desde,
+    cell: ({ row }) => <span title={formatDateTime(row.original.desde)}>{haQuanto(row.original.desde)}</span>,
+  },
+  {
+    id: 'reconhecido',
+    header: 'No Zabbix',
+    accessorFn: (p) => (p.reconhecido ? 'Reconhecido' : 'Aberto'),
+    cell: ({ getValue }) => <span className="text-muted-foreground">{String(getValue())}</span>,
+  },
+]
+
+export function ListaProblemas({ problemas }: { problemas: Problema[] }) {
+  const [nivel, setNivel] = useState('')
+  const [local, setLocal] = useState('')
+  const [soSeguranca, setSoSeguranca] = useState(false)
+
+  const niveis = useMemo(() => contarPorNivel(problemas), [problemas])
+  const visiveis = useMemo(
+    () =>
+      problemas.filter(
+        (p) =>
+          (!nivel || (p.nivel?.nome ?? SEM_NIVEL) === nivel) &&
+          (!local || p.equipamento.local === local) &&
+          (!soSeguranca || p.seguranca)
+      ),
+    [problemas, nivel, local, soSeguranca]
+  )
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <FiltroSelect
+          id="problemas-nivel"
+          rotulo="Nível"
+          valor={nivel}
+          onChange={setNivel}
+          opcoes={niveis.map((n) => ({ valor: n.nome, texto: `${n.nome} (${n.total})` }))}
+        />
+        <FiltroSelect
+          id="problemas-local"
+          rotulo="Local"
+          valor={local}
+          onChange={setLocal}
+          opcoes={locaisDe(problemas.map((p) => p.equipamento.local))}
+        />
+        <div className="flex h-9 items-center gap-2">
+          <Checkbox id="problemas-seguranca" checked={soSeguranca} onCheckedChange={setSoSeguranca} />
+          <label htmlFor="problemas-seguranca" className="text-sm">
+            Só segurança ({problemas.filter((p) => p.seguranca).length})
+          </label>
+        </div>
+      </div>
+      <DataTable
+        data={visiveis}
+        columns={COLUNAS}
+        searchPlaceholder="Buscar por problema ou equipamento..."
+        clientPageSize={25}
+      />
+    </div>
+  )
+}
+
+export function locaisDe(locais: (string | null)[]): { valor: string; texto: string }[] {
+  return [...new Set(locais.filter((l): l is string => !!l))]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    .map((l) => ({ valor: l, texto: l }))
+}

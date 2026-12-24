@@ -8,6 +8,7 @@ import { renderWithClient } from '@/test/render'
 import { ThemeProvider } from '@/lib/theme'
 import DashboardPage from '@/pages/DashboardPage'
 import type { Alerta, AlertasPainel, ResumoPainel } from '@/api/painel'
+import type { ResumoZabbix } from '@/api/zabbix'
 
 const papel = vi.hoisted(() => ({ atual: 'Gestor' }))
 
@@ -87,10 +88,32 @@ function alertas(lista: Alerta[]): AlertasPainel {
   }
 }
 
-const chamadas = { alertas: 0, resumo: 0 }
+const chamadas = { alertas: 0, resumo: 0, zabbix: 0 }
+
+const ZABBIX: ResumoZabbix = {
+  lido_em: '2026-11-12T10:30:00-03:00',
+  problemas: [
+    {
+      id: '1',
+      nome: 'Antivírus desligado',
+      severidade: 3,
+      nivel: { id: 2, nome: 'Média', descricao: null, tom: 'pending', severidade_min: 3 },
+      seguranca: true,
+      reconhecido: false,
+      desde: '2026-11-12T09:00:00-03:00',
+      equipamento: { id: '4', nome: 'JZ-1', tipo: 'PCs', local: 'JUAZEIRO' },
+    },
+  ],
+  equipamentos: [
+    {
+      id: '9', nome: 'Internet Google', tipo: 'Links', local: null, ip: '8.8.8.8',
+      situacao: 'no_ar', latencia_ms: 33.4, problemas: 0,
+    },
+  ],
+}
 
 function montar(
-  opcoes: { resumo?: ResumoPainel; alertas?: AlertasPainel; respostaResumo?: () => Response } = {}
+  opcoes: { resumo?: ResumoPainel; alertas?: AlertasPainel; respostaResumo?: () => Response; respostaZabbix?: () => Response } = {}
 ) {
   server.use(
     http.get('/api/painel/resumo', () => {
@@ -100,6 +123,10 @@ function montar(
     http.get('/api/painel/alertas', () => {
       chamadas.alertas += 1
       return HttpResponse.json(opcoes.alertas ?? alertas([]))
+    }),
+    http.get('/api/zabbix/resumo', () => {
+      chamadas.zabbix += 1
+      return opcoes.respostaZabbix?.() ?? HttpResponse.json(ZABBIX)
     }),
     http.get('/api/reports/charts/loans', () =>
       HttpResponse.json({ days: [1, 2, 3], values: [1, 0, 2], values2: [0, 1, 0] })
@@ -123,9 +150,32 @@ beforeEach(() => {
   papel.atual = 'Gestor'
   chamadas.alertas = 0
   chamadas.resumo = 0
+  chamadas.zabbix = 0
 })
 
 describe('DashboardPage', () => {
+  it('mostra os links de internet e os problemas lidos do Zabbix', async () => {
+    montar()
+    const bloco = within(await screen.findByRole('region', { name: 'Monitoramento' }))
+    expect(await bloco.findByText('Internet Google')).toBeInTheDocument()
+    expect(bloco.getByText('33,4 ms')).toBeInTheDocument()
+    expect(bloco.getByText('Média')).toBeInTheDocument()
+  })
+
+  it('com o Zabbix fora do ar, o resto do painel continua', async () => {
+    montar({ respostaZabbix: () => HttpResponse.json({ detail: 'Não foi possível falar com o Zabbix.' }, { status: 503 }) })
+    expect(await screen.findByText('Não foi possível falar com o Zabbix.')).toBeInTheDocument()
+    expect(await screen.findByText('812')).toBeInTheDocument()
+  })
+
+  it('o Jovem Aprendiz não consulta o Zabbix', async () => {
+    papel.atual = 'Jovem Aprendiz'
+    montar()
+    await screen.findByText('812')
+    expect(screen.queryByRole('region', { name: 'Monitoramento' })).not.toBeInTheDocument()
+    expect(chamadas.zabbix).toBe(0)
+  })
+
   it('mostra os indicadores do resumo (sem o limite de 500 do cliente)', async () => {
     montar()
     const indicadores = within(await screen.findByRole('region', { name: 'Indicadores' }))

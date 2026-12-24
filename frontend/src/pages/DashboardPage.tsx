@@ -28,6 +28,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { useAuth } from '@/contexts/AuthContext'
+import { MonitoramentoPainel } from '@/features/monitoramento/MonitoramentoPainel'
 import { EquipamentosPorUnidade } from '@/features/painel/EquipamentosPorUnidade'
 import { IndicadoresPainel } from '@/features/painel/IndicadoresPainel'
 import { ListaAlertas } from '@/features/painel/ListaAlertas'
@@ -198,6 +199,8 @@ export default function DashboardPage() {
           </Button>
         }
       />
+
+      {podeVerAlertas && <MonitoramentoPainel />}
 
       {resumoQuery.isLoading ? (
         <LoadingState label="Carregando indicadores..." />
