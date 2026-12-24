@@ -47,9 +47,11 @@ interface PlayerCameraProps {
   className?: string
   /** Mostra o botão de som (só na câmera ampliada: na grade, várias falariam ao mesmo tempo). */
   permiteSom?: boolean
+  /** Estilo extra do vídeo (o zoom do quadro aplica `transform` aqui). */
+  estiloVideo?: React.CSSProperties
 }
 
-export function PlayerCamera({ src, titulo, className, permiteSom = false }: PlayerCameraProps) {
+export function PlayerCamera({ src, titulo, className, permiteSom = false, estiloVideo }: PlayerCameraProps) {
   const caixa = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const visivel = useVisivel(caixa)
@@ -110,6 +112,7 @@ export function PlayerCamera({ src, titulo, className, permiteSom = false }: Pla
       <video
         ref={video}
         className="h-full w-full object-contain"
+        style={estiloVideo}
         muted
         autoPlay
         playsInline
