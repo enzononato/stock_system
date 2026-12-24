@@ -179,6 +179,9 @@ segredo vai para o repositório: senhas, tokens e chaves só existem no `.env` d
 | `GO2RTC_URL` | Endereço do go2rtc no computador do CPD, alcançado pelo túnel WireGuard da VPS (em produção: `http://100.70.0.2:1984`). **Vazio = tela de câmeras desligada.** |
 | `GO2RTC_USUARIO` | Usuário da ponte das câmeras (padrão `patrimonio`). |
 | `GO2RTC_SENHA` | Senha da ponte (segredo), mostrada pelo `instalar-ponte.bat` no computador do CPD. |
+| `ZABBIX_URL` | Endereço do Zabbix que abre no navegador, sem `/api_jsonrpc.php`. **Vazio = monitoramento desligado.** |
+| `ZABBIX_TOKEN` | Token de API do Zabbix (segredo). Use um usuário só de leitura. |
+| `ZABBIX_VERIFY_TLS` | Verifica o certificado quando o endereço é `https` (padrão `true`). |
 | `ALERTA_GARANTIA_DIAS` | Garantia que vence em até N dias entra nos alertas do painel (padrão `30`). |
 | `ALERTA_TERMO_PENDENTE_DIAS` | Termo sem assinatura há mais de N dias (padrão `3`). |
 | `ALERTA_DEVOLUCAO_PENDENTE_DIAS` | Devolução pendente há mais de N dias (padrão `7`). |

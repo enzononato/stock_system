@@ -143,6 +143,13 @@ Detalhes que importam:
   - Gestor e Técnico trocam o nome de uma câmera para todos (`PUT /api/cameras/nomes/{id}`, tabela `camera_nomes`). O nome da ponte continua guardado nela e volta quando o nome trocado é apagado.
   - O frontend toca o vídeo com Media Source Extensions (`features/cameras/mse.ts`) e só transmite as câmeras do grupo aberto que estão na tela. Tudo começa mudo; só a câmera ampliada tem o botão de som (aparece desativado quando a câmera não envia áudio).
 
+- `zabbix` (`/api/zabbix`, `services/zabbix.py`, `pages/MonitoramentoPage.tsx`, `features/monitoramento/`): rede, servidores e falhas lidos do Zabbix (conferido com a versão 8.0), só para Gestor e Técnico.
+  - **Só leitura:** o serviço chama apenas métodos `*.get`, com cache de 30 s, e nada do Zabbix é gravado no banco. O token nunca sai do servidor. Sem `ZABBIX_URL` e `ZABBIX_TOKEN`, a tela avisa que não está configurada e o resto do painel segue normal.
+  - O tipo e o local de cada equipamento vêm do grupo dele no Zabbix (`PCs/JUAZEIRO` → tipo "PCs", local "JUAZEIRO"). Equipamento novo aparece sozinho, desde que esteja num grupo assim.
+  - "No ar" vem do ping (links, firewalls, câmeras, APs) ou do agente (computadores). Ping com mais de 15 minutos conta como "Sem dados". Computador fora aparece como "Desligado", sem alarme.
+  - "Segurança" são os problemas com a marca `scope=security` dos modelos oficiais do Zabbix (antivírus, firewall do Windows, atualizações).
+  - Os níveis de falha (tabela `niveis_falha`, só o Gestor altera) dão nome, cor e orientação às gravidades 0 a 5 do Zabbix.
+
 ### Tarefas agendadas (`app/jobs.py`, `services/scheduler.py`)
 Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs são:
 - `sincronizar_colaboradores` (a cada `COLABORADORES_SYNC_MINUTOS` na fonte API; diário, em `COLABORADORES_SYNC_HORA`, na fonte Postgres);
@@ -163,7 +170,7 @@ Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs s
   - `CREATE TABLE` **sem** charset ou collation, para herdar o padrão do banco;
   - cada comando termina com `;` no fim da linha;
   - para alterar uma coluna condicionalmente, use o padrão `information_schema` + `PREPARE`, como em `0900_usuarios_email_login.sql`.
-- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor). **Use o próximo número livre de uma faixa nova (ex.: 1100) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
+- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor), 1100 (câmeras), 1200 (monitoramento). **Use o próximo número livre de uma faixa nova (ex.: 1300) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
 - A API sobe mesmo se uma migração falhar; o erro só vai para o log. Por isso, depois de todo deploy, confira `python -m scripts.migrate pendentes` → "nenhuma".
 
 ---
@@ -213,6 +220,7 @@ O MSW simula todas as chamadas: rota sem handler é erro de teste. Use os helper
   - RevSign `agente_revalle_revsign`, em https://assinatura.revalle.com.br.
 - A porta do MySQL está fechada para a internet.
 - **Câmeras:** a VPS tem o túnel WireGuard `wg-cpd` (serviço `wg-quick@wg-cpd`, porta UDP 51820) até o computador do CPD. O backend usa `GO2RTC_URL=http://100.70.0.2:1984`, `GO2RTC_USUARIO` e `GO2RTC_SENHA`. Sem `GO2RTC_URL`, a tela de câmeras mostra que não está configurada.
+- **Zabbix:** fica na rede da empresa (o endereço fica só em `ZABBIX_URL`). A VPS só o alcança se houver rota até lá, por exemplo pelo mesmo túnel das câmeras; **essa rota ainda não foi criada**. Use em `ZABBIX_TOKEN` o token de um usuário só de leitura.
 - **Variáveis:** lista completa e comentada em `backend/.env.example` e na tabela do `README.md`. Novas variáveis precisam de valor padrão seguro, para o sistema não parar de subir quando faltarem.
 - **E-mail:** SMTP `mail.revalle.com.br:465`, conta `naoresponda@revalle.com.br`.
 - **Depois de um deploy:** `python -m scripts.migrate pendentes` dentro do container do backend precisa responder "nenhuma".
