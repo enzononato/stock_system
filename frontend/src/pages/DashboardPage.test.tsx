@@ -98,7 +98,7 @@ const ZABBIX: ResumoZabbix = {
       nome: 'Antivírus desligado',
       severidade: 3,
       nivel: { id: 2, nome: 'Média', descricao: null, tom: 'pending', severidade_min: 3 },
-      seguranca: true,
+      seguranca: true, outro_antivirus: null,
       reconhecido: false,
       desde: '2026-11-12T09:00:00-03:00',
       equipamento: { id: '4', nome: 'JZ-1', tipo: 'PCs', local: 'JUAZEIRO' },

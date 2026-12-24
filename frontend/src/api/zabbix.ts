@@ -35,6 +35,8 @@ export interface Problema {
   severidade: number
   nivel: NivelFalha | null
   seguranca: boolean
+  /** Antivírus que explica o Defender desligado (não é falha). */
+  outro_antivirus: string | null
   reconhecido: boolean
   desde: string
   equipamento: EquipamentoRef
@@ -45,6 +47,53 @@ export interface ResumoZabbix {
   /** Do mais grave ao mais leve. */
   problemas: Problema[]
   equipamentos: EquipamentoMonitorado[]
+}
+
+export type Pendencia =
+  | 'sem_antivirus'
+  | 'sem_atualizacao'
+  | 'windows_sem_suporte'
+  | 'windows_nao_ativado'
+  | 'sem_bitlocker'
+  | 'disco_cheio'
+
+/** `null` = o Zabbix não tem leitura recente do campo. */
+export interface LeituraMaquina {
+  sistema: string | null
+  memoria_gb: number | null
+  disco_total_gb: number | null
+  disco_usado_pct: number | null
+  antivirus: string | null
+  dias_sem_atualizacao: number | null
+  bitlocker: boolean | null
+  ativado: boolean | null
+  ligado_desde: string | null
+  lido_em: string | null
+  pendencias: Pendencia[]
+}
+
+export interface Maquina extends LeituraMaquina {
+  equipamento: EquipamentoMonitorado
+  /** Cadastro do Patrimônio com o mesmo Host. */
+  item: { id: number; colaborador: string | null; revenda: string | null } | null
+}
+
+/** O que o Zabbix sabe de um equipamento do Patrimônio; `vinculo` nulo = não localizado. */
+export interface FichaZabbix {
+  vinculo: 'host' | 'ip' | null
+  equipamento: EquipamentoMonitorado | null
+  problemas: Problema[]
+  maquina: LeituraMaquina | null
+}
+
+export async function listarMaquinas(): Promise<Maquina[]> {
+  const { data } = await api.get<{ maquinas: Maquina[] }>('/zabbix/maquinas')
+  return data.maquinas
+}
+
+export async function getFichaZabbix(itemId: number): Promise<FichaZabbix> {
+  const { data } = await api.get<FichaZabbix>(`/zabbix/itens/${itemId}`)
+  return data
 }
 
 export async function getResumoZabbix(): Promise<ResumoZabbix> {

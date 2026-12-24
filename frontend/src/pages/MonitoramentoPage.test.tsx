@@ -25,11 +25,11 @@ const RESUMO: ResumoZabbix = {
   lido_em: '2026-12-24T12:00:00-03:00',
   problemas: [
     {
-      id: '12', nome: 'Sem resposta ao ping', severidade: 4, nivel: ALTA, seguranca: false,
+      id: '12', nome: 'Sem resposta ao ping', severidade: 4, nivel: ALTA, seguranca: false, outro_antivirus: null,
       reconhecido: true, desde: '2026-12-24T09:00:00-03:00', equipamento: FIREWALL,
     },
     {
-      id: '11', nome: 'Antivírus desligado', severidade: 3, nivel: MEDIA, seguranca: true,
+      id: '11', nome: 'Antivírus desligado', severidade: 3, nivel: MEDIA, seguranca: true, outro_antivirus: null,
       reconhecido: false, desde: '2026-12-20T09:00:00-03:00', equipamento: PC,
     },
   ],

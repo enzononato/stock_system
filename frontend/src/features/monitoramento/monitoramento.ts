@@ -1,8 +1,17 @@
-import type { EquipamentoMonitorado, NivelFalha, Problema, SituacaoEquipamento } from '@/api/zabbix'
+import type {
+  EquipamentoMonitorado,
+  LeituraMaquina,
+  Maquina,
+  NivelFalha,
+  Pendencia,
+  Problema,
+  SituacaoEquipamento,
+} from '@/api/zabbix'
 import type { StatusTone } from '@/lib/status'
 
 /** Chave única da leitura do Zabbix: painel e tela de monitoramento dividem o mesmo resultado. */
 export const CHAVE_RESUMO = ['zabbix', 'resumo'] as const
+export const CHAVE_MAQUINAS = ['zabbix', 'maquinas'] as const
 export const CHAVE_NIVEIS = ['zabbix', 'niveis'] as const
 /** O servidor relê o Zabbix no máximo a cada 30 s; a tela pergunta a cada minuto. */
 export const INTERVALO_LEITURA = 60_000
@@ -96,3 +105,35 @@ export const CORES: { tom: NivelFalha['tom']; nome: string }[] = [
   { tom: 'available', nome: 'Verde' },
   { tom: 'neutral', nome: 'Cinza' },
 ]
+
+/** Da mais urgente à menos urgente. */
+export const PENDENCIAS: { codigo: Pendencia; texto: string; tom: StatusTone }[] = [
+  { codigo: 'sem_antivirus', texto: 'Sem antivírus', tom: 'danger' },
+  { codigo: 'sem_atualizacao', texto: 'Sem atualização', tom: 'maintenance' },
+  { codigo: 'windows_sem_suporte', texto: 'Windows 10', tom: 'maintenance' },
+  { codigo: 'disco_cheio', texto: 'Disco cheio', tom: 'maintenance' },
+  { codigo: 'windows_nao_ativado', texto: 'Windows não ativado', tom: 'pending' },
+  { codigo: 'sem_bitlocker', texto: 'Sem BitLocker', tom: 'neutral' },
+]
+
+export function contarPendencias(maquinas: Pick<Maquina, 'pendencias'>[]): Record<Pendencia, number> {
+  const totais = Object.fromEntries(PENDENCIAS.map((p) => [p.codigo, 0])) as Record<Pendencia, number>
+  for (const m of maquinas) for (const p of m.pendencias) totais[p] += 1
+  return totais
+}
+
+export function textoAtualizacao(dias: number | null): string {
+  if (dias === null) return '—'
+  if (dias === 0) return 'hoje'
+  return `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`
+}
+
+/** "—" quando o Zabbix não leu o antivírus; "Nenhum" só quando leu e não achou. */
+export function textoAntivirus(m: Pick<LeituraMaquina, 'antivirus' | 'pendencias'>): string {
+  return m.antivirus ?? (m.pendencias.includes('sem_antivirus') ? 'Nenhum ativo' : '—')
+}
+
+export function simNao(valor: boolean | null): string {
+  if (valor === null) return '—'
+  return valor ? 'Sim' : 'Não'
+}

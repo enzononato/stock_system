@@ -23,7 +23,16 @@ const COLUNAS: ColumnDef<Problema, unknown>[] = [
     id: 'problema',
     header: 'Problema',
     accessorFn: (p) => p.nome,
-    cell: ({ row }) => <span className="block min-w-64 whitespace-normal font-medium">{row.original.nome}</span>,
+    cell: ({ row }) => (
+      <span className="block min-w-64 whitespace-normal">
+        <span className="font-medium">{row.original.nome}</span>
+        {row.original.outro_antivirus && (
+          <span className="block text-xs text-muted-foreground">
+            Protegido pelo {row.original.outro_antivirus}: não é falha.
+          </span>
+        )}
+      </span>
+    ),
   },
   {
     id: 'equipamento',

@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { ListaEquipamentos } from '@/features/monitoramento/ListaEquipamentos'
 import { ListaProblemas } from '@/features/monitoramento/ListaProblemas'
 import { NiveisFalha } from '@/features/monitoramento/NiveisFalha'
+import { SegurancaMaquinas } from '@/features/monitoramento/SegurancaMaquinas'
 import { SituacaoPorTipo } from '@/features/monitoramento/SituacaoPorTipo'
 import { CHAVE_RESUMO, INTERVALO_LEITURA } from '@/features/monitoramento/monitoramento'
 import { formatDateTime } from '@/lib/utils'
@@ -18,7 +19,7 @@ import { formatDateTime } from '@/lib/utils'
 export default function MonitoramentoPage() {
   const { hasRole } = useAuth()
   const [params, setParams] = useSearchParams()
-  const aba = ['equipamentos', 'niveis'].includes(params.get('aba') ?? '') ? params.get('aba')! : 'problemas'
+  const aba = ['equipamentos', 'seguranca', 'niveis'].includes(params.get('aba') ?? '') ? params.get('aba')! : 'problemas'
   const tipo = params.get('tipo') ?? ''
 
   const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
@@ -62,11 +63,14 @@ export default function MonitoramentoPage() {
         tabs={[
           { id: 'problemas', label: `Problemas${total(data?.problemas.length)}` },
           { id: 'equipamentos', label: `Equipamentos${total(data?.equipamentos.length)}` },
+          { id: 'seguranca', label: 'Segurança dos PCs' },
           { id: 'niveis', label: 'Níveis de falha' },
         ]}
       >
         {aba === 'niveis' ? (
           <NiveisFalha podeEditar={hasRole('Gestor')} />
+        ) : aba === 'seguranca' ? (
+          <SegurancaMaquinas />
         ) : isLoading ? (
           <LoadingState label="Lendo o Zabbix..." />
         ) : isError || !data ? (
