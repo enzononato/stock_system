@@ -264,14 +264,11 @@ def test_tecnico_mantem_audio(client_tecnico, ponte, go2rtc_falso):
     assert json.loads(go2rtc_falso["mensagens"][0])["value"] == "avc1.640029,mp4a.40.2"
 
 
-def test_tirar_audio():
-    from app.services.cameras import tirar_audio
+def test_pedido_sem_audio_tira_todos_os_codecs_de_audio():
+    from app.services.cameras import pedido_sem_audio
 
     msg = json.dumps({"type": "mse", "value": "avc1.640029,mp4a.40.2,opus,hvc1.1.6.L153.B0,flac,alaw,ulaw"})
-    assert json.loads(tirar_audio(msg)) == {"type": "mse", "value": "avc1.640029,hvc1.1.6.L153.B0"}
-    assert tirar_audio("não é json") == "não é json"
-    outro = json.dumps({"type": "webrtc", "value": "mp4a"})
-    assert tirar_audio(outro) == outro
+    assert json.loads(pedido_sem_audio(msg)) == {"type": "mse", "value": "avc1.640029,hvc1.1.6.L153.B0"}
 
 
 def test_id_base():
@@ -279,3 +276,46 @@ def test_id_base():
 
     assert id_base("cam_10_0_5_9_hd") == "cam_10_0_5_9"
     assert id_base("cam_10_0_5_9") == "cam_10_0_5_9"
+
+
+def test_porteiro_nao_contorna_a_retirada_do_audio(client_porteiro, usuario_porteiro, ponte, go2rtc_falso):
+    """Só o pedido `mse` exato passa (reconstruído e sem áudio); o resto é descartado."""
+    _liberar(usuario_porteiro, "G1")
+    passe = _passe(client_porteiro)
+    with client_porteiro.websocket_connect(f"/api/cameras/ws?src=cam_10_0_5_133&passe={passe}") as ws:
+        ws.send_text(json.dumps({"type": "mp4", "value": "avc1.640029,mp4a.40.2"}))
+        ws.send_text(json.dumps({"Type": "mse", "Value": "avc1.640029,mp4a.40.2"}))
+        ws.send_text(json.dumps({"type": "mse", "TYPE": "mp4", "value": "avc1.640029,mp4a.40.2"}))
+        ws.send_bytes(json.dumps({"type": "mse", "value": "avc1.640029,mp4a.40.2"}).encode())
+        ws.send_text(json.dumps({"type": "mse", "value": "avc1.640029,mp4a.40.2"}))
+        assert json.loads(ws.receive_text())["type"] == "mse"
+    assert [json.loads(m) for m in go2rtc_falso["mensagens"]] == [{"type": "mse", "value": "avc1.640029"}]
+
+
+def test_pedido_sem_audio():
+    from app.services.cameras import pedido_sem_audio
+
+    assert pedido_sem_audio(json.dumps({"type": "mse", "value": "avc1.640029,opus", "extra": 1})) == json.dumps(
+        {"type": "mse", "value": "avc1.640029"}
+    )
+    assert pedido_sem_audio(json.dumps({"type": "mp4", "value": "avc1"})) is None
+    assert pedido_sem_audio(json.dumps({"Type": "mse", "value": "avc1"})) is None
+    assert pedido_sem_audio(json.dumps({"type": "mse", "TYPE": "mp4", "value": "avc1"})) is None
+    assert pedido_sem_audio("não é json") is None
+
+
+def test_cache_guarda_a_falha_da_ponte_por_pouco_tempo(monkeypatch, ponte):
+    """Com a ponte fora do ar, vários vídeos abrindo juntos não fazem um pedido (de até 5 s) cada."""
+    from app.services import cameras
+
+    chamadas = []
+
+    def falhar(request):
+        chamadas.append(request)
+        raise httpx.ConnectError("sem rota", request=request)
+
+    monkeypatch.setattr(cameras, "_transporte", httpx.MockTransport(falhar))
+    for _ in range(3):
+        with pytest.raises(cameras.PonteIndisponivel):
+            cameras.listar_cameras_cache()
+    assert len(chamadas) == 1

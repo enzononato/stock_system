@@ -250,6 +250,14 @@ describe('Central de câmeras (/cameras)', () => {
     expect(screen.queryByRole('button', { name: 'Voltar Portaria externo ao normal' })).not.toBeInTheDocument()
   })
 
+  it('câmera não liberada para o porteiro avisa e não fica tentando de novo', async () => {
+    renderRota()
+    await waitFor(() => expect(videos.urls).toHaveLength(3))
+    const primeira = videos.porUrl.get(videos.urls[0])!
+    act(() => primeira.eventos.erro?.(4403))
+    expect(await screen.findByText('Câmera não liberada para você.')).toBeInTheDocument()
+  })
+
   it('explica quando o computador das câmeras não responde', async () => {
     server.use(
       http.get('/api/cameras', () =>

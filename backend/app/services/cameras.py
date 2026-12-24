@@ -32,7 +32,10 @@ _transporte: Optional[httpx.BaseTransport] = None
 
 # Lista guardada por pouco tempo para conferir, a cada vídeo aberto, a cidade da câmera.
 CACHE_LISTA_SEGUNDOS = 60
-_cache_lista: Optional[tuple[float, list[dict]]] = None
+# Falha da ponte guardada por pouco tempo: sem isso, cada vídeo de cada porteiro esperaria
+# o próprio pedido (até 5 s) com a ponte fora do ar, ocupando o pool de threads.
+CACHE_FALHA_SEGUNDOS = 10
+_cache_lista: Optional[tuple[float, "list[dict] | Exception"]] = None
 _trava_cache = threading.Lock()
 
 # Codecs de áudio que o navegador anuncia ao go2rtc (`{"type":"mse","value":"..."}`).
@@ -111,9 +114,18 @@ def listar_cameras_cache() -> list[dict]:
     global _cache_lista
     with _trava_cache:
         agora = time.monotonic()
-        if _cache_lista is not None and agora - _cache_lista[0] < CACHE_LISTA_SEGUNDOS:
-            return _cache_lista[1]
-        lista = listar_cameras()
+        if _cache_lista is not None:
+            momento, valor = _cache_lista
+            validade = CACHE_FALHA_SEGUNDOS if isinstance(valor, Exception) else CACHE_LISTA_SEGUNDOS
+            if agora - momento < validade:
+                if isinstance(valor, Exception):
+                    raise type(valor)()
+                return valor
+        try:
+            lista = listar_cameras()
+        except (PonteNaoConfigurada, PonteIndisponivel) as erro:
+            _cache_lista = (agora, erro)
+            raise
         _cache_lista = (agora, lista)
         return lista
 
@@ -130,13 +142,22 @@ def filtrar_por_grupos(cameras: list[dict], grupos: Optional[set[str]]) -> list[
     return [c for c in cameras if c["grupo"] in grupos]
 
 
-def tirar_audio(texto: str) -> str:
-    """Tira os codecs de áudio do pedido `mse` do navegador; outra mensagem volta igual."""
+def pedido_sem_audio(texto: str) -> Optional[str]:
+    """Pedido do navegador refeito sem áudio, ou None para descartar.
+
+    Só passa o pedido que o player manda (`{"type": "mse", "value": "<codecs>"}`, com as
+    chaves exatamente assim), reconstruído do zero e sem os codecs de áudio. Qualquer
+    outra mensagem (outro `type`, chaves em outra caixa, binário) é descartada: o
+    go2rtc aceita outros formatos que trariam o áudio de volta."""
     try:
         dados = json.loads(texto)
     except ValueError:
-        return texto
-    if not isinstance(dados, dict) or dados.get("type") != "mse" or not isinstance(dados.get("value"), str):
-        return texto
+        return None
+    if not isinstance(dados, dict) or not isinstance(dados.get("value"), str):
+        return None
+    if any(k.lower() == "type" for k in dados if k != "type") or dados.get("type") != "mse":
+        return None
+    if any(k.lower() == "value" for k in dados if k != "value"):
+        return None
     codecs = [c for c in dados["value"].split(",") if c.strip() and not c.strip().lower().startswith(_PREFIXOS_AUDIO)]
-    return json.dumps({**dados, "value": ",".join(codecs)})
+    return json.dumps({"type": "mse", "value": ",".join(codecs)})

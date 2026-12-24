@@ -29,11 +29,17 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoDuploClique, cla
     return { largura: r?.width ?? 0, altura: r?.height ?? 0 }
   }
 
+  // Escala atual para o ouvinte da roda (registrado uma vez só).
+  const escalaAtual = useRef(1)
+  escalaAtual.current = zoom.escala
+
   // A roda precisa de `passive: false` para o preventDefault segurar a rolagem da página.
+  // Sem zoom, girar para baixo não faz nada aqui: deixa a página rolar (grade de 9 ou 16).
   useEffect(() => {
     const el = caixa.current
     if (!el) return
     const aoGirar = (evento: WheelEvent) => {
+      if (evento.deltaY === 0 || (evento.deltaY > 0 && escalaAtual.current <= 1)) return
       evento.preventDefault()
       const r = el.getBoundingClientRect()
       const ponto = { x: evento.clientX - r.left, y: evento.clientY - r.top }
@@ -41,6 +47,18 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoDuploClique, cla
     }
     el.addEventListener('wheel', aoGirar, { passive: false })
     return () => el.removeEventListener('wheel', aoGirar)
+  }, [])
+
+  // Quadro mudou de tamanho (tela cheia, outra divisão): a imagem ampliada volta para dentro dele.
+  useEffect(() => {
+    const el = caixa.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observador = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect()
+      setZoom((z) => (z.escala > 1 ? arrastar(z, 0, 0, { largura: r.width, altura: r.height }) : z))
+    })
+    observador.observe(el)
+    return () => observador.disconnect()
   }, [])
 
   // Outra câmera no mesmo quadro começa sem zoom.

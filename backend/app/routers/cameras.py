@@ -238,8 +238,13 @@ async def _repassar(websocket: WebSocket, remoto, *, sem_audio: bool = False) ->
             msg = await websocket.receive()
             if msg["type"] == "websocket.disconnect":
                 return
-            if msg.get("text") is not None:
-                await remoto.send(cameras.tirar_audio(msg["text"]) if sem_audio else msg["text"])
+            if sem_audio:
+                # Sem áudio: só o pedido `mse` refeito passa; binário e o resto são descartados.
+                pedido = cameras.pedido_sem_audio(msg["text"]) if msg.get("text") is not None else None
+                if pedido is not None:
+                    await remoto.send(pedido)
+            elif msg.get("text") is not None:
+                await remoto.send(msg["text"])
             elif msg.get("bytes") is not None:
                 await remoto.send(msg["bytes"])
 

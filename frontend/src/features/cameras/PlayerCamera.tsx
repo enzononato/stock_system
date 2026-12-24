@@ -8,13 +8,14 @@ type Estado = 'conectando' | 'ao_vivo' | 'erro' | 'sem_suporte'
 
 /** Tempo até tentar de novo depois de uma queda. */
 const NOVA_TENTATIVA_MS = 5000
-/** Códigos que não adianta repetir (pedido inválido). */
-const SEM_NOVA_TENTATIVA = new Set([4400])
+/** Códigos que não adianta repetir (pedido inválido, câmera não liberada). */
+const SEM_NOVA_TENTATIVA = new Set([4400, 4403])
 
 function mensagemDeErro(codigo: number | null): string {
   if (codigo === 4503) return 'Computador das câmeras fora do ar. Tentando de novo…'
   if (codigo === CODIGO_SEM_SINAL) return 'Câmera sem sinal. Tentando de novo…'
   if (codigo === 4400) return 'Câmera inválida.'
+  if (codigo === 4403) return 'Câmera não liberada para você.'
   return 'Conexão perdida. Tentando de novo…'
 }
 
