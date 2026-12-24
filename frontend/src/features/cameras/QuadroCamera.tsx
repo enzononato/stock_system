@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ZoomOut } from 'lucide-react'
+import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
 import { PlayerCamera } from '@/features/cameras/PlayerCamera'
-import { SEM_ZOOM, aplicarRoda, arrastar, type Zoom } from '@/features/cameras/zoom'
+import { SEM_ZOOM, ZOOM_MAXIMO, aplicarRoda, aplicarZoom, arrastar, type Zoom } from '@/features/cameras/zoom'
 import { cn } from '@/lib/utils'
 
 interface QuadroCameraProps {
@@ -9,20 +9,30 @@ interface QuadroCameraProps {
   src: string
   nome: string
   permiteSom?: boolean
-  /** Duplo clique no quadro (abrir só esta câmera, ou voltar à grade). */
-  aoDuploClique?: () => void
+  /** Clique no quadro (na grade, abre só esta câmera). Sem ela, o clique aproxima e o seguinte volta ao normal. */
+  aoClicar?: () => void
   className?: string
 }
+
+/** Zoom de um clique na imagem e de cada toque nos botões. */
+const ZOOM_CLIQUE = 2.5
+const ZOOM_BOTAO = 1.5
+/** Movimento (px) a partir do qual o gesto é arrasto, e não clique. */
+const TOLERANCIA_CLIQUE = 5
+
+const classeBotao =
+  'grid size-7 place-items-center rounded-sm bg-black/70 text-white hover:bg-black/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40'
 
 function formatarEscala(escala: number): string {
   return `${escala.toFixed(1).replace('.', ',')}×`
 }
 
-/** Um quadro da central: vídeo ao vivo com zoom pela roda do mouse e arrasto da imagem ampliada. */
-export function QuadroCamera({ src, nome, permiteSom = false, aoDuploClique, className }: QuadroCameraProps) {
+/** Um quadro da central: vídeo ao vivo com zoom (clique, botões ou roda do mouse) e arrasto da imagem ampliada. */
+export function QuadroCamera({ src, nome, permiteSom = false, aoClicar, className }: QuadroCameraProps) {
   const caixa = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState<Zoom>(SEM_ZOOM)
   const arrasto = useRef<{ id: number; x: number; y: number } | null>(null)
+  const percorrido = useRef(0)
 
   const tamanho = () => {
     const r = caixa.current?.getBoundingClientRect()
@@ -66,13 +76,32 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoDuploClique, cla
 
   const ampliado = zoom.escala > 1
 
+  const aoClicarNoQuadro = (e: React.MouseEvent<HTMLDivElement>) => {
+    // Botões do quadro, fim de um arrasto e o segundo clique de um clique duplo não contam.
+    if ((e.target as HTMLElement).closest('button') || e.detail > 1) return
+    if (percorrido.current > TOLERANCIA_CLIQUE) return
+    if (aoClicar) {
+      aoClicar()
+      return
+    }
+    const r = e.currentTarget.getBoundingClientRect()
+    const ponto = { x: e.clientX - r.left, y: e.clientY - r.top }
+    setZoom((z) => (z.escala > 1 ? SEM_ZOOM : aplicarZoom(z, ZOOM_CLIQUE, ponto, { largura: r.width, altura: r.height })))
+  }
+
+  const zoomNoCentro = (fator: number) => {
+    const t = tamanho()
+    setZoom((z) => aplicarZoom(z, fator, { x: t.largura / 2, y: t.altura / 2 }, t))
+  }
+
   return (
     <div
       ref={caixa}
       data-testid={`quadro-${src}`}
-      className={cn('group relative overflow-hidden rounded-sm bg-black', ampliado && 'cursor-grab touch-none', className)}
-      onDoubleClick={aoDuploClique}
+      className={cn('group relative overflow-hidden rounded-sm bg-black', ampliado ? 'cursor-grab touch-none' : aoClicar ? 'cursor-pointer' : 'cursor-zoom-in', className)}
+      onClick={aoClicarNoQuadro}
       onPointerDown={(e) => {
+        percorrido.current = 0
         if (!ampliado || e.button !== 0) return
         arrasto.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
         e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -82,6 +111,7 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoDuploClique, cla
         if (!a || a.id !== e.pointerId) return
         const dx = e.clientX - a.x
         const dy = e.clientY - a.y
+        percorrido.current += Math.abs(dx) + Math.abs(dy)
         arrasto.current = { id: a.id, x: e.clientX, y: e.clientY }
         setZoom((z) => arrastar(z, dx, dy, tamanho()))
       }}
@@ -101,20 +131,59 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoDuploClique, cla
       <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[70%] truncate rounded-sm bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white">
         {nome}
       </span>
-      {ampliado && (
-        <button
-          type="button"
-          onClick={() => setZoom(SEM_ZOOM)}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          aria-label={`Voltar ${nome} ao normal`}
-          title="Voltar ao normal"
-          className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-sm bg-black/70 px-1.5 py-0.5 text-xs font-medium text-white hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      {/* `onPointerDown` parado aqui: apertar um botão não começa um arrasto da imagem. */}
+      <div
+        className="absolute right-1.5 top-1.5 flex items-center gap-1"
+        onPointerDown={(e) => {
+          e.stopPropagation()
+          percorrido.current = 0
+        }}
+      >
+        {ampliado && (
+          <button
+            type="button"
+            onClick={() => setZoom(SEM_ZOOM)}
+            aria-label={`Voltar ${nome} ao normal`}
+            title="Voltar ao normal"
+            className="h-7 rounded-sm bg-black/70 px-1.5 text-xs font-medium text-white hover:bg-black/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {formatarEscala(zoom.escala)}
+          </button>
+        )}
+        {/* Na grade os controles aparecem ao passar o mouse, para não cobrir as imagens. */}
+        <div
+          className={cn(
+            'flex items-center gap-1',
+            aoClicar && 'opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100'
+          )}
         >
-          <ZoomOut className="size-3.5" aria-hidden="true" />
-          {formatarEscala(zoom.escala)}
-        </button>
-      )}
+          <button
+            type="button"
+            onClick={() => zoomNoCentro(1 / ZOOM_BOTAO)}
+            disabled={!ampliado}
+            aria-label={`Afastar ${nome}`}
+            title="Afastar"
+            className={classeBotao}
+          >
+            <ZoomOut className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => zoomNoCentro(ZOOM_BOTAO)}
+            disabled={zoom.escala >= ZOOM_MAXIMO}
+            aria-label={`Aproximar ${nome}`}
+            title="Aproximar"
+            className={classeBotao}
+          >
+            <ZoomIn className="size-4" aria-hidden="true" />
+          </button>
+          {aoClicar && (
+            <button type="button" onClick={aoClicar} aria-label={`Expandir ${nome}`} title="Expandir" className={classeBotao}>
+              <Maximize2 className="size-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

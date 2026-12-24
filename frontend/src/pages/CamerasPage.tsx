@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Maximize, Minimize, Save, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Maximize, Minimize, PanelLeftClose, PanelLeftOpen, Pencil, Save, Trash2 } from 'lucide-react'
 import {
   apagarTela,
   atualizarTela,
@@ -30,14 +30,18 @@ import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateBlock
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { QuadroCamera } from '@/features/cameras/QuadroCamera'
+import { RenomearCameraDialog } from '@/features/cameras/RenomearCameraDialog'
 import { SeletorCameras } from '@/features/cameras/SeletorCameras'
-import { DIVISOES, colunas, divisaoAutomatica, type Divisao } from '@/features/cameras/layout'
+import { DIVISOES, colunas, divisaoAutomatica, linhas, type Divisao } from '@/features/cameras/layout'
 import { getErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 
 /** Começo sem tela salva: as primeiras câmeras da primeira cidade, até 4. */
 const INICIAIS = 4
 const TELA_LIVRE = 'livre'
+
+const classeBarra =
+  'flex h-8 items-center gap-1.5 rounded-sm px-2 text-xs font-medium text-white hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 function chaveUltimaTela(usuarioId: number | undefined): string {
   return `cameras.ultimaTela.${usuarioId ?? 0}`
@@ -63,7 +67,9 @@ export default function CamerasPage() {
   const [selecionadas, setSelecionadas] = useState<string[]>([])
   const [divisao, setDivisao] = useState<Divisao>(1)
   const [telaAberta, setTelaAberta] = useState<TelaCameras | null>(null)
-  const [sozinha, setSozinha] = useState<Camera | null>(null)
+  const [sozinhaId, setSozinhaId] = useState<string | null>(null)
+  const [renomeando, setRenomeando] = useState<Camera | null>(null)
+  const [listaAberta, setListaAberta] = useState(true)
   const [iniciada, setIniciada] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [nomeNovo, setNomeNovo] = useState('')
@@ -85,7 +91,7 @@ export default function CamerasPage() {
       setSelecionadas(ids)
       setDivisao(paraDivisao(tela.divisao, ids.length))
       setTelaAberta(tela)
-      setSozinha(null)
+      setSozinhaId(null)
       localStorage.setItem(chaveUltimaTela(user?.id), String(tela.id))
     },
     [porId, user?.id]
@@ -110,14 +116,30 @@ export default function CamerasPage() {
     return () => document.removeEventListener('fullscreenchange', aoMudar)
   }, [])
 
+  // Câmera aberta sozinha; vem de `porId` para acompanhar uma troca de nome.
+  const sozinha = sozinhaId ? porId.get(sozinhaId) : undefined
+
+  const passarCamera = useCallback(
+    (passo: 1 | -1) =>
+      setSozinhaId((atual) => {
+        const i = atual ? selecionadas.indexOf(atual) : -1
+        if (i < 0) return atual
+        return selecionadas[(i + passo + selecionadas.length) % selecionadas.length]
+      }),
+    [selecionadas]
+  )
+
   useEffect(() => {
-    if (!sozinha) return
+    // Com o diálogo de nome aberto, as teclas são dele.
+    if (!sozinha || renomeando) return
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSozinha(null)
+      if (e.key === 'Escape') setSozinhaId(null)
+      else if (e.key === 'ArrowRight') passarCamera(1)
+      else if (e.key === 'ArrowLeft') passarCamera(-1)
     }
     document.addEventListener('keydown', aoTeclar)
     return () => document.removeEventListener('keydown', aoTeclar)
-  }, [sozinha])
+  }, [sozinha, renomeando, passarCamera])
 
   const alternarTelaCheia = () => {
     if (document.fullscreenElement) void document.exitFullscreen()
@@ -160,7 +182,7 @@ export default function CamerasPage() {
         eyebrow="Segurança"
         eyebrowDetail="Ao vivo"
         title="Câmeras"
-        description="Marque as câmeras que quer ver e salve a tela. Gire a roda do mouse sobre uma câmera para dar zoom; dois cliques mostram só ela."
+        description="Marque até 32 câmeras e salve a tela. Clique em uma câmera para expandir; com ela aberta, clique na imagem para dar zoom e clique de novo para tirar."
       />
 
       {consulta.isLoading && <LoadingState />}
@@ -177,13 +199,28 @@ export default function CamerasPage() {
       )}
 
       {consulta.isSuccess && cameras.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
-          <aside className="surface-panel flex max-h-[75vh] flex-col p-3" aria-label="Escolher câmeras">
-            <SeletorCameras cameras={cameras} selecionadas={selecionadas} aoMudar={mudarSelecao} />
-          </aside>
+        <div className={cn('grid gap-4', listaAberta && 'lg:grid-cols-[16rem_minmax(0,1fr)]')}>
+          {listaAberta && (
+            <aside className="surface-panel flex max-h-[75vh] flex-col p-3" aria-label="Escolher câmeras">
+              <SeletorCameras
+                cameras={cameras}
+                selecionadas={selecionadas}
+                aoMudar={mudarSelecao}
+                aoRenomear={porteiro ? undefined : setRenomeando}
+              />
+            </aside>
+          )}
 
           <section className="min-w-0 space-y-3" aria-label="Central de câmeras">
             <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setListaAberta((aberta) => !aberta)}>
+                {listaAberta ? (
+                  <PanelLeftClose className="size-4" aria-hidden="true" />
+                ) : (
+                  <PanelLeftOpen className="size-4" aria-hidden="true" />
+                )}
+                {listaAberta ? 'Esconder lista' : 'Mostrar lista'}
+              </Button>
               <Select
                 value={telaAberta ? String(telaAberta.id) : TELA_LIVRE}
                 onValueChange={(v) => {
@@ -263,22 +300,51 @@ export default function CamerasPage() {
 
             <div ref={grade} className={cn('relative bg-black', telaCheia ? 'h-screen w-screen' : 'rounded-sm')}>
               {sozinha ? (
-                <div className={cn('relative', telaCheia ? 'h-full' : 'aspect-video')}>
-                  <QuadroCamera
-                    src={`${sozinha.id}_hd`}
-                    nome={sozinha.nome}
-                    permiteSom={!porteiro}
-                    aoDuploClique={() => setSozinha(null)}
-                    className="h-full w-full"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setSozinha(null)}
-                    className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-sm bg-black/70 px-2 py-1 text-xs font-medium text-white hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <ArrowLeft className="size-3.5" aria-hidden="true" />
-                    Voltar à grade
-                  </button>
+                <div className={cn('flex flex-col', telaCheia && 'h-full')}>
+                  <div className="flex flex-wrap items-center gap-1 px-1.5 py-1 text-white">
+                    <button type="button" onClick={() => setSozinhaId(null)} className={classeBarra}>
+                      <ArrowLeft className="size-4" aria-hidden="true" />
+                      Voltar à grade
+                    </button>
+                    <span className="min-w-0 flex-1 truncate px-2 text-sm font-semibold">{sozinha.nome}</span>
+                    {/* Em tela cheia o diálogo ficaria atrás do vídeo. */}
+                    {!porteiro && !telaCheia && (
+                      <button type="button" onClick={() => setRenomeando(sozinha)} className={classeBarra}>
+                        <Pencil className="size-4" aria-hidden="true" />
+                        Renomear
+                      </button>
+                    )}
+                    {selecionadas.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => passarCamera(-1)}
+                          aria-label="Câmera anterior"
+                          title="Câmera anterior"
+                          className={classeBarra}
+                        >
+                          <ChevronLeft className="size-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => passarCamera(1)}
+                          aria-label="Próxima câmera"
+                          title="Próxima câmera"
+                          className={classeBarra}
+                        >
+                          <ChevronRight className="size-4" aria-hidden="true" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  <div className={telaCheia ? 'min-h-0 flex-1' : 'aspect-video'}>
+                    <QuadroCamera
+                      src={`${sozinha.id}_hd`}
+                      nome={sozinha.nome}
+                      permiteSom={!porteiro}
+                      className="h-full w-full"
+                    />
+                  </div>
                 </div>
               ) : (
                 <ul
@@ -287,7 +353,7 @@ export default function CamerasPage() {
                   className={cn('grid gap-0.5', telaCheia && 'h-full')}
                   style={{
                     gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
-                    ...(telaCheia ? { gridTemplateRows: `repeat(${n}, minmax(0, 1fr))` } : {}),
+                    ...(telaCheia ? { gridTemplateRows: `repeat(${linhas(divisao)}, minmax(0, 1fr))` } : {}),
                   }}
                 >
                   {quadros.map((camera, i) => (
@@ -296,7 +362,7 @@ export default function CamerasPage() {
                         <QuadroCamera
                           src={camera.id}
                           nome={camera.nome}
-                          aoDuploClique={() => setSozinha(camera)}
+                          aoClicar={() => setSozinhaId(camera.id)}
                           className="h-full w-full"
                         />
                       ) : (
@@ -310,6 +376,8 @@ export default function CamerasPage() {
           </section>
         </div>
       )}
+
+      <RenomearCameraDialog camera={renomeando} aoFechar={() => setRenomeando(null)} />
 
       <Dialog open={salvando} onOpenChange={setSalvando}>
         <DialogContent>

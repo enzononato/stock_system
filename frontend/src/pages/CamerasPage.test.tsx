@@ -183,10 +183,10 @@ describe('Central de câmeras (/cameras)', () => {
     expect(corpos[0].corpo).toMatchObject({ cameras: ['cam_10_0_5_133', 'cam_10_0_5_134'] })
   })
 
-  it('dois cliques mostram só a câmera, com a imagem principal, e Esc volta', async () => {
+  it('um clique mostra só a câmera, com a imagem principal, e Esc volta', async () => {
     renderRota()
     const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
-    fireEvent.doubleClick(within(grade).getByTestId('quadro-cam_10_0_5_9'))
+    fireEvent.click(within(grade).getByTestId('quadro-cam_10_0_5_9'))
     await waitFor(() => expect(videos.urls.some((u) => u.includes('src=cam_10_0_5_9_hd&'))).toBe(true))
     expect(screen.queryByRole('list', { name: 'Grade de câmeras' })).not.toBeInTheDocument()
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -196,7 +196,7 @@ describe('Central de câmeras (/cameras)', () => {
   async function abrirSozinha() {
     renderRota()
     const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
-    fireEvent.doubleClick(within(grade).getByTestId('quadro-cam_10_0_5_9'))
+    fireEvent.click(within(grade).getByTestId('quadro-cam_10_0_5_9'))
     let hd!: { video: HTMLVideoElement; eventos: EventosFalsos }
     await waitFor(() => {
       const url = videos.urls.find((u) => u.includes('src=cam_10_0_5_9_hd&'))
@@ -248,6 +248,69 @@ describe('Central de câmeras (/cameras)', () => {
     expect(voltar).toHaveTextContent('1,2×')
     await userEvent.click(voltar)
     expect(screen.queryByRole('button', { name: 'Voltar Portaria externo ao normal' })).not.toBeInTheDocument()
+  })
+
+  it('mostra até 32 câmeras e marca a cidade inteira de uma vez', async () => {
+    const muitas = Array.from({ length: 40 }, (_, i) => ({ id: `cam_10_0_6_${i}`, nome: `C${i}`, grupo: 'Pátio' }))
+    server.use(http.get('/api/cameras', () => HttpResponse.json({ cameras: muitas })))
+    renderRota()
+    // Buscas por papel ficam lentas com 40 câmeras na lista: aqui vai por rótulo.
+    await screen.findByLabelText('Grade de câmeras')
+    fireEvent.click(screen.getByLabelText('Marcar todas de Pátio'))
+    const grade = screen.getByLabelText('Grade de câmeras')
+    expect(grade.children).toHaveLength(32)
+    expect(within(grade).queryByText('Quadro vazio')).not.toBeInTheDocument()
+    expect(screen.getByText(/32 de 32 câmeras na tela/)).toBeInTheDocument()
+    expect(screen.getByLabelText('C39')).toBeDisabled()
+    fireEvent.click(screen.getByLabelText('Desmarcar todas de Pátio'))
+    expect(screen.getByText(/0 de 32 câmeras na tela/)).toBeInTheDocument()
+  })
+
+  it('com a câmera aberta, passa para a próxima e para a anterior', async () => {
+    renderRota()
+    fireEvent.click(await screen.findByTestId('quadro-cam_10_0_5_9'))
+    await userEvent.click(screen.getByRole('button', { name: 'Próxima câmera' }))
+    expect(screen.getByTestId('quadro-cam_10_0_5_210_hd')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'ArrowLeft' })
+    expect(await screen.findByTestId('quadro-cam_10_0_5_9_hd')).toBeInTheDocument()
+  })
+
+  it('esconde e mostra a lista de câmeras', async () => {
+    renderRota()
+    await screen.findByRole('list', { name: 'Grade de câmeras' })
+    await userEvent.click(screen.getByRole('button', { name: 'Esconder lista' }))
+    expect(screen.queryByRole('searchbox', { name: 'Buscar câmera' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar lista' }))
+    expect(screen.getByRole('searchbox', { name: 'Buscar câmera' })).toBeInTheDocument()
+  })
+
+  it('renomeia a câmera pela lista e volta ao nome original', async () => {
+    let atual: Record<string, unknown> = cameras[0]
+    server.use(
+      http.get('/api/cameras', () => HttpResponse.json({ cameras: [atual, ...cameras.slice(1)] })),
+      http.put('/api/cameras/nomes/:id', async ({ request, params }) => {
+        const { nome } = (await request.json()) as { nome: string }
+        corpos.push({ metodo: 'PUT', url: request.url, corpo: { nome } })
+        atual = nome ? { ...cameras[0], nome, nome_original: cameras[0].nome } : cameras[0]
+        return HttpResponse.json({ id: params.id, nome: nome || null })
+      })
+    )
+    renderRota()
+    await userEvent.click(await screen.findByRole('button', { name: 'Renomear Portaria externo' }))
+    let dialogo = await screen.findByRole('dialog', { name: 'Renomear câmera' })
+    const campo = within(dialogo).getByLabelText('Nome da câmera')
+    expect(campo).toHaveValue('Portaria externo')
+    await userEvent.clear(campo)
+    await userEvent.type(campo, 'Rua')
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByRole('checkbox', { name: 'Rua' })).toBeInTheDocument()
+    expect(corpos[0].url).toMatch(/\/nomes\/cam_10_0_5_9$/)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Renomear Rua' }))
+    dialogo = await screen.findByRole('dialog', { name: 'Renomear câmera' })
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Usar o nome original' }))
+    expect(await screen.findByRole('checkbox', { name: 'Portaria externo' })).toBeInTheDocument()
+    expect(corpos[1].corpo).toEqual({ nome: '' })
   })
 
   it('câmera não liberada para o porteiro avisa e não fica tentando de novo', async () => {

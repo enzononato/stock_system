@@ -65,7 +65,7 @@ describe('Agente de portaria', () => {
   it('vê a câmera sozinha sem o botão de som', async () => {
     renderEm('/cameras')
     const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
-    fireEvent.doubleClick(within(grade).getByTestId('quadro-cam_10_0_5_9'))
+    fireEvent.click(within(grade).getByTestId('quadro-cam_10_0_5_9'))
     await waitFor(() => expect([...videos.porUrl.keys()].some((u) => u.includes('_hd&'))).toBe(true))
     act(() =>
       videos.porUrl.forEach(({ eventos }) => {
@@ -74,5 +74,11 @@ describe('Agente de portaria', () => {
       })
     )
     expect(screen.queryByRole('button', { name: /som/i })).not.toBeInTheDocument()
+  })
+
+  it('não renomeia câmeras', async () => {
+    renderEm('/cameras')
+    await screen.findByRole('list', { name: 'Grade de câmeras' })
+    expect(screen.queryByRole('button', { name: /Renomear/ })).not.toBeInTheDocument()
   })
 })
