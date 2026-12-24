@@ -197,7 +197,7 @@ export default function App() {
           <Route
             path="cameras"
             element={
-              <RequireRole roles={['Gestor', 'Técnico']}>
+              <RequireRole roles={['Gestor', 'Técnico', 'Portaria']}>
                 <CamerasPage />
               </RequireRole>
             }

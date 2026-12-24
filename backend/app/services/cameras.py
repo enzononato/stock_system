@@ -11,7 +11,10 @@ Tudo o que vem do go2rtc é tratado como dado não confiável.
 from __future__ import annotations
 
 import base64
+import json
 import re
+import threading
+import time
 from typing import Optional
 
 import httpx
@@ -26,6 +29,17 @@ TIMEOUT_SEGUNDOS = 5
 
 # Transporte HTTP alternativo (testes). None = rede de verdade.
 _transporte: Optional[httpx.BaseTransport] = None
+
+# Lista guardada por pouco tempo para conferir, a cada vídeo aberto, a cidade da câmera.
+CACHE_LISTA_SEGUNDOS = 60
+# Falha da ponte guardada por pouco tempo: sem isso, cada vídeo de cada porteiro esperaria
+# o próprio pedido (até 5 s) com a ponte fora do ar, ocupando o pool de threads.
+CACHE_FALHA_SEGUNDOS = 10
+_cache_lista: Optional[tuple[float, "list[dict] | Exception"]] = None
+_trava_cache = threading.Lock()
+
+# Codecs de áudio que o navegador anuncia ao go2rtc (`{"type":"mse","value":"..."}`).
+_PREFIXOS_AUDIO = ("mp4a", "opus", "flac", "alaw", "ulaw")
 
 
 class PonteNaoConfigurada(Exception):
@@ -93,3 +107,57 @@ def url_video(ident: str) -> str:
     elif base.startswith("http://"):
         base = "ws://" + base[len("http://"):]
     return f"{base}/api/ws?src={ident}"
+
+
+def listar_cameras_cache() -> list[dict]:
+    """`listar_cameras()` reaproveitada por até 60 s (abrir 16 vídeos não faz 16 pedidos à ponte)."""
+    global _cache_lista
+    with _trava_cache:
+        agora = time.monotonic()
+        if _cache_lista is not None:
+            momento, valor = _cache_lista
+            validade = CACHE_FALHA_SEGUNDOS if isinstance(valor, Exception) else CACHE_LISTA_SEGUNDOS
+            if agora - momento < validade:
+                if isinstance(valor, Exception):
+                    raise type(valor)()
+                return valor
+        try:
+            lista = listar_cameras()
+        except (PonteNaoConfigurada, PonteIndisponivel) as erro:
+            _cache_lista = (agora, erro)
+            raise
+        _cache_lista = (agora, lista)
+        return lista
+
+
+def id_base(src: str) -> str:
+    """Id da câmera sem o `_hd` da imagem principal."""
+    return src[: -len("_hd")] if src.endswith("_hd") else src
+
+
+def filtrar_por_grupos(cameras: list[dict], grupos: Optional[set[str]]) -> list[dict]:
+    """`grupos` None = sem restrição (Gestor e Técnico)."""
+    if grupos is None:
+        return cameras
+    return [c for c in cameras if c["grupo"] in grupos]
+
+
+def pedido_sem_audio(texto: str) -> Optional[str]:
+    """Pedido do navegador refeito sem áudio, ou None para descartar.
+
+    Só passa o pedido que o player manda (`{"type": "mse", "value": "<codecs>"}`, com as
+    chaves exatamente assim), reconstruído do zero e sem os codecs de áudio. Qualquer
+    outra mensagem (outro `type`, chaves em outra caixa, binário) é descartada: o
+    go2rtc aceita outros formatos que trariam o áudio de volta."""
+    try:
+        dados = json.loads(texto)
+    except ValueError:
+        return None
+    if not isinstance(dados, dict) or not isinstance(dados.get("value"), str):
+        return None
+    if any(k.lower() == "type" for k in dados if k != "type") or dados.get("type") != "mse":
+        return None
+    if any(k.lower() == "value" for k in dados if k != "value"):
+        return None
+    codecs = [c for c in dados["value"].split(",") if c.strip() and not c.strip().lower().startswith(_PREFIXOS_AUDIO)]
+    return json.dumps({"type": "mse", "value": ",".join(codecs)})

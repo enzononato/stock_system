@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { server } from '@/test/server'
@@ -44,8 +44,14 @@ vi.mock('@/features/cameras/mse', () => ({
 const cameras = [
   { id: 'cam_10_0_5_9', nome: 'Portaria externo', grupo: 'Portaria' },
   { id: 'cam_10_0_5_210', nome: 'Portaria interno', grupo: 'Portaria' },
+  { id: 'cam_10_0_5_211', nome: 'Portão de carga', grupo: 'Portaria' },
   { id: 'cam_10_0_5_133', nome: 'G1C02', grupo: 'G1' },
+  { id: 'cam_10_0_5_134', nome: 'G1C03', grupo: 'G1' },
+  { id: 'cam_10_0_5_135', nome: 'G1C04', grupo: 'G1' },
 ]
+
+let telas: unknown[] = []
+let corpos: { metodo: string; url: string; corpo: unknown }[] = []
 
 function renderRota() {
   return renderWithClient(
@@ -57,92 +63,199 @@ function renderRota() {
   )
 }
 
+function urlsLeves() {
+  return videos.urls.filter((u) => !u.includes('_hd&'))
+}
+
 beforeEach(() => {
   role = 'Técnico'
+  telas = []
+  corpos = []
+  localStorage.clear()
   videos.urls = []
   videos.parar = []
   videos.porUrl.clear()
   server.use(
     http.get('/api/cameras', () => HttpResponse.json({ cameras })),
-    http.post('/api/cameras/passe', () => HttpResponse.json({ passe: 'passe-teste', validade_segundos: 60 }))
+    http.post('/api/cameras/passe', () => HttpResponse.json({ passe: 'passe-teste', validade_segundos: 60 })),
+    http.get('/api/cameras/telas', () => HttpResponse.json({ telas })),
+    http.post('/api/cameras/telas', async ({ request }) => {
+      const corpo = (await request.json()) as Record<string, unknown>
+      corpos.push({ metodo: 'POST', url: request.url, corpo })
+      return HttpResponse.json({ id: 50, atualizado_em: '2026-12-24T10:00:00', ...corpo }, { status: 201 })
+    }),
+    http.put('/api/cameras/telas/:id', async ({ request }) => {
+      const corpo = (await request.json()) as Record<string, unknown>
+      corpos.push({ metodo: 'PUT', url: request.url, corpo })
+      return HttpResponse.json({ id: 7, atualizado_em: '2026-12-24T10:00:00', ...corpo })
+    })
   )
 })
 
-describe('CamerasPage (/cameras)', () => {
-  it('mostra as câmeras do primeiro grupo e abre a imagem leve de cada uma', async () => {
+describe('Central de câmeras (/cameras)', () => {
+  it('começa com as câmeras da primeira cidade, em 4 quadros, com a imagem leve', async () => {
     renderRota()
-    expect(await screen.findByRole('tab', { name: 'Portaria (2)' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'G1 (1)' })).toBeInTheDocument()
-    const grade = screen.getByRole('list', { name: 'Câmeras do grupo Portaria' })
+    const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
+    expect(within(grade).getAllByRole('listitem')).toHaveLength(4)
     expect(within(grade).getByText('Portaria externo')).toBeInTheDocument()
-    expect(within(grade).getByText('Portaria interno')).toBeInTheDocument()
-    expect(within(grade).queryByText('G1C02')).not.toBeInTheDocument()
-    await waitFor(() => expect(videos.urls).toHaveLength(2))
+    expect(within(grade).getByText('Portão de carga')).toBeInTheDocument()
+    expect(within(grade).getByText('Quadro vazio')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dividir em 4' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(videos.urls).toHaveLength(3))
     expect(videos.urls[0]).toMatch(/\/api\/cameras\/ws\?src=cam_10_0_5_9&passe=passe-teste$/)
   })
 
-  it('troca de grupo e para os vídeos do grupo anterior', async () => {
+  it('marcar mais câmeras divide a tela em 9 e desmarcar para o vídeo', async () => {
     renderRota()
-    await waitFor(() => expect(videos.urls).toHaveLength(2))
-    await userEvent.click(screen.getByRole('tab', { name: 'G1 (1)' }))
-    expect(await screen.findByText('G1C02')).toBeInTheDocument()
-    expect(screen.queryByText('Portaria externo')).not.toBeInTheDocument()
     await waitFor(() => expect(videos.urls).toHaveLength(3))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'G1C02' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'G1C03' }))
+    const grade = screen.getByRole('list', { name: 'Grade de câmeras' })
+    expect(within(grade).getAllByRole('listitem')).toHaveLength(9)
+    expect(screen.getByRole('button', { name: 'Dividir em 9' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Dividir em 4' })).toBeDisabled()
+    await waitFor(() => expect(urlsLeves()).toHaveLength(5))
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Portaria externo' }))
+    expect(within(grade).queryByText('Portaria externo')).not.toBeInTheDocument()
     expect(videos.parar[0]).toHaveBeenCalled()
-    expect(videos.parar[1]).toHaveBeenCalled()
   })
 
-  it('clicar numa câmera abre a imagem principal em tela grande', async () => {
+  it('a divisão pode ser trocada na mão', async () => {
     renderRota()
-    await userEvent.click(await screen.findByRole('button', { name: 'Ampliar Portaria externo' }))
-    const dialogo = await screen.findByRole('dialog', { name: 'Portaria externo' })
-    expect(dialogo).toBeInTheDocument()
+    await screen.findByRole('list', { name: 'Grade de câmeras' })
+    await userEvent.click(screen.getByRole('button', { name: 'Dividir em 16' }))
+    expect(within(screen.getByRole('list', { name: 'Grade de câmeras' })).getAllByRole('listitem')).toHaveLength(16)
+    expect(screen.getByRole('button', { name: 'Dividir em 1' })).toBeDisabled()
+  })
+
+  it('a busca filtra a lista de câmeras', async () => {
+    renderRota()
+    await screen.findByRole('list', { name: 'Grade de câmeras' })
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar câmera' }), 'portao')
+    expect(screen.getByRole('checkbox', { name: 'Portão de carga' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'G1C02' })).not.toBeInTheDocument()
+  })
+
+  it('salva a tela com nome, divisão e câmeras', async () => {
+    renderRota()
+    await screen.findByRole('list', { name: 'Grade de câmeras' })
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar tela' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Salvar tela' })
+    await userEvent.type(within(dialogo).getByLabelText('Nome da tela'), 'Portaria Juazeiro')
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0]).toMatchObject({
+      metodo: 'POST',
+      corpo: {
+        nome: 'Portaria Juazeiro',
+        divisao: 4,
+        cameras: ['cam_10_0_5_9', 'cam_10_0_5_210', 'cam_10_0_5_211'],
+      },
+    })
+    expect(localStorage.getItem('cameras.ultimaTela.1')).toBe('50')
+  })
+
+  it('abre a última tela usada e ignora câmera que não existe mais', async () => {
+    telas = [{ id: 7, nome: 'Galpão', divisao: 4, cameras: ['cam_10_0_5_133', 'cam_10_0_5_250'], atualizado_em: '' }]
+    localStorage.setItem('cameras.ultimaTela.1', '7')
+    renderRota()
+    const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
+    await waitFor(() => expect(within(grade).getByText('G1C02')).toBeInTheDocument())
+    expect(within(grade).getAllByText('Quadro vazio')).toHaveLength(3)
+    expect(within(grade).queryByText('Portaria externo')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apagar tela' })).toBeInTheDocument()
+  })
+
+  it('salvar com o mesmo nome atualiza a tela aberta', async () => {
+    telas = [{ id: 7, nome: 'Galpão', divisao: 4, cameras: ['cam_10_0_5_133'], atualizado_em: '' }]
+    localStorage.setItem('cameras.ultimaTela.1', '7')
+    renderRota()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Apagar tela' })).toBeInTheDocument())
+    await userEvent.click(screen.getByRole('checkbox', { name: 'G1C03' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar tela' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Salvar tela' })
+    expect(within(dialogo).getByLabelText('Nome da tela')).toHaveValue('Galpão')
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(corpos).toHaveLength(1))
+    expect(corpos[0].metodo).toBe('PUT')
+    expect(corpos[0].url).toMatch(/\/api\/cameras\/telas\/7$/)
+    expect(corpos[0].corpo).toMatchObject({ cameras: ['cam_10_0_5_133', 'cam_10_0_5_134'] })
+  })
+
+  it('dois cliques mostram só a câmera, com a imagem principal, e Esc volta', async () => {
+    renderRota()
+    const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
+    fireEvent.doubleClick(within(grade).getByTestId('quadro-cam_10_0_5_9'))
     await waitFor(() => expect(videos.urls.some((u) => u.includes('src=cam_10_0_5_9_hd&'))).toBe(true))
+    expect(screen.queryByRole('list', { name: 'Grade de câmeras' })).not.toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(await screen.findByRole('list', { name: 'Grade de câmeras' })).toBeInTheDocument()
   })
 
-  async function abrirAmpliada() {
+  async function abrirSozinha() {
     renderRota()
-    await userEvent.click(await screen.findByRole('button', { name: 'Ampliar Portaria externo' }))
-    const dialogo = await screen.findByRole('dialog', { name: 'Portaria externo' })
+    const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
+    fireEvent.doubleClick(within(grade).getByTestId('quadro-cam_10_0_5_9'))
     let hd!: { video: HTMLVideoElement; eventos: EventosFalsos }
     await waitFor(() => {
       const url = videos.urls.find((u) => u.includes('src=cam_10_0_5_9_hd&'))
       expect(url).toBeDefined()
       hd = videos.porUrl.get(url!)!
     })
-    return { dialogo, hd }
+    return hd
   }
 
-  it('na câmera ampliada, o som começa desligado e liga com um clique', async () => {
-    const { dialogo, hd } = await abrirAmpliada()
+  it('com a câmera sozinha, o som começa desligado e liga com um clique', async () => {
+    const hd = await abrirSozinha()
     act(() => {
       hd.eventos.audio?.(true)
       hd.eventos.aoVivo?.()
     })
     expect(hd.video.muted).toBe(true)
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Ativar som' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ativar som' }))
     expect(hd.video.muted).toBe(false)
-    await userEvent.click(within(dialogo).getByRole('button', { name: 'Desativar som' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Desativar som' }))
     expect(hd.video.muted).toBe(true)
   })
 
   it('avisa quando a câmera não envia som', async () => {
-    const { dialogo, hd } = await abrirAmpliada()
+    const hd = await abrirSozinha()
     act(() => {
       hd.eventos.audio?.(false)
       hd.eventos.aoVivo?.()
     })
-    expect(within(dialogo).getByRole('button', { name: 'Esta câmera não envia som' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Esta câmera não envia som' })).toBeDisabled()
   })
 
   it('a grade não tem botão de som', async () => {
     renderRota()
-    await waitFor(() => expect(videos.urls).toHaveLength(2))
-    act(() => videos.porUrl.forEach(({ eventos }) => {
-      eventos.audio?.(true)
-      eventos.aoVivo?.()
-    }))
+    await waitFor(() => expect(videos.urls).toHaveLength(3))
+    act(() =>
+      videos.porUrl.forEach(({ eventos }) => {
+        eventos.audio?.(true)
+        eventos.aoVivo?.()
+      })
+    )
     expect(screen.queryByRole('button', { name: /som/i })).not.toBeInTheDocument()
+  })
+
+  it('a roda do mouse dá zoom e o botão volta ao normal', async () => {
+    renderRota()
+    const quadro = await screen.findByTestId('quadro-cam_10_0_5_9')
+    fireEvent.wheel(quadro, { deltaY: -100 })
+    const voltar = await screen.findByRole('button', { name: 'Voltar Portaria externo ao normal' })
+    expect(voltar).toHaveTextContent('1,2×')
+    await userEvent.click(voltar)
+    expect(screen.queryByRole('button', { name: 'Voltar Portaria externo ao normal' })).not.toBeInTheDocument()
+  })
+
+  it('câmera não liberada para o porteiro avisa e não fica tentando de novo', async () => {
+    renderRota()
+    await waitFor(() => expect(videos.urls).toHaveLength(3))
+    const primeira = videos.porUrl.get(videos.urls[0])!
+    act(() => primeira.eventos.erro?.(4403))
+    expect(await screen.findByText('Câmera não liberada para você.')).toBeInTheDocument()
   })
 
   it('explica quando o computador das câmeras não responde', async () => {

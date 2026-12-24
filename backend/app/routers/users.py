@@ -3,7 +3,7 @@ import secrets
 
 from fastapi import APIRouter, HTTPException, Depends
 
-from app.schemas.users import UserCreate, UserResponse, UserUpdate
+from app.schemas.users import GruposCamerasUpdate, UserCreate, UserResponse, UserUpdate
 from app.db.user_manager_db import UserDBManager
 from app.db.mfa_db import MfaDBManager
 from app.db.password_reset_db import PasswordResetDBManager
@@ -14,6 +14,7 @@ from app.dependencies import (
     get_audit_context,
     get_password_reset_db,
     CurrentUser,
+    PAPEL_PORTARIA,
 )
 from app.routers import auth_senha
 from app.services import audit, segundo_fator
@@ -73,11 +74,17 @@ def create_user(
         raise HTTPException(status_code=400, detail=msg)
     # get_user_by_username traz o hash da senha: relê sem ele.
     criado = user_db.get_user_by_id(user_db.get_user_by_username(username)["id"])
+    grupos = body.grupos_cameras if body.role == PAPEL_PORTARIA else []
+    if grupos:
+        user_db.definir_grupos_cameras(criado["id"], grupos)
     # O usuário já foi gravado: a auditoria não pode derrubar a resposta.
     try:
         audit.record(
             ctx, "usuario", criado["id"], "criar",
-            depois={"id": criado["id"], "username": username, "role": body.role, "email": body.email},
+            depois={
+                "id": criado["id"], "username": username, "role": body.role, "email": body.email,
+                **({"grupos_cameras": grupos} if body.role == PAPEL_PORTARIA else {}),
+            },
         )
     except Exception:
         logger.exception("Falha ao preparar auditoria (entidade=usuario, acao=criar).")
@@ -138,6 +145,39 @@ def update_user(
         email_confirmado=bool(atual.get("email_confirmado")),
         senha_definida=bool(atual.get("senha_definida", 1)),
         totp_ativo=bool(atual.get("totp_ativo")),
+        grupos_cameras=user_db.grupos_cameras(user_id),
+    )
+
+
+@router.put("/{user_id}/grupos-cameras", response_model=UserResponse)
+def atualizar_grupos_cameras(
+    user_id: int,
+    body: GruposCamerasUpdate,
+    _: CurrentUser = Depends(gestor_only),
+    user_db: UserDBManager = Depends(get_user_db),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    """Cidades de câmeras que o Agente de portaria vê (grupos da lista da ponte)."""
+    alvo = user_db.get_user_by_id(user_id)
+    if not alvo:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+    if alvo.get("role") != PAPEL_PORTARIA:
+        raise HTTPException(status_code=400, detail="Só o Agente de portaria tem cidades de câmeras.")
+    antes = user_db.grupos_cameras(user_id)
+    user_db.definir_grupos_cameras(user_id, body.grupos)
+    audit.record(
+        ctx, "usuario", user_id, "editar_cidades_cameras",
+        antes={"grupos_cameras": antes}, depois={"grupos_cameras": body.grupos},
+    )
+    return UserResponse(
+        id=alvo["id"],
+        username=alvo["username"],
+        role=alvo["role"],
+        email=alvo.get("email"),
+        email_confirmado=bool(alvo.get("email_confirmado")),
+        senha_definida=bool(alvo.get("senha_definida", 1)),
+        totp_ativo=bool(alvo.get("totp_ativo")),
+        grupos_cameras=body.grupos,
     )
 
 

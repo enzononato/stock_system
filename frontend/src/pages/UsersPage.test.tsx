@@ -275,3 +275,72 @@ describe('UsersPage', () => {
     expect(chamado).toBe(true)
   })
 })
+
+describe('Agente de portaria', () => {
+  const camerasDaPonte = [
+    { id: 'cam_10_0_0_1', nome: 'Portão', grupo: 'Juazeiro' },
+    { id: 'cam_10_0_0_2', nome: 'Pátio', grupo: 'Juazeiro' },
+    { id: 'cam_10_0_0_3', nome: 'Doca', grupo: 'Petrolina' },
+  ]
+  const porteiro: User = {
+    id: 8, username: 'porteiro', role: 'Portaria', email: 'porteiro@revalle.com.br', totp_ativo: false,
+    ...conta, grupos_cameras: ['Juazeiro'],
+  }
+
+  it('cria o porteiro com as cidades das câmeras marcadas', async () => {
+    servirUsuarios([gestor])
+    const corpos: unknown[] = []
+    server.use(
+      http.get('/api/cameras', () => HttpResponse.json({ cameras: camerasDaPonte })),
+      http.post('/api/users', async ({ request }) => {
+        corpos.push(await request.json())
+        return HttpResponse.json({ detail: 'Conta criada.', convite_enviado: true })
+      })
+    )
+    const user = userEvent.setup()
+    renderPagina()
+    await screen.findByText('gestor@revalle.com.br')
+
+    await user.type(screen.getByLabelText('E-mail *'), 'porteiro2@revalle.com.br')
+    await user.click(screen.getByRole('combobox', { name: 'Papel *' }))
+    await user.click(await screen.findByRole('option', { name: 'Agente de portaria' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Petrolina' }))
+    await user.click(screen.getByRole('button', { name: 'Criar e enviar convite' }))
+
+    await vi.waitFor(() =>
+      expect(corpos).toEqual([{ email: 'porteiro2@revalle.com.br', role: 'Portaria', grupos_cameras: ['Petrolina'] }])
+    )
+  })
+
+  it('mostra o papel com o nome por extenso e troca as cidades do porteiro', async () => {
+    servirUsuarios([gestor, porteiro])
+    let corpo: unknown = null
+    server.use(
+      http.get('/api/cameras', () => HttpResponse.json({ cameras: camerasDaPonte })),
+      http.put('/api/users/8/grupos-cameras', async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json({ ...porteiro, grupos_cameras: ['Juazeiro', 'Petrolina'] })
+      })
+    )
+    const user = userEvent.setup()
+    renderPagina()
+    const linha = await linhaDe('porteiro')
+    expect(within(linha).getByText('Agente de portaria')).toBeInTheDocument()
+    expect(within(linha).getByText('Câmeras: Juazeiro')).toBeInTheDocument()
+
+    await user.click(within(linha).getByRole('button', { name: 'Cidades das câmeras' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Cidades das câmeras de porteiro' })
+    expect(within(dialogo).getByRole('checkbox', { name: 'Juazeiro' })).toBeChecked()
+    await user.click(within(dialogo).getByRole('checkbox', { name: 'Petrolina' }))
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+
+    await vi.waitFor(() => expect(corpo).toEqual({ grupos: ['Juazeiro', 'Petrolina'] }))
+  })
+
+  it('outros papéis não têm o botão de cidades', async () => {
+    servirUsuarios([gestor, outro])
+    renderPagina()
+    const linha = await linhaDe('outro')
+    expect(within(linha).queryByRole('button', { name: 'Cidades das câmeras' })).not.toBeInTheDocument()
+  })
+})

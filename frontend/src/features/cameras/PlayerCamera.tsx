@@ -8,13 +8,14 @@ type Estado = 'conectando' | 'ao_vivo' | 'erro' | 'sem_suporte'
 
 /** Tempo até tentar de novo depois de uma queda. */
 const NOVA_TENTATIVA_MS = 5000
-/** Códigos que não adianta repetir (pedido inválido). */
-const SEM_NOVA_TENTATIVA = new Set([4400])
+/** Códigos que não adianta repetir (pedido inválido, câmera não liberada). */
+const SEM_NOVA_TENTATIVA = new Set([4400, 4403])
 
 function mensagemDeErro(codigo: number | null): string {
   if (codigo === 4503) return 'Computador das câmeras fora do ar. Tentando de novo…'
   if (codigo === CODIGO_SEM_SINAL) return 'Câmera sem sinal. Tentando de novo…'
   if (codigo === 4400) return 'Câmera inválida.'
+  if (codigo === 4403) return 'Câmera não liberada para você.'
   return 'Conexão perdida. Tentando de novo…'
 }
 
@@ -47,9 +48,11 @@ interface PlayerCameraProps {
   className?: string
   /** Mostra o botão de som (só na câmera ampliada: na grade, várias falariam ao mesmo tempo). */
   permiteSom?: boolean
+  /** Estilo extra do vídeo (o zoom do quadro aplica `transform` aqui). */
+  estiloVideo?: React.CSSProperties
 }
 
-export function PlayerCamera({ src, titulo, className, permiteSom = false }: PlayerCameraProps) {
+export function PlayerCamera({ src, titulo, className, permiteSom = false, estiloVideo }: PlayerCameraProps) {
   const caixa = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const visivel = useVisivel(caixa)
@@ -110,6 +113,7 @@ export function PlayerCamera({ src, titulo, className, permiteSom = false }: Pla
       <video
         ref={video}
         className="h-full w-full object-contain"
+        style={estiloVideo}
         muted
         autoPlay
         playsInline

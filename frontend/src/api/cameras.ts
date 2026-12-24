@@ -29,3 +29,35 @@ export function urlVideo(
   const busca = new URLSearchParams({ src, passe })
   return `${protocolo}//${local.host}/api/cameras/ws?${busca.toString()}`
 }
+
+/** Tela de câmeras salva pela própria pessoa (`/api/cameras/telas`). */
+export interface TelaCameras {
+  id: number
+  nome: string
+  /** 1, 4, 9 ou 16 quadros. */
+  divisao: number
+  /** Ids das câmeras (sem `_hd`), na ordem dos quadros. */
+  cameras: string[]
+  atualizado_em: string
+}
+
+export type DadosTela = Pick<TelaCameras, 'nome' | 'divisao' | 'cameras'>
+
+export async function listarTelas(): Promise<TelaCameras[]> {
+  const { data } = await api.get<{ telas: TelaCameras[] }>('/cameras/telas')
+  return data.telas
+}
+
+export async function criarTela(dados: DadosTela): Promise<TelaCameras> {
+  const { data } = await api.post<TelaCameras>('/cameras/telas', dados)
+  return data
+}
+
+export async function atualizarTela(id: number, dados: DadosTela): Promise<TelaCameras> {
+  const { data } = await api.put<TelaCameras>(`/cameras/telas/${id}`, dados)
+  return data
+}
+
+export async function apagarTela(id: number): Promise<void> {
+  await api.delete(`/cameras/telas/${id}`)
+}

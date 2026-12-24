@@ -69,7 +69,7 @@ export const navGroups: NavGroup[] = [
     title: 'Principal',
     items: [
       { to: '/', label: 'Dashboard', icon: DashboardIcon },
-      { to: '/cameras', label: 'Câmeras', icon: Cctv, roles: ['Gestor', 'Técnico'] },
+      { to: '/cameras', label: 'Câmeras', icon: Cctv, roles: ['Gestor', 'Técnico', 'Portaria'] },
     ],
   },
   {
@@ -122,8 +122,14 @@ export const navGroups: NavGroup[] = [
   },
 ]
 
-/** Um item é visível quando não exige papel algum, ou quando o papel do usuário está na lista. */
+/** Papel do Agente de portaria: só vê as câmeras e o próprio perfil. */
+export const PAPEL_PORTARIA = 'Portaria'
+export const ROTAS_PORTARIA = ['/cameras', '/perfil']
+
+/** Um item é visível quando não exige papel algum, ou quando o papel do usuário está na lista.
+ *  O Agente de portaria é a exceção: só as rotas de `ROTAS_PORTARIA`. */
 function isVisible(item: NavItem, role: string | undefined): boolean {
+  if (role === PAPEL_PORTARIA) return ROTAS_PORTARIA.includes(item.to)
   return !item.roles || (!!role && item.roles.includes(role))
 }
 

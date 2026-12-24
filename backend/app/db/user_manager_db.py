@@ -32,7 +32,31 @@ class UserDBManager:
             cur.execute(
                 "SELECT id, username, role, email, email_confirmado, senha_definida, totp_ativo FROM usuarios"
             )
-            return cur.fetchall()
+            usuarios = cur.fetchall()
+            cur.execute("SELECT usuario_id, grupo FROM usuario_camera_grupos ORDER BY grupo")
+            grupos: dict[int, list[str]] = {}
+            for linha in cur.fetchall():
+                grupos.setdefault(linha["usuario_id"], []).append(linha["grupo"])
+        for usuario in usuarios:
+            usuario["grupos_cameras"] = grupos.get(usuario["id"], [])
+        return usuarios
+
+    def grupos_cameras(self, usuario_id: int) -> list[str]:
+        """Cidades de câmeras liberadas para o usuário (só o Agente de portaria usa)."""
+        with get_cursor(commit=False) as cur:
+            cur.execute(
+                "SELECT grupo FROM usuario_camera_grupos WHERE usuario_id = %s ORDER BY grupo", (usuario_id,)
+            )
+            return [linha["grupo"] for linha in cur.fetchall()]
+
+    def definir_grupos_cameras(self, usuario_id: int, grupos: list[str]) -> None:
+        """Troca todas as cidades de câmeras do usuário pelas da lista."""
+        with get_cursor() as cur:
+            cur.execute("DELETE FROM usuario_camera_grupos WHERE usuario_id = %s", (usuario_id,))
+            for grupo in grupos:
+                cur.execute(
+                    "INSERT INTO usuario_camera_grupos (usuario_id, grupo) VALUES (%s, %s)", (usuario_id, grupo)
+                )
 
     def get_user_by_username(self, username: str):
         """Retorna o usuário completo (incluindo hash da senha) pelo username."""

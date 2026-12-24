@@ -37,9 +37,15 @@ class CurrentUser:
     role: str
 
 
-def get_current_user(
+PAPEL_PORTARIA = "Portaria"
+MSG_SO_CAMERAS = "O Agente de portaria só tem acesso às câmeras."
+
+
+def usuario_qualquer_papel(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
 ) -> CurrentUser:
+    """Usuário logado, de qualquer papel. Só para as rotas que o Agente de portaria
+    pode usar: `/api/auth/me`, `/api/perfil/*` e `/api/cameras/*`."""
     if not credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -56,6 +62,14 @@ def get_current_user(
         username=payload["username"],
         role=payload["role"],
     )
+
+
+def get_current_user(user: CurrentUser = Depends(usuario_qualquer_papel)) -> CurrentUser:
+    """Usuário logado. Recusa o Agente de portaria: assim toda rota, inclusive as
+    novas, nasce fechada para ele, e só as que pedem `usuario_qualquer_papel` o aceitam."""
+    if user.role == PAPEL_PORTARIA:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=MSG_SO_CAMERAS)
+    return user
 
 
 def require_role(*allowed_roles: str):
@@ -203,9 +217,11 @@ def get_client_ip(request: Request) -> str:
 
 def get_audit_context(
     request: Request,
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(usuario_qualquer_papel),
 ) -> AuditContext:
-    """Quem está agindo e de onde, para `audit.record(...)`."""
+    """Quem está agindo e de onde, para `audit.record(...)`. Aceita qualquer papel: quem
+    barra o Agente de portaria é a dependência de acesso da própria rota (o teste de
+    varredura em test_portaria.py confere que nenhuma rota fica aberta só por esta)."""
     return AuditContext(
         usuario_id=user.id,
         username=user.username,

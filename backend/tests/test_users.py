@@ -123,7 +123,7 @@ class TestCriarUsuario:
         usuario = next(u for u in resp.json() if u["username"] == usuario_gestor["username"])
         assert "password" not in usuario
         assert set(usuario.keys()) == {
-            "id", "username", "role", "email", "email_confirmado", "senha_definida", "totp_ativo",
+            "id", "username", "role", "email", "email_confirmado", "senha_definida", "totp_ativo", "grupos_cameras",
         }
 
     def test_lista_traz_email_confirmado_e_senha_definida(self, client_gestor, usuario_gestor):

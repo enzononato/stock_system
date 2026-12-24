@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import Sidebar from './Sidebar'
 import TopBar from './TopBar'
 import { CommandPalette } from './CommandPalette'
+import { PAPEL_PORTARIA, ROTAS_PORTARIA } from './navigation'
 import { Button } from '@/components/ui/button'
 import { Loader2, X } from 'lucide-react'
 
@@ -70,6 +71,11 @@ export default function AppLayout() {
   }
 
   if (!user) return <Navigate to="/login" replace />
+
+  // O Agente de portaria só vê as câmeras: qualquer outra tela (inclusive a inicial) leva a elas.
+  if (user.role === PAPEL_PORTARIA && !ROTAS_PORTARIA.includes(location.pathname)) {
+    return <Navigate to="/cameras" replace />
+  }
 
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden font-sans">

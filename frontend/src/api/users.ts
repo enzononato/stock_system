@@ -10,6 +10,8 @@ export interface User {
   /** false = convite pendente: a pessoa ainda não criou a própria senha. */
   senha_definida: boolean
   totp_ativo: boolean
+  /** Cidades de câmeras que o Agente de portaria vê (vazio para os outros papéis). */
+  grupos_cameras?: string[]
 }
 
 export async function listUsers() {
@@ -18,7 +20,7 @@ export async function listUsers() {
 }
 
 /** Cria a conta sem senha: o servidor envia o convite para o e-mail. */
-export async function createUser(data: { email: string; role: string }) {
+export async function createUser(data: { email: string; role: string; grupos_cameras?: string[] }) {
   const res = await api.post('/users', data)
   return res.data as { detail: string; convite_enviado: boolean }
 }
@@ -42,4 +44,10 @@ export async function removeUser(id: number) {
 export async function enviarLinkSenha(id: number) {
   const res = await api.post(`/users/${id}/enviar-link-senha`)
   return res.data as { detail: string }
+}
+
+/** Troca as cidades de câmeras do Agente de portaria. */
+export async function atualizarCidadesCameras(id: number, grupos: string[]) {
+  const res = await api.put(`/users/${id}/grupos-cameras`, { grupos })
+  return res.data as User
 }
