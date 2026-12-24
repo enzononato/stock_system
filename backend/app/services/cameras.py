@@ -11,7 +11,10 @@ Tudo o que vem do go2rtc é tratado como dado não confiável.
 from __future__ import annotations
 
 import base64
+import json
 import re
+import threading
+import time
 from typing import Optional
 
 import httpx
@@ -26,6 +29,14 @@ TIMEOUT_SEGUNDOS = 5
 
 # Transporte HTTP alternativo (testes). None = rede de verdade.
 _transporte: Optional[httpx.BaseTransport] = None
+
+# Lista guardada por pouco tempo para conferir, a cada vídeo aberto, a cidade da câmera.
+CACHE_LISTA_SEGUNDOS = 60
+_cache_lista: Optional[tuple[float, list[dict]]] = None
+_trava_cache = threading.Lock()
+
+# Codecs de áudio que o navegador anuncia ao go2rtc (`{"type":"mse","value":"..."}`).
+_PREFIXOS_AUDIO = ("mp4a", "opus", "flac", "alaw", "ulaw")
 
 
 class PonteNaoConfigurada(Exception):
@@ -93,3 +104,39 @@ def url_video(ident: str) -> str:
     elif base.startswith("http://"):
         base = "ws://" + base[len("http://"):]
     return f"{base}/api/ws?src={ident}"
+
+
+def listar_cameras_cache() -> list[dict]:
+    """`listar_cameras()` reaproveitada por até 60 s (abrir 16 vídeos não faz 16 pedidos à ponte)."""
+    global _cache_lista
+    with _trava_cache:
+        agora = time.monotonic()
+        if _cache_lista is not None and agora - _cache_lista[0] < CACHE_LISTA_SEGUNDOS:
+            return _cache_lista[1]
+        lista = listar_cameras()
+        _cache_lista = (agora, lista)
+        return lista
+
+
+def id_base(src: str) -> str:
+    """Id da câmera sem o `_hd` da imagem principal."""
+    return src[: -len("_hd")] if src.endswith("_hd") else src
+
+
+def filtrar_por_grupos(cameras: list[dict], grupos: Optional[set[str]]) -> list[dict]:
+    """`grupos` None = sem restrição (Gestor e Técnico)."""
+    if grupos is None:
+        return cameras
+    return [c for c in cameras if c["grupo"] in grupos]
+
+
+def tirar_audio(texto: str) -> str:
+    """Tira os codecs de áudio do pedido `mse` do navegador; outra mensagem volta igual."""
+    try:
+        dados = json.loads(texto)
+    except ValueError:
+        return texto
+    if not isinstance(dados, dict) or dados.get("type") != "mse" or not isinstance(dados.get("value"), str):
+        return texto
+    codecs = [c for c in dados["value"].split(",") if c.strip() and not c.strip().lower().startswith(_PREFIXOS_AUDIO)]
+    return json.dumps({**dados, "value": ",".join(codecs)})

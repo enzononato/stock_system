@@ -1,4 +1,7 @@
-"""Câmeras da empresa ao vivo (Gestor e Técnico).
+"""Câmeras da empresa ao vivo (Gestor, Técnico e Agente de portaria).
+
+O Agente de portaria vê só as câmeras das cidades que o Gestor liberou para ele
+e recebe o vídeo sem áudio.
 
 - GET  /api/cameras        lista das câmeras publicada pela ponte (go2rtc no computador do CPD)
 - POST /api/cameras/passe  passe de 60 s para abrir o vídeo
@@ -18,7 +21,8 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
 from app.core.security import PASSE_CAMERAS_SEGUNDOS, create_passe_cameras, decode_token
-from app.dependencies import CurrentUser, bearer_scheme, gestor_or_tecnico
+from app.db.user_manager_db import UserDBManager
+from app.dependencies import PAPEL_PORTARIA, CurrentUser, bearer_scheme, usuario_qualquer_papel
 from app.services import cameras
 from app.services.sessao import validar_sessao_ativa
 
@@ -26,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/cameras", tags=["Câmeras"])
 
-PAPEIS_COM_ACESSO = ("Gestor", "Técnico")
+PAPEIS_COM_ACESSO = ("Gestor", "Técnico", PAPEL_PORTARIA)
 MSG_NAO_CONFIGURADA = "As câmeras ainda não foram configuradas neste servidor."
 MSG_INDISPONIVEL = (
     "Não foi possível falar com o computador das câmeras. "
@@ -37,12 +41,27 @@ MSG_INDISPONIVEL = (
 FECHA_PASSE_INVALIDO = 4401
 FECHA_CAMERA_INVALIDA = 4400
 FECHA_PONTE_INDISPONIVEL = 4503
+FECHA_CAMERA_NAO_LIBERADA = 4403
+
+
+def pode_ver_cameras(user: CurrentUser = Depends(usuario_qualquer_papel)) -> CurrentUser:
+    if user.role not in PAPEIS_COM_ACESSO:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Acesso restrito a quem vê as câmeras.")
+    return user
+
+
+def grupos_liberados(usuario_id: int, role: str) -> set[str] | None:
+    """None = vê todas as câmeras; para o Agente de portaria, as cidades liberadas."""
+    if role != PAPEL_PORTARIA:
+        return None
+    return set(UserDBManager().grupos_cameras(usuario_id))
 
 
 @router.get("")
-def listar_cameras(_: CurrentUser = Depends(gestor_or_tecnico)):
+def listar_cameras(usuario: CurrentUser = Depends(pode_ver_cameras)):
     try:
-        return {"cameras": cameras.listar_cameras()}
+        lista = cameras.listar_cameras()
+        return {"cameras": cameras.filtrar_por_grupos(lista, grupos_liberados(usuario.id, usuario.role))}
     except cameras.PonteNaoConfigurada:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MSG_NAO_CONFIGURADA)
     except cameras.PonteIndisponivel:
@@ -52,27 +71,34 @@ def listar_cameras(_: CurrentUser = Depends(gestor_or_tecnico)):
 
 @router.post("/passe")
 def criar_passe(
-    _: CurrentUser = Depends(gestor_or_tecnico),
+    _: CurrentUser = Depends(pode_ver_cameras),
     credenciais: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ):
-    # O access token já foi validado por gestor_or_tecnico; o passe herda os mesmos
+    # O access token já foi validado por pode_ver_cameras; o passe herda os mesmos
     # dados de sessão (inclusive `sv`), para encerrar a sessão também derrubar o passe.
     dados = decode_token(credenciais.credentials, expected_type="access")
     claims = {k: dados[k] for k in ("sub", "username", "role", "sv") if k in dados}
     return {"passe": create_passe_cameras(claims), "validade_segundos": PASSE_CAMERAS_SEGUNDOS}
 
 
-async def _passe_valido(passe: str) -> bool:
+async def _dados_do_passe(passe: str) -> dict | None:
+    """Dados do passe válido (sessão ainda ativa), ou None."""
     if not passe:
-        return False
+        return None
     try:
         dados = decode_token(passe, expected_type="passe_cameras")
         if dados.get("role") not in PAPEIS_COM_ACESSO:
-            return False
+            return None
         await run_in_threadpool(validar_sessao_ativa, dados)
-        return True
+        return dados
     except HTTPException:
-        return False
+        return None
+
+
+def _camera_liberada(src: str, grupos: set[str]) -> bool:
+    """A câmera (sem o `_hd`) está na lista da ponte e numa cidade liberada."""
+    base = cameras.id_base(src)
+    return any(c["id"] == base and c["grupo"] in grupos for c in cameras.listar_cameras_cache())
 
 
 async def _fechar(websocket: WebSocket, codigo: int) -> None:
@@ -90,7 +116,8 @@ async def _fechar(websocket: WebSocket, codigo: int) -> None:
 async def video(websocket: WebSocket, src: str = "", passe: str = ""):
     # Aceita antes de recusar: assim o navegador recebe o código e sabe o motivo.
     await websocket.accept()
-    if not await _passe_valido(passe):
+    dados = await _dados_do_passe(passe)
+    if dados is None:
         await _fechar(websocket, FECHA_PASSE_INVALIDO)
         return
     if not cameras.ID_VIDEO.match(src):
@@ -99,6 +126,17 @@ async def video(websocket: WebSocket, src: str = "", passe: str = ""):
     if not cameras.configurada():
         await _fechar(websocket, FECHA_PONTE_INDISPONIVEL)
         return
+    porteiro = dados.get("role") == PAPEL_PORTARIA
+    if porteiro:
+        try:
+            grupos = await run_in_threadpool(grupos_liberados, int(dados["sub"]), PAPEL_PORTARIA)
+            liberada = await run_in_threadpool(_camera_liberada, src, grupos or set())
+        except (cameras.PonteNaoConfigurada, cameras.PonteIndisponivel):
+            await _fechar(websocket, FECHA_PONTE_INDISPONIVEL)
+            return
+        if not liberada:
+            await _fechar(websocket, FECHA_CAMERA_NAO_LIBERADA)
+            return
 
     try:
         async with connect(
@@ -107,7 +145,7 @@ async def video(websocket: WebSocket, src: str = "", passe: str = ""):
             open_timeout=cameras.TIMEOUT_SEGUNDOS,
             max_size=None,
         ) as remoto:
-            await _repassar(websocket, remoto)
+            await _repassar(websocket, remoto, sem_audio=porteiro)
     except (OSError, asyncio.TimeoutError, WebSocketException):
         logger.warning("Ponte das câmeras não abriu o vídeo de %s", src)
         await _fechar(websocket, FECHA_PONTE_INDISPONIVEL)
@@ -115,14 +153,14 @@ async def video(websocket: WebSocket, src: str = "", passe: str = ""):
     await _fechar(websocket, 1000)
 
 
-async def _repassar(websocket: WebSocket, remoto) -> None:
+async def _repassar(websocket: WebSocket, remoto, *, sem_audio: bool = False) -> None:
     async def do_navegador():
         while True:
             msg = await websocket.receive()
             if msg["type"] == "websocket.disconnect":
                 return
             if msg.get("text") is not None:
-                await remoto.send(msg["text"])
+                await remoto.send(cameras.tirar_audio(msg["text"]) if sem_audio else msg["text"])
             elif msg.get("bytes") is not None:
                 await remoto.send(msg["bytes"])
 
