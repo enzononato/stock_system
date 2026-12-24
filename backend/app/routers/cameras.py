@@ -6,6 +6,7 @@ e recebe o vídeo sem áudio.
 - GET  /api/cameras        lista das câmeras publicada pela ponte (go2rtc no computador do CPD)
 - POST /api/cameras/passe  passe de 60 s para abrir o vídeo
 - WS   /api/cameras/ws     vídeo de uma câmera: repassa o WebSocket do go2rtc ao navegador
+- PUT  /api/cameras/nomes/{id}  troca o nome de uma câmera (Gestor e Técnico)
 - /api/cameras/telas       telas salvas da própria pessoa (GET, POST, PUT /{id}, DELETE /{id})
 
 O navegador nunca fala com o go2rtc nem conhece a senha da ponte: o backend
@@ -14,7 +15,7 @@ repassa as mensagens nos dois sentidos, sem olhar o conteúdo.
 import asyncio
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, status
+from fastapi import APIRouter, Depends, HTTPException, Path, WebSocket, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials
 from starlette.websockets import WebSocketDisconnect, WebSocketState
@@ -22,6 +23,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
 from app.core.security import PASSE_CAMERAS_SEGUNDOS, create_passe_cameras, decode_token
+from app.db.camera_nome_db import CameraNomeDBManager
 from app.db.camera_tela_db import CameraTelaDBManager, NomeRepetido
 from app.db.user_manager_db import UserDBManager
 from app.dependencies import (
@@ -29,9 +31,10 @@ from app.dependencies import (
     CurrentUser,
     bearer_scheme,
     get_audit_context,
+    gestor_or_tecnico,
     usuario_qualquer_papel,
 )
-from app.schemas.cameras import TelaCameras, TelaCamerasResponse
+from app.schemas.cameras import NomeCamera, NomeCameraResponse, TelaCameras, TelaCamerasResponse
 from app.services import audit
 from app.services.audit import AuditContext
 from app.services import cameras
@@ -76,7 +79,8 @@ def grupos_liberados(usuario_id: int, role: str) -> set[str] | None:
 def listar_cameras(usuario: CurrentUser = Depends(pode_ver_cameras)):
     try:
         lista = cameras.listar_cameras()
-        return {"cameras": cameras.filtrar_por_grupos(lista, grupos_liberados(usuario.id, usuario.role))}
+        lista = cameras.filtrar_por_grupos(lista, grupos_liberados(usuario.id, usuario.role))
+        return {"cameras": cameras.aplicar_nomes(lista, CameraNomeDBManager().todos())}
     except cameras.PonteNaoConfigurada:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MSG_NAO_CONFIGURADA)
     except cameras.PonteIndisponivel:
@@ -94,6 +98,17 @@ def criar_passe(
     dados = decode_token(credenciais.credentials, expected_type="access")
     claims = {k: dados[k] for k in ("sub", "username", "role", "sv") if k in dados}
     return {"passe": create_passe_cameras(claims), "validade_segundos": PASSE_CAMERAS_SEGUNDOS}
+
+
+@router.put("/nomes/{camera_id}", response_model=NomeCameraResponse)
+def renomear_camera(
+    body: NomeCamera,
+    camera_id: str = Path(pattern=cameras.ID_CAMERA.pattern),
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    CameraNomeDBManager().definir(ctx, camera_id, body.nome)
+    return {"id": camera_id, "nome": body.nome}
 
 
 def get_camera_tela_db() -> CameraTelaDBManager:

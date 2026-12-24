@@ -1,15 +1,16 @@
 from datetime import datetime
+from typing import Optional
 
 from pydantic import BaseModel, field_validator, model_validator
 
-from app.services.cameras import ID_CAMERA
+from app.services.cameras import ID_CAMERA, LIMITE_TEXTO
 
-DIVISOES = (1, 4, 9, 16)
-MAX_CAMERAS = 16
+DIVISOES = (1, 4, 9, 16, 25, 32)
+MAX_CAMERAS = 32
 
 
 class TelaCameras(BaseModel):
-    """Tela salva: nome (1 a 60 caracteres), divisão da grade e câmeras (1 a 16, sem `_hd`)."""
+    """Tela salva: nome (1 a 60 caracteres), divisão da grade e câmeras (1 a 32, sem `_hd`)."""
 
     nome: str
     divisao: int
@@ -29,7 +30,7 @@ class TelaCameras(BaseModel):
     @classmethod
     def _divisao(cls, v: int) -> int:
         if v not in DIVISOES:
-            raise ValueError("A tela se divide em 1, 4, 9 ou 16 quadros.")
+            raise ValueError("A tela se divide em 1, 4, 9, 16, 25 ou 32 quadros.")
         return v
 
     @field_validator("cameras")
@@ -38,7 +39,7 @@ class TelaCameras(BaseModel):
         if not v:
             raise ValueError("Escolha ao menos uma câmera.")
         if len(v) > MAX_CAMERAS:
-            raise ValueError("No máximo 16 câmeras por tela.")
+            raise ValueError(f"No máximo {MAX_CAMERAS} câmeras por tela.")
         if len(set(v)) != len(v):
             raise ValueError("A mesma câmera aparece mais de uma vez.")
         if any(not ID_CAMERA.match(c) for c in v):
@@ -50,6 +51,25 @@ class TelaCameras(BaseModel):
         if len(self.cameras) > self.divisao:
             raise ValueError("Há mais câmeras do que quadros na tela.")
         return self
+
+
+class NomeCamera(BaseModel):
+    """Nome novo da câmera; vazio volta ao nome que vem da ponte."""
+
+    nome: Optional[str] = None
+
+    @field_validator("nome")
+    @classmethod
+    def _nome(cls, v: Optional[str]) -> Optional[str]:
+        v = (v or "").strip()
+        if len(v) > LIMITE_TEXTO:
+            raise ValueError(f"O nome da câmera tem no máximo {LIMITE_TEXTO} caracteres.")
+        return v or None
+
+
+class NomeCameraResponse(BaseModel):
+    id: str
+    nome: Optional[str] = None
 
 
 class TelaCamerasResponse(BaseModel):

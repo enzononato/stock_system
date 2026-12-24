@@ -110,7 +110,7 @@ def url_video(ident: str) -> str:
 
 
 def listar_cameras_cache() -> list[dict]:
-    """`listar_cameras()` reaproveitada por até 60 s (abrir 16 vídeos não faz 16 pedidos à ponte)."""
+    """`listar_cameras()` reaproveitada por até 60 s (abrir 32 vídeos não faz 32 pedidos à ponte)."""
     global _cache_lista
     with _trava_cache:
         agora = time.monotonic()
@@ -133,6 +133,14 @@ def listar_cameras_cache() -> list[dict]:
 def id_base(src: str) -> str:
     """Id da câmera sem o `_hd` da imagem principal."""
     return src[: -len("_hd")] if src.endswith("_hd") else src
+
+
+def aplicar_nomes(cameras: list[dict], nomes: dict[str, str]) -> list[dict]:
+    """Troca o nome das câmeras renomeadas pela equipe; o da ponte vai em `nome_original`."""
+    return [
+        {**c, "nome": nomes[c["id"]], "nome_original": c["nome"]} if c["id"] in nomes else c
+        for c in cameras
+    ]
 
 
 def filtrar_por_grupos(cameras: list[dict], grupos: Optional[set[str]]) -> list[dict]:
