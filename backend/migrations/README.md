@@ -37,6 +37,7 @@ managers em `app/db/`; as migrações partem delas.
 | 0900-0999 | Login por e-mail (confirmação do e-mail corporativo) |
 | 1000-1099 | Coletor de dados da máquina |
 | 1100-1199 | Câmeras (Agente de portaria, telas salvas, nomes) |
+| 1200-1299 | Monitoramento (níveis de falha do Zabbix) |
 
 ## Como roda
 

@@ -116,6 +116,13 @@ class Settings(BaseSettings):
     GO2RTC_USUARIO: str = "patrimonio"
     GO2RTC_SENHA: str = ""
 
+    # Zabbix (somente leitura): endereço que abre no navegador e token de API.
+    # Vazio = monitoramento desligado (a API responde 503 com uma mensagem clara).
+    ZABBIX_URL: str = ""
+    ZABBIX_TOKEN: str = ""
+    # Verifica o certificado quando o endereço é https
+    ZABBIX_VERIFY_TLS: bool = True
+
     # Limiares dos alertas do painel, em dias
     ALERTA_GARANTIA_DIAS: int = 30
     ALERTA_TERMO_PENDENTE_DIAS: int = 3

@@ -1,0 +1,246 @@
+"""Leitura do Zabbix: problemas abertos e equipamentos monitorados.
+
+Só chama métodos de leitura (`*.get`) da API JSON-RPC (feito e conferido com o Zabbix 8.0).
+Nada é gravado: a tela mostra o que o Zabbix diz agora, relido no máximo a cada 30 s.
+O token fica só no `.env` do servidor. O que vem de lá é tratado como dado não confiável.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from typing import Any, Optional
+
+import httpx
+
+from app.core.config import settings
+from app.core.tempo import FUSO_BRASILIA
+
+logger = logging.getLogger(__name__)
+
+# A leitura do último ping de todos os equipamentos leva alguns segundos com o cache do Zabbix frio.
+TIMEOUT_SEGUNDOS = 15
+CACHE_SEGUNDOS = 30
+# Falha guardada por pouco tempo, para as telas abertas não esperarem o tempo limite uma a uma.
+CACHE_FALHA_SEGUNDOS = 10
+# Ping mais antigo que isto não diz como o equipamento está agora.
+PING_VALIDO_SEGUNDOS = 15 * 60
+LIMITE_PROBLEMAS = 5000
+
+# Grupo em que o Zabbix põe tudo o que descobre sozinho: não diz o tipo do equipamento.
+GRUPO_DESCOBERTOS = "Discovered hosts"
+TIPO_PADRAO = "Outros"
+
+# Transporte HTTP alternativo (testes). None = rede de verdade.
+_transporte: Optional[httpx.BaseTransport] = None
+_cache: Optional[tuple[float, "dict | Exception"]] = None
+_trava_cache = threading.Lock()
+
+
+class ZabbixNaoConfigurado(Exception):
+    """ZABBIX_URL ou ZABBIX_TOKEN vazios."""
+
+
+class ZabbixIndisponivel(Exception):
+    """O Zabbix não respondeu ou devolveu algo inesperado."""
+
+
+class ZabbixRecusou(Exception):
+    """O Zabbix respondeu com erro (token inválido, vencido ou sem permissão)."""
+
+
+def configurado() -> bool:
+    return bool(settings.ZABBIX_URL.strip() and settings.ZABBIX_TOKEN.strip())
+
+
+def _chamar(cliente: httpx.Client, metodo: str, parametros: dict) -> list[dict]:
+    try:
+        resp = cliente.post("/api_jsonrpc.php", json={
+            "jsonrpc": "2.0", "method": metodo, "params": parametros, "id": 1,
+        })
+        resp.raise_for_status()
+        corpo = resp.json()
+    except (httpx.HTTPError, ValueError) as erro:
+        raise ZabbixIndisponivel(f"{metodo}: {type(erro).__name__}") from erro
+    if not isinstance(corpo, dict):
+        raise ZabbixIndisponivel(f"{metodo}: resposta inesperada")
+    if "error" in corpo:
+        raise ZabbixRecusou(metodo)
+    resultado = corpo.get("result")
+    if not isinstance(resultado, list):
+        raise ZabbixIndisponivel(f"{metodo}: resposta inesperada")
+    return [item for item in resultado if isinstance(item, dict)]
+
+
+def _numero(valor: Any) -> float:
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _ultimos_valores(cliente: httpx.Client, chave: str) -> dict[str, float]:
+    """Último valor recente do item `chave` por equipamento. O ping é um complemento:
+    se esta leitura falhar, a tela abre assim mesmo, sem a situação desses equipamentos."""
+    try:
+        itens = _chamar(cliente, "item.get", {
+            "output": ["hostid", "lastvalue", "lastclock"],
+            "filter": {"key_": [chave]},
+            "monitored": True,
+        })
+    except (ZabbixIndisponivel, ZabbixRecusou) as erro:
+        logger.warning("Zabbix: leitura de %s falhou (%s)", chave, erro)
+        return {}
+    limite = time.time() - PING_VALIDO_SEGUNDOS
+    return {
+        str(i.get("hostid")): _numero(i.get("lastvalue"))
+        for i in itens if _numero(i.get("lastclock")) >= limite
+    }
+
+
+def _tipo_e_local(grupos: list) -> tuple[str, Optional[str]]:
+    """`PCs/JUAZEIRO` → ("PCs", "JUAZEIRO"); `Links` → ("Links", None)."""
+    nomes = [
+        g["name"] for g in grupos
+        if isinstance(g, dict) and isinstance(g.get("name"), str) and g["name"] != GRUPO_DESCOBERTOS
+    ]
+    if not nomes:
+        return TIPO_PADRAO, None
+    escolhido = next((n for n in nomes if "/" in n), nomes[0])
+    tipo, _, local = escolhido.partition("/")
+    return tipo.strip() or TIPO_PADRAO, local.strip() or None
+
+
+def _situacao(host: dict, interfaces: list[dict], ping: Optional[float]) -> str:
+    if str(host.get("maintenance_status")) == "1":
+        return "manutencao"
+    if ping is not None:
+        return "no_ar" if ping >= 1 else "fora"
+    # 0 = desconhecido, 1 = responde, 2 = não responde (agente ativo; agente comum ou SNMP).
+    sinais = {str(host.get("active_available"))} | {str(i.get("available")) for i in interfaces}
+    if "1" in sinais:
+        return "no_ar"
+    return "fora" if "2" in sinais else "sem_dados"
+
+
+def _equipamento(host: dict, ping: dict[str, float], latencia: dict[str, float]) -> dict:
+    ident = str(host.get("hostid"))
+    interfaces = [i for i in host.get("interfaces") or [] if isinstance(i, dict)]
+    principal = next((i for i in interfaces if str(i.get("main")) == "1"), interfaces[0] if interfaces else {})
+    endereco = principal.get("ip") if str(principal.get("useip")) == "1" else principal.get("dns")
+    tipo, local = _tipo_e_local(host.get("hostgroups") or [])
+    situacao = _situacao(host, interfaces, ping.get(ident))
+    segundos = latencia.get(ident)
+    return {
+        "id": ident,
+        "nome": str(host.get("name") or host.get("host") or ident),
+        "tipo": tipo,
+        "local": local,
+        "ip": endereco or None,
+        "situacao": situacao,
+        "latencia_ms": round(segundos * 1000, 1) if segundos and situacao == "no_ar" else None,
+        "problemas": 0,
+    }
+
+
+def _hora(clock: Any) -> str:
+    return datetime.fromtimestamp(_numero(clock), FUSO_BRASILIA).isoformat()
+
+
+def _ler() -> dict:
+    with httpx.Client(
+        base_url=settings.ZABBIX_URL.strip().rstrip("/"),
+        headers={"Authorization": f"Bearer {settings.ZABBIX_TOKEN.strip()}"},
+        timeout=TIMEOUT_SEGUNDOS,
+        verify=settings.ZABBIX_VERIFY_TLS,
+        transport=_transporte,
+    ) as cliente, ThreadPoolExecutor(max_workers=4) as tarefas:
+        pedido_ping = tarefas.submit(_ultimos_valores, cliente, "icmpping")
+        pedido_latencia = tarefas.submit(_ultimos_valores, cliente, "icmppingsec")
+        pedido_hosts = tarefas.submit(_chamar, cliente, "host.get", {
+            "output": ["hostid", "host", "name", "maintenance_status", "active_available"],
+            "selectHostGroups": ["name"],
+            "selectInterfaces": ["ip", "dns", "useip", "main", "available"],
+            "monitored_hosts": True,
+        })
+        pedido_problemas = tarefas.submit(_chamar, cliente, "problem.get", {
+            "output": ["eventid", "objectid", "name", "severity", "clock", "acknowledged"],
+            "selectTags": ["tag", "value"],
+            "suppressed": False,
+            "sortfield": ["eventid"],
+            "sortorder": "DESC",
+            "limit": LIMITE_PROBLEMAS,
+        })
+        hosts = pedido_hosts.result()
+        abertos = pedido_problemas.result()
+        # O problema não diz o equipamento. `monitored` deixa de fora o que foi desativado no
+        # Zabbix e ficou aberto para sempre (a tela de problemas do Zabbix faz o mesmo).
+        gatilhos = _chamar(cliente, "trigger.get", {
+            "output": ["triggerid"],
+            "triggerids": sorted({str(p.get("objectid")) for p in abertos}),
+            "selectHosts": ["hostid"],
+            "monitored": True,
+        }) if abertos else []
+        equipamentos = {
+            e["id"]: e
+            for e in (_equipamento(h, pedido_ping.result(), pedido_latencia.result()) for h in hosts)
+        }
+
+    host_do_gatilho = {
+        str(g.get("triggerid")): str(h.get("hostid"))
+        for g in gatilhos for h in (g.get("hosts") or [])[:1] if isinstance(h, dict)
+    }
+    problemas = []
+    for p in abertos:
+        equipamento = equipamentos.get(host_do_gatilho.get(str(p.get("objectid")), ""))
+        if equipamento is None:
+            continue
+        equipamento["problemas"] += 1
+        problemas.append({
+            "id": str(p.get("eventid")),
+            "nome": str(p.get("name") or "Problema sem nome"),
+            "severidade": min(5, max(0, int(_numero(p.get("severity"))))),
+            # Marca dos modelos oficiais do Zabbix para antivírus, firewall e atualizações.
+            "seguranca": {"tag": "scope", "value": "security"} in (p.get("tags") or []),
+            "reconhecido": str(p.get("acknowledged")) == "1",
+            "desde": _hora(p.get("clock")),
+            "equipamento": {k: equipamento[k] for k in ("id", "nome", "tipo", "local")},
+        })
+    # Ordenação estável: dentro da mesma gravidade continua do mais novo ao mais antigo.
+    problemas.sort(key=lambda p: -p["severidade"])
+    return {
+        "lido_em": _hora(time.time()),
+        "problemas": problemas,
+        "equipamentos": sorted(equipamentos.values(), key=lambda e: (e["tipo"], e["local"] or "", e["nome"])),
+    }
+
+
+def resumo() -> dict:
+    """Problemas e equipamentos, reaproveitados por até 30 s entre todas as telas abertas."""
+    global _cache
+    if not configurado():
+        raise ZabbixNaoConfigurado()
+    with _trava_cache:
+        if _cache is not None:
+            momento, valor = _cache
+            validade = CACHE_FALHA_SEGUNDOS if isinstance(valor, Exception) else CACHE_SEGUNDOS
+            if time.monotonic() - momento < validade:
+                if isinstance(valor, Exception):
+                    raise type(valor)(*valor.args)
+                return valor
+        try:
+            dados = _ler()
+        except (ZabbixIndisponivel, ZabbixRecusou) as erro:
+            logger.warning("Zabbix: %s (%s)", type(erro).__name__, erro)
+            _cache = (time.monotonic(), erro)
+            raise
+        _cache = (time.monotonic(), dados)
+        return dados
+
+
+def nivel_do_problema(severidade: int, niveis: list[dict]) -> Optional[dict]:
+    """Nível de maior `severidade_min` que não passa da gravidade do problema."""
+    cobrem = [n for n in niveis if n["severidade_min"] <= severidade]
+    return max(cobrem, key=lambda n: n["severidade_min"], default=None)

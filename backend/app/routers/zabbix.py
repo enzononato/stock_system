@@ -1,0 +1,105 @@
+"""Monitoramento: o que o Zabbix diz agora e os níveis de falha da empresa.
+
+- GET  /api/zabbix/resumo       problemas abertos e equipamentos monitorados (Gestor e Técnico)
+- GET  /api/zabbix/niveis       níveis de falha (Gestor e Técnico)
+- POST /api/zabbix/niveis, PUT e DELETE /api/zabbix/niveis/{id}  cadastro dos níveis (Gestor)
+
+O navegador nunca fala com o Zabbix nem recebe o token.
+"""
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.db.nivel_falha_db import NivelFalhaDBManager, NivelRepetido
+from app.dependencies import CurrentUser, get_audit_context, gestor_only, gestor_or_tecnico
+from app.schemas.zabbix import NivelFalha, NivelFalhaResponse, ResumoZabbix
+from app.services import zabbix
+from app.services.audit import AuditContext
+
+router = APIRouter(prefix="/api/zabbix", tags=["Monitoramento"])
+
+MSG_NAO_CONFIGURADO = "O Zabbix ainda não foi configurado neste servidor."
+MSG_INDISPONIVEL = (
+    "Não foi possível falar com o Zabbix. "
+    "Confira se ele está no ar e se este servidor alcança a rede da empresa."
+)
+MSG_RECUSOU = (
+    "O Zabbix recusou o pedido. Confira se o token ainda vale "
+    "e se o usuário dele pode ver os equipamentos."
+)
+MSG_REPETIDO = "Já existe um nível com esse nome ou com essa gravidade."
+MSG_NAO_ENCONTRADO = "Nível não encontrado."
+
+
+def get_nivel_falha_db() -> NivelFalhaDBManager:
+    return NivelFalhaDBManager()
+
+
+@router.get("/resumo", response_model=ResumoZabbix)
+def obter_resumo(
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    db: NivelFalhaDBManager = Depends(get_nivel_falha_db),
+):
+    try:
+        dados = zabbix.resumo()
+    except zabbix.ZabbixNaoConfigurado:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MSG_NAO_CONFIGURADO)
+    except zabbix.ZabbixRecusou:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MSG_RECUSOU)
+    except zabbix.ZabbixIndisponivel:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MSG_INDISPONIVEL)
+    niveis = db.listar()
+    # Os níveis entram fora do cache: mudar um nível vale na próxima leitura da tela.
+    return {
+        **dados,
+        "problemas": [
+            {**p, "nivel": zabbix.nivel_do_problema(p["severidade"], niveis)} for p in dados["problemas"]
+        ],
+    }
+
+
+@router.get("/niveis", response_model=list[NivelFalhaResponse])
+def listar_niveis(
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    db: NivelFalhaDBManager = Depends(get_nivel_falha_db),
+):
+    return db.listar()
+
+
+@router.post("/niveis", response_model=NivelFalhaResponse, status_code=status.HTTP_201_CREATED)
+def criar_nivel(
+    body: NivelFalha,
+    _: CurrentUser = Depends(gestor_only),
+    db: NivelFalhaDBManager = Depends(get_nivel_falha_db),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    try:
+        return db.criar(ctx, body.model_dump())
+    except NivelRepetido:
+        raise HTTPException(status.HTTP_409_CONFLICT, MSG_REPETIDO)
+
+
+@router.put("/niveis/{nivel_id}", response_model=NivelFalhaResponse)
+def atualizar_nivel(
+    nivel_id: int,
+    body: NivelFalha,
+    _: CurrentUser = Depends(gestor_only),
+    db: NivelFalhaDBManager = Depends(get_nivel_falha_db),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    try:
+        nivel = db.atualizar(ctx, nivel_id, body.model_dump())
+    except NivelRepetido:
+        raise HTTPException(status.HTTP_409_CONFLICT, MSG_REPETIDO)
+    if nivel is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MSG_NAO_ENCONTRADO)
+    return nivel
+
+
+@router.delete("/niveis/{nivel_id}", status_code=status.HTTP_204_NO_CONTENT)
+def apagar_nivel(
+    nivel_id: int,
+    _: CurrentUser = Depends(gestor_only),
+    db: NivelFalhaDBManager = Depends(get_nivel_falha_db),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    if not db.apagar(ctx, nivel_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MSG_NAO_ENCONTRADO)
