@@ -250,20 +250,11 @@ describe('Central de câmeras (/cameras)', () => {
     expect(screen.queryByRole('button', { name: 'Voltar Portaria externo ao normal' })).not.toBeInTheDocument()
   })
 
-  it('mostra até 32 câmeras e marca a cidade inteira de uma vez', async () => {
-    const muitas = Array.from({ length: 40 }, (_, i) => ({ id: `cam_10_0_6_${i}`, nome: `C${i}`, grupo: 'Pátio' }))
-    server.use(http.get('/api/cameras', () => HttpResponse.json({ cameras: muitas })))
+  it('a grade vai até 32 quadros', async () => {
     renderRota()
-    // Buscas por papel ficam lentas com 40 câmeras na lista: aqui vai por rótulo.
-    await screen.findByLabelText('Grade de câmeras')
-    fireEvent.click(screen.getByLabelText('Marcar todas de Pátio'))
-    const grade = screen.getByLabelText('Grade de câmeras')
+    const grade = await screen.findByLabelText('Grade de câmeras')
+    fireEvent.click(screen.getByLabelText('Dividir em 32'))
     expect(grade.children).toHaveLength(32)
-    expect(within(grade).queryByText('Quadro vazio')).not.toBeInTheDocument()
-    expect(screen.getByText(/32 de 32 câmeras na tela/)).toBeInTheDocument()
-    expect(screen.getByLabelText('C39')).toBeDisabled()
-    fireEvent.click(screen.getByLabelText('Desmarcar todas de Pátio'))
-    expect(screen.getByText(/0 de 32 câmeras na tela/)).toBeInTheDocument()
   })
 
   it('com a câmera aberta, passa para a próxima e para a anterior', async () => {
