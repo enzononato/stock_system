@@ -74,6 +74,7 @@ def zabbix(monkeypatch):
         "host.get": HOSTS,
         "problem.get": PROBLEMAS,
         "trigger.get": GATILHOS,
+        "antivirus": [],
         "icmpping": [_ping("3", "0", agora), _ping("4", "1", agora), _ping("5", "1", agora - 7200)],
         "icmppingsec": [_ping("3", "0", agora), _ping("4", "0.0334", agora), _ping("5", "0.01", agora - 7200)],
     }
@@ -85,7 +86,12 @@ def zabbix(monkeypatch):
         if request.headers.get("Authorization") != f"Bearer {TOKEN}":
             return httpx.Response(200, json={"jsonrpc": "2.0", "error": {"code": -32602, "data": "Not authorized."}, "id": 1})
         metodo = corpo["method"]
-        chave = corpo["params"]["filter"]["key_"][0] if metodo == "item.get" else metodo
+        params = corpo["params"]
+        if metodo == "item.get":
+            # A busca por antivírus usa `search`; o ping, `filter`.
+            chave = "antivirus" if "search" in params else params["filter"]["key_"][0]
+        else:
+            chave = metodo
         resposta = respostas[chave]
         if isinstance(resposta, httpx.Response):
             return resposta

@@ -31,6 +31,15 @@ LIMITE_PROBLEMAS = 5000
 
 # Grupo em que o Zabbix põe tudo o que descobre sozinho: não diz o tipo do equipamento.
 GRUPO_DESCOBERTOS = "Discovered hosts"
+# Serviços do Windows que provam outro antivírus rodando (0 = rodando). Com ele, o Windows
+# desliga o Defender sozinho, e o aviso "Defender desligado" do Zabbix é alarme falso.
+SERVICOS_ANTIVIRUS = {
+    'service.info["EPSecurityService"': "Bitdefender",
+    'service.info["AVP': "Kaspersky",
+    'service.info["mc-fw-host"': "McAfee",
+}
+# Começo dos avisos do próprio Defender ("Windows: Defender real-time protection is off").
+AVISO_DEFENDER = "Windows: Defender "
 TIPO_PADRAO = "Outros"
 
 # Transporte HTTP alternativo (testes). None = rede de verdade.
@@ -55,7 +64,7 @@ def configurado() -> bool:
     return bool(settings.ZABBIX_URL.strip() and settings.ZABBIX_TOKEN.strip())
 
 
-def _chamar(cliente: httpx.Client, metodo: str, parametros: dict) -> list[dict]:
+def chamar(cliente: httpx.Client, metodo: str, parametros: dict) -> list[dict]:
     try:
         resp = cliente.post("/api_jsonrpc.php", json={
             "jsonrpc": "2.0", "method": metodo, "params": parametros, "id": 1,
@@ -85,7 +94,7 @@ def _ultimos_valores(cliente: httpx.Client, chave: str) -> dict[str, float]:
     """Último valor recente do item `chave` por equipamento. O ping é um complemento:
     se esta leitura falhar, a tela abre assim mesmo, sem a situação desses equipamentos."""
     try:
-        itens = _chamar(cliente, "item.get", {
+        itens = chamar(cliente, "item.get", {
             "output": ["hostid", "lastvalue", "lastclock"],
             "filter": {"key_": [chave]},
             "monitored": True,
@@ -145,27 +154,53 @@ def _equipamento(host: dict, ping: dict[str, float], latencia: dict[str, float])
     }
 
 
-def _hora(clock: Any) -> str:
+def hora(clock: Any) -> str:
     return datetime.fromtimestamp(_numero(clock), FUSO_BRASILIA).isoformat()
 
 
-def _ler() -> dict:
-    with httpx.Client(
+def abrir_cliente(timeout: float = TIMEOUT_SEGUNDOS) -> httpx.Client:
+    return httpx.Client(
         base_url=settings.ZABBIX_URL.strip().rstrip("/"),
         headers={"Authorization": f"Bearer {settings.ZABBIX_TOKEN.strip()}"},
-        timeout=TIMEOUT_SEGUNDOS,
+        timeout=timeout,
         verify=settings.ZABBIX_VERIFY_TLS,
         transport=_transporte,
-    ) as cliente, ThreadPoolExecutor(max_workers=4) as tarefas:
+    )
+
+
+def antivirus_rodando(cliente: httpx.Client, hostids: Optional[list[str]] = None) -> dict[str, str]:
+    """`{hostid: antivírus}` de quem tem outro antivírus além do Defender. Complemento, como o ping."""
+    try:
+        itens = chamar(cliente, "item.get", {
+            "output": ["hostid", "key_", "lastvalue", "lastclock"],
+            "search": {"key_": list(SERVICOS_ANTIVIRUS)},
+            "searchByAny": True,
+            "startSearch": True,
+            "monitored": True,
+            **({"hostids": hostids} if hostids else {}),
+        })
+    except (ZabbixIndisponivel, ZabbixRecusou) as erro:
+        logger.warning("Zabbix: leitura dos antivírus falhou (%s)", erro)
+        return {}
+    return {
+        str(i.get("hostid")): nome
+        for i in itens for inicio, nome in SERVICOS_ANTIVIRUS.items()
+        if str(i.get("key_")).startswith(inicio) and _numero(i.get("lastclock")) and str(i.get("lastvalue")) == "0"
+    }
+
+
+def _ler() -> dict:
+    with abrir_cliente() as cliente, ThreadPoolExecutor(max_workers=5) as tarefas:
+        pedido_antivirus = tarefas.submit(antivirus_rodando, cliente)
         pedido_ping = tarefas.submit(_ultimos_valores, cliente, "icmpping")
         pedido_latencia = tarefas.submit(_ultimos_valores, cliente, "icmppingsec")
-        pedido_hosts = tarefas.submit(_chamar, cliente, "host.get", {
+        pedido_hosts = tarefas.submit(chamar, cliente, "host.get", {
             "output": ["hostid", "host", "name", "maintenance_status", "active_available"],
             "selectHostGroups": ["name"],
             "selectInterfaces": ["ip", "dns", "useip", "main", "available"],
             "monitored_hosts": True,
         })
-        pedido_problemas = tarefas.submit(_chamar, cliente, "problem.get", {
+        pedido_problemas = tarefas.submit(chamar, cliente, "problem.get", {
             "output": ["eventid", "objectid", "name", "severity", "clock", "acknowledged"],
             "selectTags": ["tag", "value"],
             "suppressed": False,
@@ -177,7 +212,7 @@ def _ler() -> dict:
         abertos = pedido_problemas.result()
         # O problema não diz o equipamento. `monitored` deixa de fora o que foi desativado no
         # Zabbix e ficou aberto para sempre (a tela de problemas do Zabbix faz o mesmo).
-        gatilhos = _chamar(cliente, "trigger.get", {
+        gatilhos = chamar(cliente, "trigger.get", {
             "output": ["triggerid"],
             "triggerids": sorted({str(p.get("objectid")) for p in abertos}),
             "selectHosts": ["hostid"],
@@ -188,6 +223,7 @@ def _ler() -> dict:
             for e in (_equipamento(h, pedido_ping.result(), pedido_latencia.result()) for h in hosts)
         }
 
+    antivirus = pedido_antivirus.result()
     host_do_gatilho = {
         str(g.get("triggerid")): str(h.get("hostid"))
         for g in gatilhos for h in (g.get("hosts") or [])[:1] if isinstance(h, dict)
@@ -198,20 +234,23 @@ def _ler() -> dict:
         if equipamento is None:
             continue
         equipamento["problemas"] += 1
+        nome = str(p.get("name") or "Problema sem nome")
+        outro_antivirus = antivirus.get(equipamento["id"]) if nome.startswith(AVISO_DEFENDER) else None
         problemas.append({
             "id": str(p.get("eventid")),
-            "nome": str(p.get("name") or "Problema sem nome"),
+            "nome": nome,
             "severidade": min(5, max(0, int(_numero(p.get("severity"))))),
             # Marca dos modelos oficiais do Zabbix para antivírus, firewall e atualizações.
-            "seguranca": {"tag": "scope", "value": "security"} in (p.get("tags") or []),
+            "seguranca": not outro_antivirus and {"tag": "scope", "value": "security"} in (p.get("tags") or []),
+            "outro_antivirus": outro_antivirus,
             "reconhecido": str(p.get("acknowledged")) == "1",
-            "desde": _hora(p.get("clock")),
+            "desde": hora(p.get("clock")),
             "equipamento": {k: equipamento[k] for k in ("id", "nome", "tipo", "local")},
         })
     # Ordenação estável: dentro da mesma gravidade continua do mais novo ao mais antigo.
     problemas.sort(key=lambda p: -p["severidade"])
     return {
-        "lido_em": _hora(time.time()),
+        "lido_em": hora(time.time()),
         "problemas": problemas,
         "equipamentos": sorted(equipamentos.values(), key=lambda e: (e["tipo"], e["local"] or "", e["nome"])),
     }

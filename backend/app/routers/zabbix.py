@@ -1,17 +1,29 @@
 """Monitoramento: o que o Zabbix diz agora e os níveis de falha da empresa.
 
 - GET  /api/zabbix/resumo       problemas abertos e equipamentos monitorados (Gestor e Técnico)
+- GET  /api/zabbix/maquinas     computadores: antivírus, atualizações, disco e cadastro (Gestor e Técnico)
+- GET  /api/zabbix/itens/{id}   o que o Zabbix sabe de um equipamento do Patrimônio (Gestor e Técnico)
 - GET  /api/zabbix/niveis       níveis de falha (Gestor e Técnico)
 - POST /api/zabbix/niveis, PUT e DELETE /api/zabbix/niveis/{id}  cadastro dos níveis (Gestor)
 
 O navegador nunca fala com o Zabbix nem recebe o token.
 """
+from contextlib import contextmanager
+
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.db.inventory_manager_db import InventoryDBManager
 from app.db.nivel_falha_db import NivelFalhaDBManager, NivelRepetido
-from app.dependencies import CurrentUser, get_audit_context, gestor_only, gestor_or_tecnico
-from app.schemas.zabbix import NivelFalha, NivelFalhaResponse, ResumoZabbix
-from app.services import zabbix
+from app.db.zabbix_vinculo_db import itens_por_host, nome_curto
+from app.dependencies import (
+    CurrentUser,
+    get_audit_context,
+    get_inventory_db,
+    gestor_only,
+    gestor_or_tecnico,
+)
+from app.schemas.zabbix import FichaZabbix, Maquinas, NivelFalha, NivelFalhaResponse, ResumoZabbix
+from app.services import zabbix, zabbix_maquinas
 from app.services.audit import AuditContext
 
 router = APIRouter(prefix="/api/zabbix", tags=["Monitoramento"])
@@ -33,26 +45,69 @@ def get_nivel_falha_db() -> NivelFalhaDBManager:
     return NivelFalhaDBManager()
 
 
-@router.get("/resumo", response_model=ResumoZabbix)
-def obter_resumo(
-    _: CurrentUser = Depends(gestor_or_tecnico),
-    db: NivelFalhaDBManager = Depends(get_nivel_falha_db),
-):
+@contextmanager
+def _erros_do_zabbix():
+    """Falha do Zabbix vira 503 com o que a pessoa deve conferir."""
     try:
-        dados = zabbix.resumo()
+        yield
     except zabbix.ZabbixNaoConfigurado:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MSG_NAO_CONFIGURADO)
     except zabbix.ZabbixRecusou:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MSG_RECUSOU)
     except zabbix.ZabbixIndisponivel:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, MSG_INDISPONIVEL)
+
+
+def _com_nivel(problemas: list[dict], db: NivelFalhaDBManager) -> list[dict]:
+    """Os níveis entram fora do cache: mudar um nível vale na próxima leitura da tela."""
     niveis = db.listar()
-    # Os níveis entram fora do cache: mudar um nível vale na próxima leitura da tela.
+    return [{**p, "nivel": zabbix.nivel_do_problema(p["severidade"], niveis)} for p in problemas]
+
+
+@router.get("/resumo", response_model=ResumoZabbix)
+def obter_resumo(
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    db: NivelFalhaDBManager = Depends(get_nivel_falha_db),
+):
+    with _erros_do_zabbix():
+        dados = zabbix.resumo()
+    return {**dados, "problemas": _com_nivel(dados["problemas"], db)}
+
+
+@router.get("/maquinas", response_model=Maquinas)
+def listar_maquinas(_: CurrentUser = Depends(gestor_or_tecnico)):
+    with _erros_do_zabbix():
+        equipamentos = zabbix.resumo()["equipamentos"]
+        leituras = zabbix_maquinas.maquinas()
+    itens = itens_por_host()
     return {
-        **dados,
-        "problemas": [
-            {**p, "nivel": zabbix.nivel_do_problema(p["severidade"], niveis)} for p in dados["problemas"]
-        ],
+        "maquinas": [
+            {**leituras[e["id"]], "equipamento": e, "item": itens.get(nome_curto(e["nome"]))}
+            for e in equipamentos if e["id"] in leituras
+        ]
+    }
+
+
+@router.get("/itens/{item_id}", response_model=FichaZabbix)
+def ficha_do_item(
+    item_id: int,
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    inv: InventoryDBManager = Depends(get_inventory_db),
+    db: NivelFalhaDBManager = Depends(get_nivel_falha_db),
+):
+    item = inv.get_item(item_id)
+    if not item:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Item não encontrado.")
+    with _erros_do_zabbix():
+        dados = zabbix.resumo()
+    vinculo, equipamento = zabbix_maquinas.localizar(item, dados["equipamentos"])
+    if equipamento is None:
+        return {"vinculo": None, "equipamento": None, "problemas": [], "maquina": None}
+    return {
+        "vinculo": vinculo,
+        "equipamento": equipamento,
+        "problemas": _com_nivel([p for p in dados["problemas"] if p["equipamento"]["id"] == equipamento["id"]], db),
+        "maquina": zabbix_maquinas.maquina(equipamento["id"]),
     }
 
 

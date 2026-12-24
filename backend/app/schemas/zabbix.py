@@ -61,6 +61,8 @@ class Problema(BaseModel):
     severidade: int
     nivel: Optional[NivelFalhaResponse]
     seguranca: bool
+    # Nome do antivírus que explica o Defender desligado (não é falha).
+    outro_antivirus: Optional[str]
     reconhecido: bool
     desde: str
     equipamento: EquipamentoRef
@@ -70,3 +72,49 @@ class ResumoZabbix(BaseModel):
     lido_em: str
     problemas: list[Problema]
     equipamentos: list[EquipamentoMonitorado]
+
+
+Pendencia = Literal[
+    "sem_antivirus", "sem_atualizacao", "windows_sem_suporte", "windows_nao_ativado", "sem_bitlocker", "disco_cheio"
+]
+
+
+class LeituraMaquina(BaseModel):
+    """`None` = o Zabbix não tem leitura recente do campo."""
+
+    sistema: Optional[str]
+    memoria_gb: Optional[int]
+    disco_total_gb: Optional[int]
+    disco_usado_pct: Optional[int]
+    antivirus: Optional[str]
+    dias_sem_atualizacao: Optional[int]
+    bitlocker: Optional[bool]
+    ativado: Optional[bool]
+    ligado_desde: Optional[str]
+    lido_em: Optional[str]
+    pendencias: list[Pendencia]
+
+
+class ItemVinculado(BaseModel):
+    id: int
+    colaborador: Optional[str]
+    revenda: Optional[str]
+
+
+class Maquina(LeituraMaquina):
+    equipamento: EquipamentoMonitorado
+    # Cadastro do Patrimônio com o mesmo Host.
+    item: Optional[ItemVinculado]
+
+
+class Maquinas(BaseModel):
+    maquinas: list[Maquina]
+
+
+class FichaZabbix(BaseModel):
+    """O que o Zabbix sabe de um equipamento do Patrimônio. Tudo vazio = não localizado."""
+
+    vinculo: Optional[Literal["host", "ip"]]
+    equipamento: Optional[EquipamentoMonitorado]
+    problemas: list[Problema]
+    maquina: Optional[LeituraMaquina]
