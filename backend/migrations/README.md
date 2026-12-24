@@ -35,6 +35,8 @@ managers em `app/db/`; as migrações partem delas.
 | 0700-0799 | Fase 7 (painel, alertas e exportações; sem migração até agora) |
 | 0800-0899 | Fase 8 (acessos) |
 | 0900-0999 | Login por e-mail (confirmação do e-mail corporativo) |
+| 1000-1099 | Coletor de dados da máquina |
+| 1100-1199 | Câmeras (Agente de portaria, telas salvas) |
 
 ## Como roda
 

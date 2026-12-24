@@ -35,7 +35,7 @@ from app.db.mfa_db import MfaDBManager
 from app.dependencies import (
     CurrentUser,
     contexto_auditoria_de,
-    get_current_user,
+    usuario_qualquer_papel,
     get_mfa_db,
     get_token_db,
     get_user_db,
@@ -392,7 +392,7 @@ def logout(
 
 @router.get("/me", response_model=UserMe)
 def me(
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(usuario_qualquer_papel),
     user_db: UserDBManager = Depends(get_user_db),
 ):
     usuario = user_db.get_user_by_id(current_user.id) or {}

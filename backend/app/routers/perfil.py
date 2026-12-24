@@ -9,7 +9,7 @@ from app.db.user_manager_db import UserDBManager
 from app.dependencies import (
     CurrentUser,
     get_audit_context,
-    get_current_user,
+    usuario_qualquer_papel,
     get_mfa_db,
     get_user_db,
     limiter,
@@ -49,7 +49,7 @@ def _exigir_senha(user_db: UserDBManager, atual: CurrentUser, senha: str) -> Non
 
 @router.get("", response_model=PerfilResponse)
 def obter_perfil(
-    atual: CurrentUser = Depends(get_current_user),
+    atual: CurrentUser = Depends(usuario_qualquer_papel),
     user_db: UserDBManager = Depends(get_user_db),
     mfa_db: MfaDBManager = Depends(get_mfa_db),
 ):
@@ -72,7 +72,7 @@ def obter_perfil(
 def iniciar_2fa(
     request: Request,
     body: SenhaRequest,
-    atual: CurrentUser = Depends(get_current_user),
+    atual: CurrentUser = Depends(usuario_qualquer_papel),
     user_db: UserDBManager = Depends(get_user_db),
     mfa_db: MfaDBManager = Depends(get_mfa_db),
 ):
@@ -93,7 +93,7 @@ def iniciar_2fa(
 def confirmar_2fa(
     request: Request,
     body: CodigoRequest,
-    atual: CurrentUser = Depends(get_current_user),
+    atual: CurrentUser = Depends(usuario_qualquer_papel),
     user_db: UserDBManager = Depends(get_user_db),
     mfa_db: MfaDBManager = Depends(get_mfa_db),
     ctx: AuditContext = Depends(get_audit_context),
@@ -112,7 +112,7 @@ def confirmar_2fa(
 def desativar_2fa(
     request: Request,
     body: SenhaRequest,
-    atual: CurrentUser = Depends(get_current_user),
+    atual: CurrentUser = Depends(usuario_qualquer_papel),
     user_db: UserDBManager = Depends(get_user_db),
     mfa_db: MfaDBManager = Depends(get_mfa_db),
     ctx: AuditContext = Depends(get_audit_context),
@@ -132,7 +132,7 @@ def desativar_2fa(
 def regenerar_codigos(
     request: Request,
     body: SenhaRequest,
-    atual: CurrentUser = Depends(get_current_user),
+    atual: CurrentUser = Depends(usuario_qualquer_papel),
     user_db: UserDBManager = Depends(get_user_db),
     mfa_db: MfaDBManager = Depends(get_mfa_db),
     ctx: AuditContext = Depends(get_audit_context),

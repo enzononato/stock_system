@@ -672,6 +672,11 @@ def usuario_aprendiz(criar_usuario, senha_padrao_teste):
     return criar_usuario("aprendiz.teste", senha_padrao_teste, "Jovem Aprendiz")
 
 
+@pytest.fixture
+def usuario_porteiro(criar_usuario, senha_padrao_teste):
+    return criar_usuario("porteiro.teste", senha_padrao_teste, "Portaria")
+
+
 # ────────────────────────────────────────────────────────────────────────────
 # Histórico (ver docs/TESTES.md, seção "Bugs corrigidos com teste de regressão"):
 # este módulo encontrou, caracterizou e reportou um bug crítico de autenticação —
@@ -708,6 +713,11 @@ def token_tecnico(client, usuario_tecnico, senha_padrao_teste):
 @pytest.fixture
 def token_aprendiz(client, usuario_aprendiz, senha_padrao_teste):
     return _login_e_obter_access_token(client, usuario_aprendiz["email"], senha_padrao_teste)
+
+
+@pytest.fixture
+def token_porteiro(client, usuario_porteiro, senha_padrao_teste):
+    return _login_e_obter_access_token(client, usuario_porteiro["email"], senha_padrao_teste)
 
 
 def _client_autenticado(app, token: str):
@@ -748,3 +758,9 @@ def client_tecnico(_fastapi_app, client, token_tecnico):
 def client_aprendiz(_fastapi_app, client, token_aprendiz):
     """Cliente HTTP autenticado como Jovem Aprendiz com um token JWT real (via login de verdade)."""
     return _client_autenticado(_fastapi_app, token_aprendiz)
+
+
+@pytest.fixture
+def client_porteiro(_fastapi_app, client, token_porteiro):
+    """Cliente HTTP autenticado como Agente de portaria (papel `Portaria`), que só vê câmeras."""
+    return _client_autenticado(_fastapi_app, token_porteiro)
