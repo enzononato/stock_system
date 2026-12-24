@@ -7,8 +7,10 @@ import {
   enviarLinkSenha,
   updateUserEmail,
   zerar2fa,
+  atualizarCidadesCameras,
   type User,
 } from '@/api/users'
+import { CidadesCameras } from '@/features/cameras/CidadesCameras'
 import { useAuth } from '@/contexts/AuthContext'
 import { usePageSize } from '@/hooks/usePageSize'
 import { Button } from '@/components/ui/button'
@@ -44,9 +46,13 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { PageHeader, PanelHeader } from '@/components/layout/PageHeader'
-import { Trash2, Mail, ShieldOff, Search, Send, KeyRound } from 'lucide-react'
+import { Trash2, Mail, ShieldOff, Search, Send, KeyRound, Cctv } from 'lucide-react'
 
-const ROLES = ['Gestor', 'Técnico', 'Jovem Aprendiz'] as const
+const ROLES = ['Gestor', 'Técnico', 'Jovem Aprendiz', 'Portaria'] as const
+const PORTARIA = 'Portaria'
+/** Nome do papel na tela (o banco guarda `Portaria`). */
+const ROTULO_PAPEL: Record<string, string> = { Portaria: 'Agente de portaria' }
+const rotuloPapel = (papel: string) => ROTULO_PAPEL[papel] ?? papel
 const TODAS_AS_FUNCOES = 'todas'
 
 function normalizar(texto: string): string {
@@ -74,6 +80,9 @@ export default function UsersPage() {
   const { user: logado } = useAuth()
   const [role, setRole] = useState('')
   const [email, setEmail] = useState('')
+  const [cidadesNovo, setCidadesNovo] = useState<string[]>([])
+  const [cidadesDe, setCidadesDe] = useState<User | null>(null)
+  const [cidadesEdicao, setCidadesEdicao] = useState<string[]>([])
 
   const [busca, setBusca] = useState('')
   const [filtroFuncao, setFiltroFuncao] = useState(TODAS_AS_FUNCOES)
@@ -87,11 +96,17 @@ export default function UsersPage() {
   const { data: users = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers })
 
   const createMutation = useMutation({
-    mutationFn: () => createUser({ email: email.trim(), role }),
+    mutationFn: () =>
+      createUser(
+        role === PORTARIA
+          ? { email: email.trim(), role, grupos_cameras: cidadesNovo }
+          : { email: email.trim(), role }
+      ),
     onSuccess: (data) => {
       void queryClient.invalidateQueries({ queryKey: ['users'] })
       setRole('')
       setEmail('')
+      setCidadesNovo([])
       // Sem o envio do convite a conta existe, mas a pessoa não tem como entrar: aviso de erro.
       toast(data.detail, data.convite_enviado ? undefined : 'error')
     },
@@ -126,6 +141,16 @@ export default function UsersPage() {
       toast('E-mail atualizado.')
     },
     onError: (err: unknown) => setErroEdicao(getErrorMessage(err, 'Erro ao atualizar o e-mail.')),
+  })
+
+  const cidadesMutation = useMutation({
+    mutationFn: ({ id, grupos }: { id: number; grupos: string[] }) => atualizarCidadesCameras(id, grupos),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['users'] })
+      setCidadesDe(null)
+      toast('Cidades das câmeras atualizadas.')
+    },
+    onError: (err: unknown) => toast(getErrorMessage(err, 'Erro ao atualizar as cidades.'), 'error'),
   })
 
   const zerarMutation = useMutation({
@@ -211,13 +236,21 @@ export default function UsersPage() {
               <SelectContent>
                 {ROLES.map((r) => (
                   <SelectItem key={r} value={r}>
-                    {r}
+                    {rotuloPapel(r)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
         </div>
+        {role === PORTARIA && (
+          <div className="space-y-1">
+            <CidadesCameras value={cidadesNovo} onChange={setCidadesNovo} idPrefixo="nova-cidade" />
+            <p className="text-caption text-muted-foreground">
+              O Agente de portaria só vê as câmeras destas cidades, sem som, e não acessa o resto do sistema.
+            </p>
+          </div>
+        )}
         <div className="flex justify-end">
           <Button
             type="submit"
@@ -264,7 +297,7 @@ export default function UsersPage() {
                 <SelectItem value={TODAS_AS_FUNCOES}>Todas as funções</SelectItem>
                 {ROLES.map((r) => (
                   <SelectItem key={r} value={r}>
-                    {r}
+                    {rotuloPapel(r)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -301,7 +334,14 @@ export default function UsersPage() {
                     <td className="py-2.5 pr-4">
                       <PilulaDaConta user={u} />
                     </td>
-                    <td className="py-2.5 pr-4 text-foreground">{u.role}</td>
+                    <td className="py-2.5 pr-4 text-foreground">
+                      <span className="block">{rotuloPapel(u.role)}</span>
+                      {u.role === PORTARIA && (
+                        <span className="block text-caption text-muted-foreground">
+                          {u.grupos_cameras?.length ? `Câmeras: ${u.grupos_cameras.join(', ')}` : 'Nenhuma cidade liberada'}
+                        </span>
+                      )}
+                    </td>
                     <td className="py-2.5 pr-4">
                       <PilulaDe2fa user={u} />
                     </td>
@@ -318,6 +358,22 @@ export default function UsersPage() {
                         >
                           <Mail size={13} />
                         </Button>
+
+                        {u.role === PORTARIA && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-7 text-muted-foreground hover:text-foreground"
+                            title="Cidades das câmeras"
+                            aria-label="Cidades das câmeras"
+                            onClick={() => {
+                              setCidadesDe(u)
+                              setCidadesEdicao(u.grupos_cameras ?? [])
+                            }}
+                          >
+                            <Cctv size={13} />
+                          </Button>
+                        )}
 
                         {u.senha_definida ? (
                           <Button
@@ -469,6 +525,31 @@ export default function UsersPage() {
                 Cancelar
               </Button>
               <Button type="submit" loading={emailMutation.isPending}>
+                Salvar
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cidadesDe !== null} onOpenChange={(aberto) => !aberto && setCidadesDe(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cidades das câmeras de {cidadesDe?.username}</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (cidadesDe) cidadesMutation.mutate({ id: cidadesDe.id, grupos: cidadesEdicao })
+            }}
+            className="space-y-4"
+          >
+            <CidadesCameras value={cidadesEdicao} onChange={setCidadesEdicao} idPrefixo="editar-cidade" />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCidadesDe(null)}>
+                Cancelar
+              </Button>
+              <Button type="submit" loading={cidadesMutation.isPending}>
                 Salvar
               </Button>
             </DialogFooter>
