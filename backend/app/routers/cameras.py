@@ -6,6 +6,7 @@ e recebe o vídeo sem áudio.
 - GET  /api/cameras        lista das câmeras publicada pela ponte (go2rtc no computador do CPD)
 - POST /api/cameras/passe  passe de 60 s para abrir o vídeo
 - WS   /api/cameras/ws     vídeo de uma câmera: repassa o WebSocket do go2rtc ao navegador
+- /api/cameras/telas       telas salvas da própria pessoa (GET, POST, PUT /{id}, DELETE /{id})
 
 O navegador nunca fala com o go2rtc nem conhece a senha da ponte: o backend
 repassa as mensagens nos dois sentidos, sem olhar o conteúdo.
@@ -21,8 +22,18 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
 from app.core.security import PASSE_CAMERAS_SEGUNDOS, create_passe_cameras, decode_token
+from app.db.camera_tela_db import CameraTelaDBManager, NomeRepetido
 from app.db.user_manager_db import UserDBManager
-from app.dependencies import PAPEL_PORTARIA, CurrentUser, bearer_scheme, usuario_qualquer_papel
+from app.dependencies import (
+    PAPEL_PORTARIA,
+    CurrentUser,
+    bearer_scheme,
+    get_audit_context,
+    usuario_qualquer_papel,
+)
+from app.schemas.cameras import TelaCameras, TelaCamerasResponse
+from app.services import audit
+from app.services.audit import AuditContext
 from app.services import cameras
 from app.services.sessao import validar_sessao_ativa
 
@@ -42,6 +53,10 @@ FECHA_PASSE_INVALIDO = 4401
 FECHA_CAMERA_INVALIDA = 4400
 FECHA_PONTE_INDISPONIVEL = 4503
 FECHA_CAMERA_NAO_LIBERADA = 4403
+
+LIMITE_TELAS = 50
+MSG_NOME_REPETIDO = "Você já tem uma tela com esse nome."
+MSG_TELA_NAO_ENCONTRADA = "Tela não encontrada."
 
 
 def pode_ver_cameras(user: CurrentUser = Depends(usuario_qualquer_papel)) -> CurrentUser:
@@ -79,6 +94,70 @@ def criar_passe(
     dados = decode_token(credenciais.credentials, expected_type="access")
     claims = {k: dados[k] for k in ("sub", "username", "role", "sv") if k in dados}
     return {"passe": create_passe_cameras(claims), "validade_segundos": PASSE_CAMERAS_SEGUNDOS}
+
+
+def get_camera_tela_db() -> CameraTelaDBManager:
+    return CameraTelaDBManager()
+
+
+@router.get("/telas")
+def listar_telas(
+    usuario: CurrentUser = Depends(pode_ver_cameras),
+    db: CameraTelaDBManager = Depends(get_camera_tela_db),
+):
+    return {"telas": [TelaCamerasResponse(**t) for t in db.listar(usuario.id)]}
+
+
+@router.post("/telas", status_code=status.HTTP_201_CREATED, response_model=TelaCamerasResponse)
+def criar_tela(
+    body: TelaCameras,
+    usuario: CurrentUser = Depends(pode_ver_cameras),
+    db: CameraTelaDBManager = Depends(get_camera_tela_db),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    if db.contar(usuario.id) >= LIMITE_TELAS:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Limite de {LIMITE_TELAS} telas salvas por pessoa.")
+    try:
+        tela = db.criar(usuario.id, body.nome, body.divisao, body.cameras)
+    except NomeRepetido:
+        raise HTTPException(status.HTTP_409_CONFLICT, MSG_NOME_REPETIDO)
+    audit.record(ctx, "camera_tela", tela["id"], "criar", depois=body.model_dump())
+    return tela
+
+
+@router.put("/telas/{tela_id}", response_model=TelaCamerasResponse)
+def atualizar_tela(
+    tela_id: int,
+    body: TelaCameras,
+    usuario: CurrentUser = Depends(pode_ver_cameras),
+    db: CameraTelaDBManager = Depends(get_camera_tela_db),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    antes = db.obter(usuario.id, tela_id)
+    if antes is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MSG_TELA_NAO_ENCONTRADA)
+    try:
+        tela = db.atualizar(usuario.id, tela_id, body.nome, body.divisao, body.cameras)
+    except NomeRepetido:
+        raise HTTPException(status.HTTP_409_CONFLICT, MSG_NOME_REPETIDO)
+    audit.record(
+        ctx, "camera_tela", tela_id, "editar",
+        antes={k: antes[k] for k in ("nome", "divisao", "cameras")}, depois=body.model_dump(),
+    )
+    return tela
+
+
+@router.delete("/telas/{tela_id}", status_code=status.HTTP_204_NO_CONTENT)
+def apagar_tela(
+    tela_id: int,
+    usuario: CurrentUser = Depends(pode_ver_cameras),
+    db: CameraTelaDBManager = Depends(get_camera_tela_db),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    antes = db.obter(usuario.id, tela_id)
+    if antes is None or not db.apagar(usuario.id, tela_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MSG_TELA_NAO_ENCONTRADA)
+    audit.record(ctx, "camera_tela", tela_id, "apagar", antes={k: antes[k] for k in ("nome", "divisao", "cameras")})
 
 
 async def _dados_do_passe(passe: str) -> dict | None:

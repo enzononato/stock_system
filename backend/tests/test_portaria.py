@@ -50,6 +50,8 @@ def test_porteiro_ve_me_e_perfil(client_porteiro):
     assert me.status_code == 200, me.text
     assert me.json()["role"] == "Portaria"
     assert client_porteiro.get("/api/perfil").status_code == 200
+    # As ações do perfil (que gravam auditoria) também valem para ele.
+    assert client_porteiro.post("/api/perfil/2fa/iniciar", json={}).status_code != 403
 
 
 def _usuarios(client_gestor) -> dict:

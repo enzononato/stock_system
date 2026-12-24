@@ -217,9 +217,11 @@ def get_client_ip(request: Request) -> str:
 
 def get_audit_context(
     request: Request,
-    user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(usuario_qualquer_papel),
 ) -> AuditContext:
-    """Quem está agindo e de onde, para `audit.record(...)`."""
+    """Quem está agindo e de onde, para `audit.record(...)`. Aceita qualquer papel: quem
+    barra o Agente de portaria é a dependência de acesso da própria rota (o teste de
+    varredura em test_portaria.py confere que nenhuma rota fica aberta só por esta)."""
     return AuditContext(
         usuario_id=user.id,
         username=user.username,
