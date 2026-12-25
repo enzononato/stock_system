@@ -76,7 +76,7 @@ export const navGroups: NavGroup[] = [
     title: 'Equipamentos',
     icon: Monitor,
     items: [
-      { to: '/stock', label: 'Todos os equipamentos', icon: Boxes, tambem: ['/items', '/edit', '/register', '/remove'], busca: 'estoque disponível patrimônio ativos' },
+      { to: '/stock', label: 'Estoque e em uso', icon: Boxes, tambem: ['/items', '/edit', '/register', '/remove'], busca: 'estoque disponível patrimônio ativos' },
       { to: '/peripherals', label: 'Periféricos', icon: MousePointer2, roles: TI, tambem: ['/link'], busca: 'mouse teclado monitor' },
       { to: '/linhas', label: 'Linhas telefônicas', icon: Smartphone, busca: 'telefone celular chip operadora' },
       { to: '/inventarios', label: 'Inventário físico', icon: ClipboardCheck, roles: TI, busca: 'contagem conferência' },

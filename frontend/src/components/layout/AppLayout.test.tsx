@@ -51,10 +51,10 @@ describe('AppLayout', () => {
     liberarLogout()
   })
 
-  it.each(['/stock', '/register', '/register/coletor'])('em %s o menu mostra "Todos os equipamentos" como a tela atual', (caminho) => {
+  it.each(['/stock', '/register', '/register/coletor'])('em %s o menu mostra "Estoque e em uso" como a tela atual', (caminho) => {
     renderLayout(caminho)
     const menu = within(screen.getByRole('navigation', { name: 'Principal' }))
-    expect(menu.getByRole('link', { name: 'Todos os equipamentos' })).toHaveAttribute('aria-current', 'page')
+    expect(menu.getByRole('link', { name: 'Estoque e em uso' })).toHaveAttribute('aria-current', 'page')
     expect(menu.getByRole('link', { name: 'Periféricos' })).not.toHaveAttribute('aria-current')
   })
 

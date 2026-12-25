@@ -69,7 +69,7 @@ describe('CommandPalette', () => {
 
     expect(screen.getByRole('option', { name: /Periféricos/ })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Painel/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Todos os equipamentos/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Estoque e em uso/ })).not.toBeInTheDocument()
   })
 
   it('mostra a mensagem de vazio quando a busca não encontra nenhum destino', async () => {
