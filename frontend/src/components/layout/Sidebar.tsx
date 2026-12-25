@@ -69,7 +69,7 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
                 className={cn(linha, 'h-10 font-medium', naArea && 'text-sidebar-foreground')}
               >
                 <Icone size={18} aria-hidden="true" />
-                <span className="flex-1">{grupo.title}</span>
+                <span className="flex-1 truncate">{grupo.title}</span>
                 <ChevronDown
                   size={14}
                   aria-hidden="true"
@@ -89,7 +89,7 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
                           className={cn(
                             linha,
                             'relative h-8 pl-[42px]',
-                            ativo && 'bg-sidebar-accent font-semibold text-sidebar-foreground'
+                            ativo && 'bg-sidebar-accent font-medium text-sidebar-foreground'
                           )}
                         >
                           {ativo && <MarcaAtual />}

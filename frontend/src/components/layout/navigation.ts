@@ -99,7 +99,7 @@ export const navGroups: NavGroup[] = [
     icon: Users,
     items: [
       { to: '/colaboradores', label: 'Colaboradores', icon: Contact, roles: TI, busca: 'funcionários rh' },
-      { to: '/acessos/eventos', label: 'Admissões e desligamentos', icon: KeyRound, roles: TI, busca: 'eventos acessos mudança de função' },
+      { to: '/acessos/eventos', label: 'Admissões e saídas', icon: KeyRound, roles: TI, busca: 'eventos acessos desligamentos mudança de função' },
       { to: '/acessos/sistemas', label: 'Sistemas', icon: AppWindow, roles: GESTOR, busca: 'catálogo acessos' },
       { to: '/acessos/pacotes', label: 'Acessos por função', icon: Boxes, roles: GESTOR, busca: 'pacotes cargo' },
     ],

@@ -109,6 +109,11 @@ export default function PacotesPage() {
             />
           </div>
           <ul className="space-y-1">
+            {linhas.length === 0 && (
+              <li className="text-sm text-muted-foreground">
+                Nenhum cargo ainda. Eles aparecem aqui quando os colaboradores são sincronizados.
+              </li>
+            )}
             {visiveis.map((l) => {
               const funcao = funcoes.get(chave(l.cargo))
               return (
