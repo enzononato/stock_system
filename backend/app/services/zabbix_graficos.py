@@ -23,9 +23,9 @@ PERIODOS = {
     "7d": (7 * 24 * HORA, HORA), "30d": (30 * 24 * HORA, 6 * HORA),
 }
 GRUPOS = {"servidores": TIPOS_SERVIDOR, "links": ("Links",)}
-CACHE_SEGUNDOS = 60
-# As médias por hora mudam uma vez por hora e custam mais ao Zabbix.
-CACHE_LONGO_SEGUNDOS = 600
+# Reler antes de meio ponto não muda o gráfico e pesa no Zabbix.
+CACHE_MINIMO_SEGUNDOS, CACHE_MAXIMO_SEGUNDOS = 60, 600
+CACHE_QUEDAS_SEGUNDOS = 300
 LIMITE_VALORES = 400_000
 ENTRADA, SAIDA = "net.if.in[", "net.if.out["
 NOMES_QUEDA = ("sem resposta ao ping", "Unavailable by ICMP ping")
@@ -143,7 +143,7 @@ def _ler(equipamentos: list[dict], periodo: str) -> dict:
 
 def do_grupo(grupo: str, periodo: str) -> dict:
     equipamentos = [e for e in zabbix.resumo()["equipamentos"] if e["tipo"] in GRUPOS[grupo]]
-    validade = CACHE_LONGO_SEGUNDOS if PERIODOS[periodo][1] >= HORA else CACHE_SEGUNDOS
+    validade = min(CACHE_MAXIMO_SEGUNDOS, max(CACHE_MINIMO_SEGUNDOS, PERIODOS[periodo][1] // 2))
     return _guardado((grupo, periodo), validade, lambda: _ler(equipamentos, periodo))
 
 
@@ -195,4 +195,4 @@ def _ler_quedas(equipamentos: list[dict], dias: int) -> dict:
 
 def quedas(dias: int) -> dict:
     equipamentos = zabbix.resumo()["equipamentos"]
-    return _guardado(("quedas", dias), CACHE_SEGUNDOS, lambda: _ler_quedas(equipamentos, dias))
+    return _guardado(("quedas", dias), CACHE_QUEDAS_SEGUNDOS, lambda: _ler_quedas(equipamentos, dias))

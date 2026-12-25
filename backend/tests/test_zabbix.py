@@ -180,6 +180,25 @@ def test_problemas_do_mais_grave_ao_mais_leve(client_gestor, zabbix):
     assert problemas[1]["desde"] == "2026-12-24T09:00:00-03:00"
 
 
+def test_antivirus_so_e_procurado_nas_maquinas_com_aviso_do_defender(client_gestor, zabbix, monkeypatch):
+    """A busca em todas as máquinas pesa no Zabbix e já fez a leitura estourar o tempo."""
+    def buscas():
+        return [c["params"] for _, c in zabbix.pedidos if "search" in c["params"]]
+
+    client_gestor.get("/api/zabbix/resumo")
+    assert buscas() == []
+
+    monkeypatch.setattr(zabbix.servico, "_cache", None)
+    aviso = _problema("15", "101", "Windows: Defender Real-time protection is disabled", "4", [("scope", "security")])
+    zabbix.respostas["problem.get"] = [*PROBLEMAS, aviso]
+    chave = next(iter(zabbix.servico.SERVICOS_ANTIVIRUS))
+    zabbix.respostas["antivirus"] = [{"hostid": "1", "key_": chave, "lastvalue": "0", "lastclock": "1798113600"}]
+    problemas = {p["id"]: p for p in client_gestor.get("/api/zabbix/resumo").json()["problemas"]}
+    assert [b["hostids"] for b in buscas()] == [["1"]]
+    assert problemas["15"]["outro_antivirus"] == zabbix.servico.SERVICOS_ANTIVIRUS[chave]
+    assert problemas["15"]["seguranca"] is False
+
+
 def test_problema_recebe_o_nivel_cadastrado(client_gestor, zabbix, executar_sql):
     executar_sql(
         "INSERT INTO niveis_falha (nome, tom, severidade_min) VALUES ('Grave', 'danger', 4), ('Normal', 'pending', 2)"

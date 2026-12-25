@@ -74,4 +74,7 @@ def links() -> list[dict]:
     with _trava_cache:
         if _cache is None or time.monotonic() - _cache[0] >= CACHE_SEGUNDOS:
             _cache = (time.monotonic(), _ler(equipamentos))
-        return _cache[1]
+        lidos = _cache[1]
+    # A situação de agora vem do resumo, que é relido antes das 24 horas.
+    agora = {e["id"]: e for e in equipamentos}
+    return [{**link, "equipamento": agora.get(link["equipamento"]["id"], link["equipamento"])} for link in lidos]

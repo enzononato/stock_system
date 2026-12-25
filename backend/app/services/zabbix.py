@@ -190,8 +190,7 @@ def antivirus_rodando(cliente: httpx.Client, hostids: Optional[list[str]] = None
 
 
 def _ler() -> dict:
-    with abrir_cliente() as cliente, ThreadPoolExecutor(max_workers=5) as tarefas:
-        pedido_antivirus = tarefas.submit(antivirus_rodando, cliente)
+    with abrir_cliente() as cliente, ThreadPoolExecutor(max_workers=4) as tarefas:
         pedido_ping = tarefas.submit(_ultimos_valores, cliente, "icmpping")
         pedido_latencia = tarefas.submit(_ultimos_valores, cliente, "icmppingsec")
         pedido_hosts = tarefas.submit(chamar, cliente, "host.get", {
@@ -223,11 +222,17 @@ def _ler() -> dict:
             for e in (_equipamento(h, pedido_ping.result(), pedido_latencia.result()) for h in hosts)
         }
 
-    antivirus = pedido_antivirus.result()
-    host_do_gatilho = {
-        str(g.get("triggerid")): str(h.get("hostid"))
-        for g in gatilhos for h in (g.get("hosts") or [])[:1] if isinstance(h, dict)
-    }
+        host_do_gatilho = {
+            str(g.get("triggerid")): str(h.get("hostid"))
+            for g in gatilhos for h in (g.get("hosts") or [])[:1] if isinstance(h, dict)
+        }
+        # Procurar o antivírus em todas as máquinas pesa no Zabbix: só nas que avisam do Defender.
+        com_aviso = {
+            host_do_gatilho.get(str(p.get("objectid")))
+            for p in abertos if str(p.get("name")).startswith(AVISO_DEFENDER)
+        } - {None}
+        antivirus = antivirus_rodando(cliente, sorted(com_aviso)) if com_aviso else {}
+
     problemas = []
     for p in abertos:
         equipamento = equipamentos.get(host_do_gatilho.get(str(p.get("objectid")), ""))
