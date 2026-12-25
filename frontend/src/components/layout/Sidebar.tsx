@@ -44,11 +44,11 @@ export default function Sidebar({ className, onNavigate }: SidebarProps) {
           const naArea = grupo.title === areaAtual
           const Icone = grupo.icon
           // Área de uma tela só é a própria tela: não há o que abrir.
-          if (grupo.items.length === 1 && grupo.items[0].to === '/') {
+          if (grupo.items.length === 1 && grupo.items[0].label === grupo.title) {
             return (
               <Link
                 key={grupo.title}
-                to="/"
+                to={grupo.items[0].to}
                 onClick={onNavigate}
                 aria-current={naArea ? 'page' : undefined}
                 className={cn(linha, 'relative h-10 font-medium', naArea && 'bg-sidebar-accent text-sidebar-foreground')}
