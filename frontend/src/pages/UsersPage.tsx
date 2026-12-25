@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { NiveisDeAcesso } from '@/components/usuarios/NiveisDeAcesso'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   listUsers,
@@ -93,7 +94,11 @@ export default function UsersPage() {
   const [emailEdicao, setEmailEdicao] = useState('')
   const [erroEdicao, setErroEdicao] = useState('')
 
-  const { data: users = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers })
+  const { data: users = [] } = useQuery({
+    queryKey: ['users'],
+    queryFn: listUsers,
+    meta: { avisarFalha: true },
+  })
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -259,6 +264,8 @@ export default function UsersPage() {
           </Button>
         </div>
       </form>
+
+      <NiveisDeAcesso usuarios={users} />
 
       {/* Lista de usuários */}
       <section className="surface-panel p-6 space-y-4">
