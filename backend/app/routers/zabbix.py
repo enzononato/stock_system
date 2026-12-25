@@ -5,6 +5,8 @@
 - GET  /api/zabbix/servidores   processador, memória e discos dos servidores (Gestor e Técnico)
 - GET  /api/zabbix/maquinas     computadores: antivírus, atualizações, disco e cadastro (Gestor e Técnico)
 - GET  /api/zabbix/conferencia  diferenças entre o Zabbix e o cadastro (Gestor e Técnico)
+- GET  /api/zabbix/graficos     processador, memória, rede e resposta ao longo do tempo (Gestor e Técnico)
+- GET  /api/zabbix/quedas       quedas por dia e quem mais caiu (Gestor e Técnico)
 - GET  /api/zabbix/itens/{id}   o que o Zabbix sabe de um equipamento do Patrimônio (Gestor e Técnico)
 - GET  /api/zabbix/niveis       níveis de falha (Gestor e Técnico)
 - POST /api/zabbix/niveis, PUT e DELETE /api/zabbix/niveis/{id}  cadastro dos níveis (Gestor)
@@ -12,8 +14,9 @@
 O navegador nunca fala com o Zabbix nem recebe o token.
 """
 from contextlib import contextmanager
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.db.inventory_manager_db import InventoryDBManager
 from app.db.nivel_falha_db import NivelFalhaDBManager, NivelRepetido
@@ -25,8 +28,10 @@ from app.dependencies import (
     gestor_only,
     gestor_or_tecnico,
 )
-from app.schemas.zabbix import Conferencia, FichaZabbix, Link, Maquinas, NivelFalha, NivelFalhaResponse, ResumoZabbix, Servidor
-from app.services import zabbix, zabbix_links, zabbix_maquinas, zabbix_servidores
+from app.schemas.zabbix import (
+    Conferencia, FichaZabbix, Graficos, Link, Maquinas, NivelFalha, NivelFalhaResponse, Quedas, ResumoZabbix, Servidor,
+)
+from app.services import zabbix, zabbix_graficos, zabbix_links, zabbix_maquinas, zabbix_servidores
 from app.services.audit import AuditContext
 
 router = APIRouter(prefix="/api/zabbix", tags=["Monitoramento"])
@@ -42,6 +47,9 @@ MSG_RECUSOU = (
 )
 MSG_REPETIDO = "Já existe um nível com esse nome ou com essa gravidade."
 MSG_NAO_ENCONTRADO = "Nível não encontrado."
+
+
+Periodo = Literal["1h", "6h", "24h", "7d", "30d"]
 
 
 def get_nivel_falha_db() -> NivelFalhaDBManager:
@@ -131,6 +139,37 @@ def ficha_do_item(
         "problemas": _com_nivel([p for p in dados["problemas"] if p["equipamento"]["id"] == equipamento["id"]], db),
         "maquina": zabbix_maquinas.maquina(equipamento["id"]),
     }
+
+
+@router.get("/itens/{item_id}/graficos", response_model=Graficos)
+def graficos_do_item(
+    item_id: int,
+    periodo: Periodo = "24h",
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    inv: InventoryDBManager = Depends(get_inventory_db),
+):
+    item = inv.get_item(item_id)
+    if not item:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Item não encontrado.")
+    with _erros_do_zabbix():
+        _vinculo, equipamento = zabbix_maquinas.localizar(item, zabbix.resumo()["equipamentos"])
+        return zabbix_graficos.do_equipamento(equipamento, periodo)
+
+
+@router.get("/graficos", response_model=Graficos)
+def graficos_do_grupo(
+    grupo: Literal["servidores", "links"],
+    periodo: Periodo = "24h",
+    _: CurrentUser = Depends(gestor_or_tecnico),
+):
+    with _erros_do_zabbix():
+        return zabbix_graficos.do_grupo(grupo, periodo)
+
+
+@router.get("/quedas", response_model=Quedas)
+def listar_quedas(dias: int = Query(7, ge=1, le=30), _: CurrentUser = Depends(gestor_or_tecnico)):
+    with _erros_do_zabbix():
+        return zabbix_graficos.quedas(dias)
 
 
 @router.get("/niveis", response_model=list[NivelFalhaResponse])

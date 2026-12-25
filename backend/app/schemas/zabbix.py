@@ -1,4 +1,5 @@
 """Schemas do monitoramento (Zabbix) e dos níveis de falha."""
+from datetime import date
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -170,6 +171,42 @@ class Conferencia(BaseModel):
     sem_cadastro: list[EquipamentoMonitorado]
     fora_do_zabbix: list[ItemForaDoZabbix]
     repetidos: list[CadastroRepetido]
+
+
+class MedidasEquipamento(BaseModel):
+    """Um valor por momento em cada medida; `None` = sem leitura. Medida ausente = o Zabbix não tem."""
+
+    equipamento: EquipamentoMonitorado
+    medidas: dict[
+        Literal["cpu_pct", "memoria_pct", "entrada_mbps", "saida_mbps", "resposta_ms", "sem_resposta_pct"],
+        list[Optional[float]],
+    ]
+
+
+class Graficos(BaseModel):
+    passo_minutos: int
+    # Começo de cada ponto, do mais antigo ao mais recente.
+    momentos: list[str]
+    equipamentos: list[MedidasEquipamento]
+
+
+class QuedasDia(BaseModel):
+    dia: date
+    quedas: int
+
+
+class QuedasEquipamento(BaseModel):
+    equipamento: EquipamentoMonitorado
+    quedas: int
+    minutos_fora: int
+
+
+class Quedas(BaseModel):
+    """Quem parou de responder ao ping, sem os computadores (desligar é rotina)."""
+
+    por_dia: list[QuedasDia]
+    # Os que mais caíram primeiro.
+    equipamentos: list[QuedasEquipamento]
 
 
 class FichaZabbix(BaseModel):
