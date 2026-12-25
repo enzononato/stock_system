@@ -3,6 +3,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.sites import PontoSite
+
 # Tons de `StatusPill` no frontend.
 Tom = Literal["danger", "maintenance", "pending", "loaned", "available", "neutral"]
 Situacao = Literal["no_ar", "fora", "manutencao", "sem_dados"]
@@ -66,6 +68,20 @@ class Problema(BaseModel):
     reconhecido: bool
     desde: str
     equipamento: EquipamentoRef
+
+
+class PontoLink(PontoSite):
+    """Quinze minutos de ping."""
+
+    tempo_ms: Optional[float]
+
+
+class Link(BaseModel):
+    """Últimas 24 horas de um link de internet."""
+
+    equipamento: EquipamentoMonitorado
+    disponibilidade_pct: Optional[float]
+    serie: list[PontoLink]
 
 
 class ResumoZabbix(BaseModel):

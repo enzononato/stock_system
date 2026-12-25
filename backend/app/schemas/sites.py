@@ -1,0 +1,81 @@
+"""Schemas dos sites acompanhados."""
+import ipaddress
+from typing import Literal, Optional
+from urllib.parse import urlsplit
+
+from pydantic import BaseModel, ConfigDict, field_validator
+
+SituacaoSite = Literal["no_ar", "instavel", "fora", "sem_dados", "pausado"]
+
+
+def endereco_proibido(host: str) -> bool:
+    """O próprio servidor e a rede interna da máquina virtual não são sites da empresa."""
+    if host.lower().rstrip(".") == "localhost":
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast
+
+
+class SiteDados(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    nome: str
+    url: str
+    ativo: bool = True
+
+    @field_validator("nome")
+    @classmethod
+    def _nome(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if not v:
+            raise ValueError("Dê um nome para o site.")
+        if len(v) > 80:
+            raise ValueError("O nome do site tem no máximo 80 caracteres.")
+        return v
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        v = v.strip()
+        if "://" not in v:
+            v = f"https://{v}"
+        erro = "Informe um endereço válido, como https://www.revalle.com.br."
+        try:
+            partes = urlsplit(v)
+            host, _ = partes.hostname, partes.port
+        except ValueError:
+            raise ValueError(erro)
+        if partes.scheme not in ("http", "https") or not host or any(c.isspace() for c in v) or len(v) > 500:
+            raise ValueError(erro)
+        if partes.username or partes.password:
+            raise ValueError("Não coloque usuário nem senha no endereço.")
+        if endereco_proibido(host):
+            raise ValueError("Este endereço é do próprio servidor. Informe o endereço do site.")
+        return v
+
+
+class PontoSite(BaseModel):
+    """Meia hora de visitas."""
+
+    inicio: str
+    tempo_ms: Optional[int]
+    visitas: int
+    falhas: int
+
+
+class Site(BaseModel):
+    id: int
+    nome: str
+    url: str
+    ativo: bool
+    situacao: SituacaoSite
+    verificado_em: Optional[str]
+    http_status: Optional[int]
+    tempo_ms: Optional[int]
+    erro: Optional[str]
+    # Das últimas 24 horas; None = nenhuma visita.
+    disponibilidade_pct: Optional[float]
+    serie: list[PontoSite]

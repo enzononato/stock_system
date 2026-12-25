@@ -28,6 +28,7 @@ from app.routers import exportacoes
 from app.routers import coletor
 from app.routers import cameras
 from app.routers import zabbix
+from app.routers import sites
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +140,7 @@ _ROTULOS_POR_ROTA = {
     # "identificador" e "codigo" têm outro sentido no login/2FA (F2) que nos equipamentos e no inventário (F6).
     "/api/auth": {"identificador": "Usuário ou e-mail", "codigo": "Código"},
     "/api/perfil": {"codigo": "Código"},
+    "/api/sites": {"nome": "Nome", "url": "Endereço", "ativo": "Acompanhar"},
     "/api/zabbix": {"nome": "Nome", "tom": "Cor", "severidade_min": "Gravidade no Zabbix"},
 }
 
@@ -224,6 +226,7 @@ app.include_router(exportacoes.router)
 app.include_router(coletor.router)
 app.include_router(cameras.router)
 app.include_router(zabbix.router)
+app.include_router(sites.router)
 
 
 @app.on_event("startup")

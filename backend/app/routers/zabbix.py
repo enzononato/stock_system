@@ -1,6 +1,7 @@
 """Monitoramento: o que o Zabbix diz agora e os níveis de falha da empresa.
 
 - GET  /api/zabbix/resumo       problemas abertos e equipamentos monitorados (Gestor e Técnico)
+- GET  /api/zabbix/links        links de internet nas últimas 24 horas (Gestor e Técnico)
 - GET  /api/zabbix/maquinas     computadores: antivírus, atualizações, disco e cadastro (Gestor e Técnico)
 - GET  /api/zabbix/conferencia  diferenças entre o Zabbix e o cadastro (Gestor e Técnico)
 - GET  /api/zabbix/itens/{id}   o que o Zabbix sabe de um equipamento do Patrimônio (Gestor e Técnico)
@@ -23,8 +24,8 @@ from app.dependencies import (
     gestor_only,
     gestor_or_tecnico,
 )
-from app.schemas.zabbix import Conferencia, FichaZabbix, Maquinas, NivelFalha, NivelFalhaResponse, ResumoZabbix
-from app.services import zabbix, zabbix_maquinas
+from app.schemas.zabbix import Conferencia, FichaZabbix, Link, Maquinas, NivelFalha, NivelFalhaResponse, ResumoZabbix
+from app.services import zabbix, zabbix_links, zabbix_maquinas
 from app.services.audit import AuditContext
 
 router = APIRouter(prefix="/api/zabbix", tags=["Monitoramento"])
@@ -73,6 +74,12 @@ def obter_resumo(
     with _erros_do_zabbix():
         dados = zabbix.resumo()
     return {**dados, "problemas": _com_nivel(dados["problemas"], db)}
+
+
+@router.get("/links", response_model=list[Link])
+def listar_links(_: CurrentUser = Depends(gestor_or_tecnico)):
+    with _erros_do_zabbix():
+        return zabbix_links.links()
 
 
 @router.get("/maquinas", response_model=Maquinas)

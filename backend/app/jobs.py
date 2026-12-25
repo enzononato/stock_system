@@ -8,7 +8,7 @@ from app.db.colaborador_db import (
     SincronizacaoEmAndamento,
     executar_sincronizacao,
 )
-from app.services import scheduler
+from app.services import scheduler, sites
 from app.services.audit import AuditContext
 from app.services.colaboradores_source import ColaboradoresSourceError, fonte_configurada
 
@@ -51,6 +51,7 @@ def registrar_jobs() -> None:
     """Registra os jobs da aplicação. Chamada uma vez no startup."""
     cfg = _config.settings
     scheduler.registrar_job("limpar_coletas", limpar_coletas, diariamente_as="03:30")
+    scheduler.registrar_job("visitar_sites", sites.visitar_todos, a_cada_segundos=sites.INTERVALO_SEGUNDOS)
     if fonte_configurada() == "api":
         # APIs do Tangerino/Sólides: a cada COLABORADORES_SYNC_MINUTOS (não depende da URL do Postgres).
         scheduler.registrar_job(
