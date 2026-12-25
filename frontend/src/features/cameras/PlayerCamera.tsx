@@ -131,7 +131,7 @@ export function PlayerCamera({ src, titulo, className, permiteSom = false, estil
         </div>
       )}
       {estado === 'ao_vivo' && (
-        <span className="absolute left-2 top-2 rounded-sm bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+        <span className="absolute left-2 top-2 rounded-sm bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white">
           Ao vivo
         </span>
       )}

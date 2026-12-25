@@ -40,13 +40,11 @@ def test_criar_listar_renomear_apagar(client_tecnico):
     [
         {"nome": "   "},
         {"nome": "x" * 61},
-        {"divisao": 6},
+        {"divisao": 7},
         {"cameras": []},
         {"cameras": ["cam_10_0_5_9_hd"]},
         {"cameras": ["../api/streams"]},
         {"cameras": ["cam_10_0_5_9", "cam_10_0_5_9"]},
-        {"divisao": 1, "cameras": ["cam_10_0_5_9", "cam_10_0_5_133"]},
-        {"divisao": 16, "cameras": [f"cam_10_0_5_{i}" for i in range(17)]},
         {"divisao": 32, "cameras": [f"cam_10_0_5_{i}" for i in range(33)]},
     ],
 )
@@ -92,6 +90,11 @@ def test_porteiro_salva_tela(client_porteiro):
 
 def test_jovem_aprendiz_nao_tem_telas(client_aprendiz):
     assert client_aprendiz.get(URL).status_code == 403
+
+
+def test_mais_cameras_do_que_quadros_vira_pagina(client_tecnico):
+    resp = client_tecnico.post(URL, json=_tela(divisao=6, cameras=[f"cam_10_0_5_{i}" for i in range(14)]))
+    assert resp.status_code == 201 and resp.json()["divisao"] == 6
 
 
 @pytest.mark.parametrize("divisao", [25, 32])

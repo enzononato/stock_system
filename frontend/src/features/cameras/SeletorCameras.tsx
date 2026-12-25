@@ -4,6 +4,10 @@ import type { Camera } from '@/api/cameras'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { MAX_CAMERAS } from '@/features/cameras/layout'
+import { cn } from '@/lib/utils'
+
+/** Tipo do que se arrasta da lista para um quadro. */
+export const TIPO_ARRASTO = 'text/x-camera'
 
 interface SeletorCamerasProps {
   cameras: Camera[]
@@ -63,7 +67,7 @@ export function SeletorCameras({ cameras, selecionadas, aoMudar, aoRenomear }: S
       </div>
       <p className="text-xs text-muted-foreground" aria-live="polite">
         {selecionadas.length} de {MAX_CAMERAS} câmeras na tela
-        {cheia && ' (máximo atingido)'}
+        {cheia ? ' (máximo atingido)' : '. Marque ou puxe para um quadro.'}
       </p>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
         {grupos.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma câmera encontrada.</p>}
@@ -71,14 +75,14 @@ export function SeletorCameras({ cameras, selecionadas, aoMudar, aoRenomear }: S
           const marca = !cheia && lista.some((c) => !marcadas.has(c.id))
           const alguma = lista.some((c) => marcadas.has(c.id))
           return (
-            <fieldset key={grupo} className="space-y-1.5">
-              <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{grupo}</legend>
+            <fieldset key={grupo} className="min-w-0 space-y-0.5">
+              <legend className="mb-1 px-1.5 text-xs font-semibold text-muted-foreground">{grupo}</legend>
               {(marca || alguma) && (
                 <button
                   type="button"
                   onClick={() => alternarGrupo(lista)}
                   aria-label={`${marca ? 'Marcar' : 'Desmarcar'} todas de ${grupo}`}
-                  className="rounded-sm text-xs font-medium text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="mb-1 rounded-sm px-1.5 text-xs font-medium text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {marca ? 'Marcar todas' : 'Desmarcar todas'}
                 </button>
@@ -87,7 +91,18 @@ export function SeletorCameras({ cameras, selecionadas, aoMudar, aoRenomear }: S
                 const marcada = marcadas.has(camera.id)
                 const id = `selecionar-${camera.id}`
                 return (
-                  <div key={camera.id} className="group/camera flex items-center gap-2">
+                  <div
+                    key={camera.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(TIPO_ARRASTO, camera.id)
+                      e.dataTransfer.effectAllowed = 'move'
+                    }}
+                    className={cn(
+                      'flex cursor-grab items-center gap-2 rounded-sm px-1.5 py-1 transition-colors hover:bg-surface-alt active:cursor-grabbing',
+                      marcada && 'bg-brand-soft'
+                    )}
+                  >
                     <Checkbox
                       id={id}
                       checked={marcada}

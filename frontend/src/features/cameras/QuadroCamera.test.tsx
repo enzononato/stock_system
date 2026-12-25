@@ -78,7 +78,10 @@ describe('QuadroCamera', () => {
     const aoClicar = vi.fn()
     render(<QuadroCamera src="cam_10_0_0_1" nome="Portão" aoClicar={aoClicar} />)
     const quadro = screen.getByTestId('quadro-cam_10_0_0_1')
-    fireEvent.wheel(quadro, { deltaY: -100, clientX: 500, clientY: 250 })
+    // Na grade a roda é da página; com Ctrl ela amplia.
+    expect(fireEvent.wheel(quadro, { deltaY: -100 })).toBe(true)
+    expect(deslocamento().escala).toBe(1)
+    fireEvent.wheel(quadro, { deltaY: -100, ctrlKey: true, clientX: 500, clientY: 250 })
     fireEvent.pointerDown(quadro, { pointerId: 1, button: 0, clientX: 500, clientY: 250 })
     fireEvent.pointerMove(quadro, { pointerId: 1, clientX: 450, clientY: 250 })
     fireEvent.pointerUp(quadro, { pointerId: 1 })

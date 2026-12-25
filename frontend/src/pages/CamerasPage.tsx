@@ -31,8 +31,9 @@ import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { QuadroCamera } from '@/features/cameras/QuadroCamera'
 import { RenomearCameraDialog } from '@/features/cameras/RenomearCameraDialog'
-import { SeletorCameras } from '@/features/cameras/SeletorCameras'
-import { DIVISOES, colunas, divisaoAutomatica, linhas, type Divisao } from '@/features/cameras/layout'
+import { CamerasNaRede } from '@/features/cameras/CamerasNaRede'
+import { SeletorCameras, TIPO_ARRASTO } from '@/features/cameras/SeletorCameras'
+import { DIVISOES, MAX_CAMERAS, colocarNoQuadro, colunas, divisaoAutomatica, linhas, paginas, type Divisao } from '@/features/cameras/layout'
 import { getErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 
@@ -47,10 +48,13 @@ function chaveUltimaTela(usuarioId: number | undefined): string {
   return `cameras.ultimaTela.${usuarioId ?? 0}`
 }
 
-/** Divisão pedida, mas nunca menor do que a quantidade de câmeras. */
 function paraDivisao(valor: number, quantidade: number): Divisao {
-  const pedida = DIVISOES.find((d) => d === valor) ?? 1
-  return pedida >= quantidade ? pedida : divisaoAutomatica(quantidade)
+  return DIVISOES.find((d) => d === valor) ?? divisaoAutomatica(quantidade)
+}
+
+/** Em tela pequena a lista ocuparia tudo antes do vídeo: começa fechada. */
+function cabeALista(): boolean {
+  return typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 1023px)').matches
 }
 
 export default function CamerasPage() {
@@ -69,7 +73,8 @@ export default function CamerasPage() {
   const [telaAberta, setTelaAberta] = useState<TelaCameras | null>(null)
   const [sozinhaId, setSozinhaId] = useState<string | null>(null)
   const [renomeando, setRenomeando] = useState<Camera | null>(null)
-  const [listaAberta, setListaAberta] = useState(true)
+  const [listaAberta, setListaAberta] = useState(cabeALista)
+  const [paginaPedida, setPagina] = useState(0)
   const [iniciada, setIniciada] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [nomeNovo, setNomeNovo] = useState('')
@@ -173,20 +178,35 @@ export default function CamerasPage() {
     onError: (erro) => toast(getErrorMessage(erro, 'Não foi possível apagar a tela.'), 'error'),
   })
 
-  const quadros = Array.from({ length: divisao }, (_, i) => porId.get(selecionadas[i] ?? ''))
+  const totalPaginas = paginas(selecionadas.length, divisao)
+  const pagina = Math.min(paginaPedida, totalPaginas - 1)
+  const primeiro = pagina * divisao
+  const quadros = Array.from({ length: divisao }, (_, i) => porId.get(selecionadas[primeiro + i] ?? ''))
+  const proximas = cameras
+    .filter((c) => !selecionadas.includes(c.id))
+    .slice(0, Math.max(0, Math.min(divisao, MAX_CAMERAS) - selecionadas.length))
+    .map((c) => c.id)
   const n = colunas(divisao)
 
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Segurança"
-        eyebrowDetail="Ao vivo"
         title="Câmeras"
-        description="Marque até 32 câmeras e salve a tela. Clique em uma câmera para expandir; com ela aberta, clique na imagem para dar zoom e clique de novo para tirar."
+        description="Escolha as câmeras na lista e a quantidade de quadros. Clique em uma imagem para abrir só ela; com ela aberta, clique de novo para dar zoom."
       />
 
       {consulta.isLoading && <LoadingState />}
-      {consulta.isError && <ErrorState error={consulta.error} onRetry={() => consulta.refetch()} />}
+      {consulta.isError && (
+        <>
+          <ErrorState
+            error={consulta.error}
+            title="O vídeo das câmeras não está disponível"
+            onRetry={() => consulta.refetch()}
+            className="py-8"
+          />
+          {!porteiro && <CamerasNaRede />}
+        </>
+      )}
       {consulta.isSuccess && cameras.length === 0 && (
         <EmptyState
           title="Nenhuma câmera disponível"
@@ -265,18 +285,26 @@ export default function CamerasPage() {
                 </Button>
               )}
 
-              <div role="group" aria-label="Divisão da tela" className="ml-auto flex items-center gap-1">
+              {proximas.length > 0 && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setSelecionadas([...selecionadas, ...proximas])}>
+                  Completar com mais {proximas.length}
+                </Button>
+              )}
+
+              <div role="group" aria-label="Quantidade de câmeras" className="flex flex-wrap items-center gap-1 sm:ml-auto">
                 {DIVISOES.map((d) => (
                   <button
                     key={d}
                     type="button"
                     aria-pressed={d === divisao}
-                    aria-label={`Dividir em ${d}`}
-                    disabled={d < selecionadas.length}
-                    onClick={() => setDivisao(d)}
-                    title={d < selecionadas.length ? `Há mais de ${d} câmeras marcadas` : `Dividir em ${d}`}
+                    aria-label={d === 1 ? 'Mostrar 1 câmera' : `Mostrar ${d} câmeras`}
+                    onClick={() => {
+                      setDivisao(d)
+                      setPagina(0)
+                      setSozinhaId(null)
+                    }}
                     className={cn(
-                      'h-8 min-w-8 rounded-sm border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
+                      'h-8 min-w-8 rounded-sm border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       d === divisao
                         ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-surface-alt text-foreground hover:bg-muted'
@@ -357,7 +385,17 @@ export default function CamerasPage() {
                   }}
                 >
                   {quadros.map((camera, i) => (
-                    <li key={camera ? camera.id : `vazio-${i}`} className={cn('min-h-0', !telaCheia && 'aspect-video')}>
+                    <li
+                      key={camera ? camera.id : `vazio-${i}`}
+                      className={cn('min-h-0', !telaCheia && 'aspect-video')}
+                      onDragOver={(e) => e.dataTransfer.types.includes(TIPO_ARRASTO) && e.preventDefault()}
+                      onDrop={(e) => {
+                        const id = e.dataTransfer.getData(TIPO_ARRASTO)
+                        if (!porId.has(id)) return
+                        e.preventDefault()
+                        setSelecionadas((atuais) => colocarNoQuadro(atuais, id, primeiro + i))
+                      }}
+                    >
                       {camera ? (
                         <QuadroCamera
                           src={camera.id}
@@ -373,6 +411,18 @@ export default function CamerasPage() {
                 </ul>
               )}
             </div>
+
+            {!sozinha && totalPaginas > 1 && (
+              <div className="flex items-center justify-center gap-2">
+                <Button type="button" variant="outline" size="sm" aria-label="Página anterior" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                </Button>
+                <span className="text-sm text-muted-foreground">Página {pagina + 1} de {totalPaginas}</span>
+                <Button type="button" variant="outline" size="sm" aria-label="Próxima página" disabled={pagina + 1 >= totalPaginas} onClick={() => setPagina(pagina + 1)}>
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </Button>
+              </div>
+            )}
           </section>
         </div>
       )}

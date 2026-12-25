@@ -42,14 +42,17 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoClicar, classNam
   // Escala atual para o ouvinte da roda (registrado uma vez só).
   const escalaAtual = useRef(1)
   escalaAtual.current = zoom.escala
+  const naGrade = useRef(false)
+  naGrade.current = !!aoClicar
 
   // A roda precisa de `passive: false` para o preventDefault segurar a rolagem da página.
-  // Sem zoom, girar para baixo não faz nada aqui: deixa a página rolar (grade de 9 ou 16).
+  // Na grade, sem zoom, a roda é da página (com Ctrl ela amplia); na câmera aberta, girar para cima amplia.
   useEffect(() => {
     const el = caixa.current
     if (!el) return
     const aoGirar = (evento: WheelEvent) => {
-      if (evento.deltaY === 0 || (evento.deltaY > 0 && escalaAtual.current <= 1)) return
+      const semZoom = escalaAtual.current <= 1
+      if (evento.deltaY === 0 || (semZoom && (evento.deltaY > 0 || (naGrade.current && !evento.ctrlKey)))) return
       evento.preventDefault()
       const r = el.getBoundingClientRect()
       const ponto = { x: evento.clientX - r.left, y: evento.clientY - r.top }
@@ -154,7 +157,7 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoClicar, classNam
         <div
           className={cn(
             'flex items-center gap-1',
-            aoClicar && 'opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100'
+            aoClicar && 'transition-opacity [@media(hover:hover)]:opacity-0 group-focus-within:!opacity-100 group-hover:!opacity-100'
           )}
         >
           <button
