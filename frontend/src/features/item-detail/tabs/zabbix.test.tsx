@@ -30,7 +30,10 @@ const FICHA: FichaZabbix = {
 }
 
 function montar(ficha: FichaZabbix, item: Partial<Item> = { host: 'JZ-1500' }) {
-  server.use(http.get('/api/zabbix/itens/7', () => HttpResponse.json(ficha)))
+  server.use(
+    http.get('/api/zabbix/itens/7', () => HttpResponse.json(ficha)),
+    http.get('/api/zabbix/itens/7/graficos', () => HttpResponse.json({ passo_minutos: 15, momentos: [], equipamentos: [] }))
+  )
   return renderWithClient(<tab.Component item={{ id: 7, ...item } as Item} />)
 }
 

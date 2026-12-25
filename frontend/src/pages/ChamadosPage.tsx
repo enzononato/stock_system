@@ -19,10 +19,11 @@ import { StatBlock } from '@/components/ui/StatBlock'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { ListaChamados } from '@/features/chamados/ListaChamados'
 import { NovoChamadoDialog } from '@/features/chamados/NovoChamadoDialog'
-import { CATEGORIAS, CHAVE_CHAMADOS, formatarDuracao } from '@/features/chamados/rotulos'
+import { CATEGORIAS, CHAVE_CHAMADOS } from '@/features/chamados/rotulos'
 import { FiltroSelect, selectClass } from '@/features/monitoramento/FiltroSelect'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { usePageSize } from '@/hooks/usePageSize'
+import { formatarDuracao } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /** Fila de atendimento da TI: do mais urgente ao mais antigo. */

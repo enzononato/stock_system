@@ -49,3 +49,11 @@ export function tempoDeCasa(admissao?: string | null, demissao?: string | null, 
     .map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`)
     .join(' e ')
 }
+
+/** 0,5 → "30 min"; 5 → "5 h"; 60 → "2,5 dias". */
+export function formatarDuracao(horas: number | null): string {
+  if (horas === null) return '—'
+  if (horas < 1) return `${Math.round(horas * 60)} min`
+  if (horas < 48) return `${horas.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h`
+  return `${(horas / 24).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias`
+}

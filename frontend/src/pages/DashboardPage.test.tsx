@@ -132,6 +132,25 @@ function montar(
       HttpResponse.json([{ equipamento: ZABBIX.equipamentos[0], disponibilidade_pct: 100, serie: [] }])
     ),
     http.get('/api/zabbix/servidores', () => HttpResponse.json([])),
+    http.get('/api/zabbix/quedas', () =>
+      HttpResponse.json({
+        por_dia: [],
+        equipamentos: [{ equipamento: { ...ZABBIX.equipamentos[0], id: '12', nome: 'Internet Bonfim' }, quedas: 47, minutos_fora: 90 }],
+      })
+    ),
+    http.get('/api/chamados', () =>
+      HttpResponse.json({
+        total: 7,
+        items: [
+          {
+            id: 12, titulo: 'Sem internet no caixa', categoria: 'rede', prioridade: 'urgente', status: 'aberto',
+            colaborador_id: 7, colaborador_nome: 'Ana Souza', item_id: null, item_descricao: null, unidade_id: null,
+            unidade_nome: null, responsavel: null, aberto_por: 'x', aberto_em: '2026-11-12T09:00:00', encerrado_em: null,
+            atualizado_em: '2026-11-12T09:00:00',
+          },
+        ],
+      })
+    ),
     http.get('/api/sites', () =>
       HttpResponse.json([
         {
@@ -174,6 +193,15 @@ describe('DashboardPage', () => {
     expect(bloco.getByText('Antivírus desligado em 1 computador')).toBeInTheDocument()
     expect(bloco.getByRole('button', { name: /^Links/ })).toBeInTheDocument()
     expect(await bloco.findByText('Portal')).toBeInTheDocument()
+  })
+
+  it('mostra os primeiros chamados da fila e quem mais caiu', async () => {
+    montar()
+    const chamados = within(await screen.findByRole('region', { name: 'Chamados em aberto' }))
+    expect(await chamados.findByRole('link', { name: 'Sem internet no caixa' })).toHaveAttribute('href', '/chamados/12')
+    expect(chamados.getByText('Urgente')).toBeInTheDocument()
+    expect(chamados.getByText('E mais 6 na fila.')).toBeInTheDocument()
+    expect(await screen.findByText('47 quedas')).toBeInTheDocument()
   })
 
   it('com o Zabbix fora do ar, o resto do painel continua', async () => {

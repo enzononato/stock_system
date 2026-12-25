@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DetailTabs } from '@/components/ui/DetailTabs'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { useAuth } from '@/contexts/AuthContext'
+import { AbaGraficos } from '@/features/monitoramento/AbaGraficos'
 import { ConferenciaInventario } from '@/features/monitoramento/ConferenciaInventario'
 import { ListaEquipamentos, SEM_LOCAL } from '@/features/monitoramento/ListaEquipamentos'
 import { ListaProblemas } from '@/features/monitoramento/ListaProblemas'
@@ -22,7 +23,7 @@ export default function MonitoramentoPage() {
   const { hasRole } = useAuth()
   const [params, setParams] = useSearchParams()
   const pedida = params.get('aba') ?? ''
-  const aba = ['problemas', 'equipamentos', 'seguranca', 'conferencia', 'niveis'].includes(pedida) ? pedida : 'geral'
+  const aba = ['graficos', 'problemas', 'equipamentos', 'seguranca', 'conferencia', 'niveis'].includes(pedida) ? pedida : 'geral'
   const tipo = params.get('tipo') ?? ''
   const local = params.get('local') ?? ''
 
@@ -65,6 +66,7 @@ export default function MonitoramentoPage() {
         onSelect={(id) => abrir(id)}
         tabs={[
           { id: 'geral', label: 'Visão geral' },
+          { id: 'graficos', label: 'Gráficos' },
           { id: 'problemas', label: `Problemas${total(data?.problemas.length)}` },
           { id: 'equipamentos', label: `Equipamentos${total(data?.equipamentos.length)}` },
           { id: 'seguranca', label: 'Segurança dos PCs' },
@@ -74,6 +76,8 @@ export default function MonitoramentoPage() {
       >
         {aba === 'niveis' ? (
           <NiveisFalha podeEditar={hasRole('Gestor')} />
+        ) : aba === 'graficos' ? (
+          <AbaGraficos />
         ) : aba === 'seguranca' ? (
           <SegurancaMaquinas />
         ) : aba === 'conferencia' ? (

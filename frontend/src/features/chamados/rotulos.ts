@@ -31,11 +31,3 @@ export const STATUS: Record<StatusChamado, { rotulo: string; tom: StatusTone }> 
 }
 
 export const estaAberto = (status: StatusChamado) => status !== 'resolvido' && status !== 'cancelado'
-
-/** 0,5 → "30 min"; 5 → "5 h"; 60 → "2,5 dias". */
-export function formatarDuracao(horas: number | null): string {
-  if (horas === null) return '—'
-  if (horas < 1) return `${Math.round(horas * 60)} min`
-  if (horas < 48) return `${horas.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h`
-  return `${(horas / 24).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias`
-}

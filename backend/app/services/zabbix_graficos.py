@@ -24,19 +24,22 @@ PERIODOS = {
 }
 GRUPOS = {"servidores": TIPOS_SERVIDOR, "links": ("Links",)}
 CACHE_SEGUNDOS = 60
+# As médias por hora mudam uma vez por hora e custam mais ao Zabbix.
+CACHE_LONGO_SEGUNDOS = 600
 LIMITE_VALORES = 400_000
 ENTRADA, SAIDA = "net.if.in[", "net.if.out["
 NOMES_QUEDA = ("sem resposta ao ping", "Unavailable by ICMP ping")
 MAIORES_QUEDAS = 10
 
 _cache: dict[tuple, tuple[float, dict]] = {}
-_trava_cache = threading.Lock()
+# Uma trava por leitura: a de 30 dias demora e não pode segurar a de 1 hora.
+_travas: dict[tuple, threading.Lock] = {}
 
 
-def _guardado(chave: tuple, ler: Callable[[], dict]) -> dict:
+def _guardado(chave: tuple, validade: int, ler: Callable[[], dict]) -> dict:
     """As chaves são grupo e período ou dias: poucas e fixas."""
-    with _trava_cache:
-        if chave not in _cache or time.monotonic() - _cache[chave][0] >= CACHE_SEGUNDOS:
+    with _travas.setdefault(chave, threading.Lock()):
+        if chave not in _cache or time.monotonic() - _cache[chave][0] >= validade:
             _cache[chave] = (time.monotonic(), ler())
         return _cache[chave][1]
 
@@ -140,7 +143,8 @@ def _ler(equipamentos: list[dict], periodo: str) -> dict:
 
 def do_grupo(grupo: str, periodo: str) -> dict:
     equipamentos = [e for e in zabbix.resumo()["equipamentos"] if e["tipo"] in GRUPOS[grupo]]
-    return _guardado((grupo, periodo), lambda: _ler(equipamentos, periodo))
+    validade = CACHE_LONGO_SEGUNDOS if PERIODOS[periodo][1] >= HORA else CACHE_SEGUNDOS
+    return _guardado((grupo, periodo), validade, lambda: _ler(equipamentos, periodo))
 
 
 def do_equipamento(equipamento: Optional[dict], periodo: str) -> dict:
@@ -191,4 +195,4 @@ def _ler_quedas(equipamentos: list[dict], dias: int) -> dict:
 
 def quedas(dias: int) -> dict:
     equipamentos = zabbix.resumo()["equipamentos"]
-    return _guardado(("quedas", dias), lambda: _ler_quedas(equipamentos, dias))
+    return _guardado(("quedas", dias), CACHE_SEGUNDOS, lambda: _ler_quedas(equipamentos, dias))

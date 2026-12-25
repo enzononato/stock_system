@@ -5,11 +5,13 @@ import { listarSites } from '@/api/sites'
 import { getResumoZabbix, listarLinks, listarServidores } from '@/api/zabbix'
 import { Quadro } from '@/components/ui/Quadro'
 import { ErrorState } from '@/components/ui/StateBlocks'
+import { ChamadosPainel } from '@/features/chamados/ChamadosPainel'
 import { Atencao } from '@/features/painel/Atencao'
 import { montarAtencao } from '@/features/painel/montarAtencao'
 import { SitesResumo } from '@/features/sites/SitesResumo'
 import { CHAVE_SITES } from '@/features/sites/sites'
 import { LinksUltimoDia } from './LinksUltimoDia'
+import { MaisQuedas } from './MaisQuedas'
 import { SituacaoPorTipo } from './SituacaoPorTipo'
 import { CHAVE_RESUMO, INTERVALO_LEITURA } from './monitoramento'
 
@@ -59,15 +61,33 @@ export function MonitoramentoPainel({ alertas }: { alertas?: AlertasPainel }) {
             )}
           </Quadro>
         </div>
+        <div className="min-w-0 space-y-4">
+          <Quadro
+            titulo="Chamados em aberto"
+            descricao="Os primeiros da fila."
+            acao={<Link to="/chamados" className={classeLink}>Ver os chamados</Link>}
+          >
+            <ChamadosPainel />
+          </Quadro>
           {zabbix.isSuccess && (
-            <Quadro
-              titulo="Links de internet"
-              descricao="Últimas 24 horas."
-              acao={<Link to="/monitoramento" className={classeLink}>Ver a rede</Link>}
-            >
-              <LinksUltimoDia />
-            </Quadro>
+            <>
+              <Quadro
+                titulo="Links de internet"
+                descricao="Últimas 24 horas."
+                acao={<Link to="/monitoramento" className={classeLink}>Ver a rede</Link>}
+              >
+                <LinksUltimoDia />
+              </Quadro>
+              <Quadro
+                titulo="Quem mais caiu"
+                descricao="Últimos 7 dias."
+                acao={<Link to="/monitoramento?aba=graficos" className={classeLink}>Ver os gráficos</Link>}
+              >
+                <MaisQuedas dias={7} limite={5} />
+              </Quadro>
+            </>
           )}
+        </div>
       </div>
     </section>
   )

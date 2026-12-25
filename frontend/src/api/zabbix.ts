@@ -153,6 +153,43 @@ export interface Servidor {
   discos: { nome: string; usado_pct: number }[]
 }
 
+export type Periodo = '1h' | '6h' | '24h' | '7d' | '30d'
+export type Medida = 'cpu_pct' | 'memoria_pct' | 'entrada_mbps' | 'saida_mbps' | 'resposta_ms' | 'sem_resposta_pct'
+
+export interface MedidasEquipamento {
+  equipamento: EquipamentoMonitorado
+  /** Um valor por momento; `null` = sem leitura. Medida ausente = o Zabbix não tem. */
+  medidas: Partial<Record<Medida, (number | null)[]>>
+}
+
+export interface Graficos {
+  passo_minutos: number
+  /** Começo de cada ponto, do mais antigo ao mais recente. */
+  momentos: string[]
+  equipamentos: MedidasEquipamento[]
+}
+
+/** Quem parou de responder na rede, sem os computadores (desligar é rotina). */
+export interface Quedas {
+  por_dia: { dia: string; quedas: number }[]
+  equipamentos: { equipamento: EquipamentoMonitorado; quedas: number; minutos_fora: number }[]
+}
+
+export async function getGraficos(grupo: 'servidores' | 'links', periodo: Periodo): Promise<Graficos> {
+  const { data } = await api.get<Graficos>('/zabbix/graficos', { params: { grupo, periodo } })
+  return data
+}
+
+export async function getGraficosDoItem(itemId: number, periodo: Periodo): Promise<Graficos> {
+  const { data } = await api.get<Graficos>(`/zabbix/itens/${itemId}/graficos`, { params: { periodo } })
+  return data
+}
+
+export async function getQuedas(dias: number): Promise<Quedas> {
+  const { data } = await api.get<Quedas>('/zabbix/quedas', { params: { dias } })
+  return data
+}
+
 export async function listarLinks(): Promise<LinkInternet[]> {
   const { data } = await api.get<LinkInternet[]>('/zabbix/links')
   return data

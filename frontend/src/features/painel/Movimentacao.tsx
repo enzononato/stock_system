@@ -3,14 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { getLoansChart } from '@/api/reports'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
-import { useTheme } from '@/lib/theme'
+import { corDoToken, useTheme } from '@/lib/theme'
 
 const DIAS = 15
-
-/** O recharts recebe cor por prop, não por classe: lê o valor do token no tema atual. */
-function cor(token: string): string {
-  return typeof window === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(token).trim()
-}
 
 /** Empréstimos e devoluções por dia, dos últimos 15 dias do mês até hoje. */
 export function Movimentacao() {
@@ -40,7 +35,7 @@ export function Movimentacao() {
     return <p className="py-6 text-center text-body-sm text-muted-foreground">Nenhum empréstimo ou devolução nos últimos dias.</p>
   }
 
-  const eixo = { fontSize: 12, fill: cor('--text-secondary') }
+  const eixo = { fontSize: 12, fill: corDoToken('--text-secondary') }
   return (
     <div className="space-y-3">
       <div className="flex gap-4 text-body-sm">
@@ -57,19 +52,19 @@ export function Movimentacao() {
       <div className="h-56 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={pontos} margin={{ top: 4, right: 4, left: -28, bottom: 0 }} barGap={2} barCategoryGap="28%">
-            <CartesianGrid stroke={cor('--border')} vertical={false} />
+            <CartesianGrid stroke={corDoToken('--border')} vertical={false} />
             <XAxis dataKey="dia" tick={eixo} axisLine={false} tickLine={false} />
             <YAxis allowDecimals={false} tick={eixo} axisLine={false} tickLine={false} />
             <Tooltip
-              cursor={{ fill: cor('--surface-alt') }}
+              cursor={{ fill: corDoToken('--surface-alt') }}
               labelFormatter={(d) => `Dia ${d}`}
               contentStyle={{
-                backgroundColor: cor('--surface'), borderColor: cor('--border'), borderRadius: 6, fontSize: 13, color: cor('--text-primary'),
+                backgroundColor: corDoToken('--surface'), borderColor: corDoToken('--border'), borderRadius: 6, fontSize: 13, color: corDoToken('--text-primary'),
               }}
-              itemStyle={{ color: cor('--text-primary') }}
+              itemStyle={{ color: corDoToken('--text-primary') }}
             />
-            <Bar dataKey="Empréstimos" fill={cor('--serie-1')} radius={[4, 4, 0, 0]} maxBarSize={18} />
-            <Bar dataKey="Devoluções" fill={cor('--serie-2')} radius={[4, 4, 0, 0]} maxBarSize={18} />
+            <Bar dataKey="Empréstimos" fill={corDoToken('--serie-1')} radius={[4, 4, 0, 0]} maxBarSize={18} />
+            <Bar dataKey="Devoluções" fill={corDoToken('--serie-2')} radius={[4, 4, 0, 0]} maxBarSize={18} />
           </BarChart>
         </ResponsiveContainer>
       </div>

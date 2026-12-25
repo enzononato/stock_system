@@ -4,6 +4,7 @@ import type { Item } from '@/api/items'
 import { getFichaZabbix, type LeituraMaquina } from '@/api/zabbix'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { StatusPill } from '@/components/ui/StatusPill'
+import { GraficosDoItem } from '@/features/monitoramento/GraficosDoItem'
 import { Pendencias } from '@/features/monitoramento/SegurancaMaquinas'
 import {
   SEM_NIVEL,
@@ -89,6 +90,8 @@ function ZabbixTab({ item }: { item: Item }) {
             : 'Sem leitura nas últimas 24 horas: a máquina está desligada ou fora da rede.'}
         </p>
       )}
+
+      <GraficosDoItem itemId={item.id} />
 
       <section className="space-y-2">
         <h3 className="text-heading-sm text-foreground">Problemas abertos no Zabbix</h3>
