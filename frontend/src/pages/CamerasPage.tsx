@@ -33,8 +33,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { QuadroCamera } from '@/features/cameras/QuadroCamera'
 import { RenomearCameraDialog } from '@/features/cameras/RenomearCameraDialog'
 import { ColunaCamerasNaRede } from '@/features/cameras/ColunaCamerasNaRede'
-import { SeletorCameras, TIPO_ARRASTO } from '@/features/cameras/SeletorCameras'
-import { DIVISOES, MAX_CAMERAS, colocarNoQuadro, colunas, divisaoAutomatica, linhas, paginas, type Divisao } from '@/features/cameras/layout'
+import { SeletorCameras, TIPO_ARRASTO, iniciarArrasto } from '@/features/cameras/SeletorCameras'
+import { DIVISOES, MAX_CAMERAS, colocarNoQuadro, colunas, divisaoAoMudar, divisaoAutomatica, linhas, paginas, type Divisao } from '@/features/cameras/layout'
 import { CHAVE_RESUMO } from '@/features/monitoramento/monitoramento'
 import { getErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
@@ -83,6 +83,9 @@ export default function CamerasPage() {
   const [telaAberta, setTelaAberta] = useState<TelaCameras | null>(null)
   const [sozinhaId, setSozinhaId] = useState<string | null>(null)
   const [renomeando, setRenomeando] = useState<Camera | null>(null)
+  /** Câmera que está trocando de lugar pelo botão: o próximo quadro clicado é o novo lugar. */
+  const [movendoId, setMovendoId] = useState<string | null>(null)
+  const [quadroSobre, setQuadroSobre] = useState<number | null>(null)
   const [listaAberta, setListaAberta] = useState(cabeALista)
   const [paginaPedida, setPagina] = useState(0)
   const [iniciada, setIniciada] = useState(false)
@@ -94,10 +97,14 @@ export default function CamerasPage() {
   const [telaCheia, setTelaCheia] = useState(false)
   const podeTelaCheia = typeof document !== 'undefined' && !!document.fullscreenEnabled
 
-  const mudarSelecao = useCallback((ids: string[]) => {
-    setSelecionadas(ids)
-    setDivisao(divisaoAutomatica(ids.length))
-  }, [])
+  const mudarSelecao = useCallback(
+    (ids: string[]) => {
+      setSelecionadas(ids)
+      setDivisao((atual) => divisaoAoMudar(atual, selecionadas.length, ids.length))
+      setMovendoId(null)
+    },
+    [selecionadas.length]
+  )
 
   const abrirTela = useCallback(
     (tela: TelaCameras) => {
@@ -107,6 +114,7 @@ export default function CamerasPage() {
       setDivisao(paraDivisao(tela.divisao, ids.length))
       setTelaAberta(tela)
       setSozinhaId(null)
+      setMovendoId(null)
       localStorage.setItem(chaveUltimaTela(user?.id), String(tela.id))
     },
     [porId, user?.id]
@@ -158,6 +166,18 @@ export default function CamerasPage() {
     return () => document.removeEventListener('keydown', aoTeclar)
   }, [sozinha, renomeando, passarCamera])
 
+  useEffect(() => {
+    if (!movendoId) return
+    const aoTeclar = (e: KeyboardEvent) => e.key === 'Escape' && setMovendoId(null)
+    document.addEventListener('keydown', aoTeclar)
+    return () => document.removeEventListener('keydown', aoTeclar)
+  }, [movendoId])
+
+  const porNoQuadro = (id: string, quadro: number) => {
+    setSelecionadas((atuais) => colocarNoQuadro(atuais, id, quadro))
+    setMovendoId(null)
+  }
+
   const alternarTelaCheia = () => {
     if (document.fullscreenElement) void document.exitFullscreen()
     else void grade.current?.requestFullscreen()
@@ -204,7 +224,7 @@ export default function CamerasPage() {
     <div className="space-y-5">
       <PageHeader
         title="Câmeras"
-        description="Escolha as câmeras na lista e a quantidade de quadros. Clique em uma imagem para abrir só ela; com ela aberta, clique de novo para dar zoom."
+        description="Marque as câmeras que quer ver e salve a tela. Clique em uma câmera para abrir só ela; arraste para mudar de lugar."
       />
 
       {consulta.isLoading && <LoadingState />}
@@ -250,7 +270,7 @@ export default function CamerasPage() {
 
           <section className="min-w-0 space-y-3" aria-label="Central de câmeras">
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => setListaAberta((aberta) => !aberta)}>
+              <Button type="button" variant="ghost" size="sm" className="lg:hidden" onClick={() => setListaAberta((aberta) => !aberta)}>
                 {listaAberta ? (
                   <PanelLeftClose className="size-4" aria-hidden="true" />
                 ) : (
@@ -319,6 +339,7 @@ export default function CamerasPage() {
                       setDivisao(d)
                       setPagina(0)
                       setSozinhaId(null)
+                      setMovendoId(null)
                     }}
                     className={cn(
                       'h-8 min-w-8 rounded-sm border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -342,6 +363,15 @@ export default function CamerasPage() {
                 )}
               </div>
             </div>
+
+            {movendoId && !sozinha && (
+              <p role="status" className="flex flex-wrap items-center gap-2 text-sm">
+                Clique no novo lugar de {porId.get(movendoId)?.nome}.
+                <Button type="button" variant="ghost" size="sm" onClick={() => setMovendoId(null)}>
+                  Cancelar
+                </Button>
+              </p>
+            )}
 
             <div ref={grade} className={cn('relative bg-black', telaCheia ? 'h-screen w-screen' : 'rounded-sm')}>
               {sozinha ? (
@@ -404,13 +434,19 @@ export default function CamerasPage() {
                   {quadros.map((camera, i) => (
                     <li
                       key={camera ? camera.id : `vazio-${i}`}
-                      className={cn('min-h-0', !telaCheia && 'aspect-video')}
-                      onDragOver={(e) => e.dataTransfer.types.includes(TIPO_ARRASTO) && e.preventDefault()}
+                      className={cn('relative min-h-0', !telaCheia && 'aspect-video')}
+                      onDragOver={(e) => {
+                        if (!e.dataTransfer.types.includes(TIPO_ARRASTO)) return
+                        e.preventDefault()
+                        setQuadroSobre(i)
+                      }}
+                      onDragLeave={() => setQuadroSobre((atual) => (atual === i ? null : atual))}
                       onDrop={(e) => {
+                        setQuadroSobre(null)
                         const id = e.dataTransfer.getData(TIPO_ARRASTO)
                         if (!porId.has(id)) return
                         e.preventDefault()
-                        setSelecionadas((atuais) => colocarNoQuadro(atuais, id, primeiro + i))
+                        porNoQuadro(id, primeiro + i)
                       }}
                     >
                       {camera ? (
@@ -418,10 +454,25 @@ export default function CamerasPage() {
                           src={camera.id}
                           nome={camera.nome}
                           aoClicar={() => setSozinhaId(camera.id)}
+                          aoArrastar={(e) => iniciarArrasto(e, camera.id)}
+                          aoMover={() => setMovendoId(camera.id)}
                           className="h-full w-full"
                         />
                       ) : (
                         <div className="grid h-full place-items-center text-xs text-white/40">Quadro vazio</div>
+                      )}
+                      {quadroSobre === i && (
+                        <div className="pointer-events-none absolute inset-0 border-4 border-primary bg-primary/30" aria-hidden="true" />
+                      )}
+                      {movendoId && (
+                        <button
+                          type="button"
+                          onClick={() => porNoQuadro(movendoId, primeiro + i)}
+                          aria-label={`Colocar no quadro ${primeiro + i + 1}`}
+                          className="absolute inset-0 grid place-items-center border border-white/40 bg-black/50 text-sm font-semibold text-white hover:bg-primary/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring"
+                        >
+                          {camera?.id === movendoId ? 'Deixar aqui' : 'Colocar aqui'}
+                        </button>
                       )}
                     </li>
                   ))}

@@ -105,14 +105,14 @@ describe('Central de câmeras (/cameras)', () => {
     expect(videos.urls[0]).toMatch(/\/api\/cameras\/ws\?src=cam_10_0_5_9&passe=passe-teste$/)
   })
 
-  it('marcar mais câmeras divide a tela em 6 e desmarcar para o vídeo', async () => {
+  it('marcar mais câmeras divide a tela em 9 e desmarcar para o vídeo', async () => {
     renderRota()
     await waitFor(() => expect(videos.urls).toHaveLength(3))
     await userEvent.click(screen.getByRole('checkbox', { name: 'G1C02' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'G1C03' }))
     const grade = screen.getByRole('list', { name: 'Grade de câmeras' })
-    expect(within(grade).getAllByRole('listitem')).toHaveLength(6)
-    expect(screen.getByRole('button', { name: 'Mostrar 6 câmeras' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(grade).getAllByRole('listitem')).toHaveLength(9)
+    expect(screen.getByRole('button', { name: 'Mostrar 9 câmeras' })).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(urlsLeves()).toHaveLength(5))
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Portaria externo' }))
@@ -137,6 +137,53 @@ describe('Central de câmeras (/cameras)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Próxima página' }))
     expect(within(grade).getByText('Portaria interno')).toBeInTheDocument()
     expect(within(grade).queryByText('Portaria externo')).not.toBeInTheDocument()
+  })
+
+  it('marcar uma câmera não diminui a quantidade de quadros escolhida', async () => {
+    renderRota()
+    const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar 32 câmeras' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'G1C02' }))
+    expect(within(grade).getAllByRole('listitem')).toHaveLength(32)
+  })
+
+  function nomesNaGrade() {
+    return within(screen.getByRole('list', { name: 'Grade de câmeras' }))
+      .getAllByRole('listitem')
+      .map((q) => cameras.find((c) => within(q).queryByText(c.nome))?.nome ?? null)
+  }
+
+  it('arrastar uma câmera sobre outra troca as duas de lugar', async () => {
+    renderRota()
+    const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
+    const quadro = within(grade).getByTestId('quadro-cam_10_0_5_9')
+    expect(quadro).toHaveAttribute('draggable', 'true')
+    const dataTransfer = { setData: vi.fn(), getData: () => 'cam_10_0_5_9', types: ['text/x-camera'], effectAllowed: '' }
+    fireEvent.dragStart(quadro, { dataTransfer })
+    expect(dataTransfer.setData).toHaveBeenCalledWith('text/x-camera', 'cam_10_0_5_9')
+    fireEvent.drop(within(grade).getAllByRole('listitem')[2], { dataTransfer })
+    expect(nomesNaGrade()).toEqual(['Portão de carga', 'Portaria interno', 'Portaria externo', null])
+  })
+
+  it('com zoom, arrastar move a imagem, e não a câmera', async () => {
+    renderRota()
+    const quadro = await screen.findByTestId('quadro-cam_10_0_5_9')
+    fireEvent.wheel(quadro, { deltaY: -100, ctrlKey: true })
+    expect(quadro).toHaveAttribute('draggable', 'false')
+  })
+
+  it('sem arrastar: "Mudar de lugar" e um clique no novo quadro', async () => {
+    renderRota()
+    await screen.findByRole('list', { name: 'Grade de câmeras' })
+    await userEvent.click(screen.getByRole('button', { name: 'Mudar Portaria externo de lugar' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Clique no novo lugar de Portaria externo')
+    await userEvent.click(screen.getByRole('button', { name: 'Colocar no quadro 2' }))
+    expect(nomesNaGrade()).toEqual(['Portaria interno', 'Portaria externo', 'Portão de carga', null])
+    expect(screen.queryByRole('button', { name: /^Colocar no quadro/ })).not.toBeInTheDocument()
+    // Esc desiste sem mudar nada.
+    await userEvent.click(screen.getByRole('button', { name: 'Mudar Portaria externo de lugar' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: /^Colocar no quadro/ })).not.toBeInTheDocument()
   })
 
   it('completa os quadros vazios com as próximas câmeras', async () => {

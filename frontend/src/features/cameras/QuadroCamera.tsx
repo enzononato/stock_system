@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
+import { Maximize2, Move, ZoomIn, ZoomOut } from 'lucide-react'
 import { PlayerCamera } from '@/features/cameras/PlayerCamera'
 import { SEM_ZOOM, ZOOM_MAXIMO, aplicarRoda, aplicarZoom, arrastar, type Zoom } from '@/features/cameras/zoom'
 import { cn } from '@/lib/utils'
@@ -11,6 +11,10 @@ interface QuadroCameraProps {
   permiteSom?: boolean
   /** Clique no quadro (na grade, abre só esta câmera). Sem ela, o clique aproxima e o seguinte volta ao normal. */
   aoClicar?: () => void
+  /** Começo do arrasto do quadro para outro lugar da grade. Com zoom, arrastar move a imagem. */
+  aoArrastar?: (e: React.DragEvent) => void
+  /** Botão para mudar de lugar sem arrastar (toque e teclado). */
+  aoMover?: () => void
   className?: string
 }
 
@@ -28,7 +32,7 @@ function formatarEscala(escala: number): string {
 }
 
 /** Um quadro da central: vídeo ao vivo com zoom (clique, botões ou roda do mouse) e arrasto da imagem ampliada. */
-export function QuadroCamera({ src, nome, permiteSom = false, aoClicar, className }: QuadroCameraProps) {
+export function QuadroCamera({ src, nome, permiteSom = false, aoClicar, aoArrastar, aoMover, className }: QuadroCameraProps) {
   const caixa = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState<Zoom>(SEM_ZOOM)
   const arrasto = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -102,6 +106,8 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoClicar, classNam
       ref={caixa}
       data-testid={`quadro-${src}`}
       className={cn('group relative overflow-hidden rounded-sm bg-black', ampliado ? 'cursor-grab touch-none' : aoClicar ? 'cursor-pointer' : 'cursor-zoom-in', className)}
+      draggable={!!aoArrastar && !ampliado}
+      onDragStart={aoArrastar}
       onClick={aoClicarNoQuadro}
       onPointerDown={(e) => {
         percorrido.current = 0
@@ -180,6 +186,11 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoClicar, classNam
           >
             <ZoomIn className="size-4" aria-hidden="true" />
           </button>
+          {aoMover && (
+            <button type="button" onClick={aoMover} aria-label={`Mudar ${nome} de lugar`} title="Mudar de lugar" className={classeBotao}>
+              <Move className="size-4" aria-hidden="true" />
+            </button>
+          )}
           {aoClicar && (
             <button type="button" onClick={aoClicar} aria-label={`Expandir ${nome}`} title="Expandir" className={classeBotao}>
               <Maximize2 className="size-4" aria-hidden="true" />

@@ -4,7 +4,6 @@ import type { Camera } from '@/api/cameras'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { MAX_CAMERAS } from '@/features/cameras/layout'
-import { cn } from '@/lib/utils'
 
 /** Tipo do que se arrasta da lista para um quadro. */
 export const TIPO_ARRASTO = 'text/x-camera'
@@ -19,8 +18,15 @@ interface SeletorCamerasProps {
   aoRenomear?: (camera: Camera) => void
 }
 
+/** Arrasto de uma câmera, da lista ou de um quadro da grade. */
+export function iniciarArrasto(e: React.DragEvent, id: string) {
+  e.dataTransfer.setData(TIPO_ARRASTO, id)
+  e.dataTransfer.effectAllowed = 'move'
+}
+
+// Com mouse, os botões da linha só aparecem ao passar por ela.
 const classeBotao =
-  'shrink-0 rounded-sm p-1 text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  '[@media(hover:hover)]:opacity-0 group-focus-within:!opacity-100 group-hover:!opacity-100 shrink-0 rounded-sm p-1 text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -72,7 +78,7 @@ export function SeletorCameras({ cameras, selecionadas, aoMudar, aoExpandir, aoR
       </div>
       <p className="text-xs text-muted-foreground" aria-live="polite">
         {selecionadas.length} de {MAX_CAMERAS} câmeras na tela
-        {cheia ? ' (máximo atingido)' : '. Marque ou puxe para um quadro.'}
+        {cheia && ' (máximo atingido)'}
       </p>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
         {grupos.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma câmera encontrada.</p>}
@@ -81,17 +87,22 @@ export function SeletorCameras({ cameras, selecionadas, aoMudar, aoExpandir, aoR
           const alguma = lista.some((c) => marcadas.has(c.id))
           return (
             <fieldset key={grupo} className="min-w-0 space-y-0.5">
-              <legend className="mb-1 px-1.5 text-xs font-semibold text-muted-foreground">{grupo}</legend>
-              {(marca || alguma) && (
-                <button
-                  type="button"
-                  onClick={() => alternarGrupo(lista)}
-                  aria-label={`${marca ? 'Marcar' : 'Desmarcar'} todas de ${grupo}`}
-                  className="mb-1 rounded-sm px-1.5 text-xs font-medium text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {marca ? 'Marcar todas' : 'Desmarcar todas'}
-                </button>
-              )}
+              <legend className="sr-only">{grupo}</legend>
+              <div className="mb-1 flex items-baseline justify-between gap-2">
+                <span className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground" aria-hidden="true">
+                  {grupo}
+                </span>
+                {(marca || alguma) && (
+                  <button
+                    type="button"
+                    onClick={() => alternarGrupo(lista)}
+                    aria-label={`${marca ? 'Marcar' : 'Desmarcar'} todas de ${grupo}`}
+                    className="shrink-0 rounded-sm text-xs font-medium text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {marca ? 'Marcar todas' : 'Desmarcar todas'}
+                  </button>
+                )}
+              </div>
               {lista.map((camera) => {
                 const marcada = marcadas.has(camera.id)
                 const id = `selecionar-${camera.id}`
@@ -99,14 +110,8 @@ export function SeletorCameras({ cameras, selecionadas, aoMudar, aoExpandir, aoR
                   <div
                     key={camera.id}
                     draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData(TIPO_ARRASTO, camera.id)
-                      e.dataTransfer.effectAllowed = 'move'
-                    }}
-                    className={cn(
-                      'flex cursor-grab items-center gap-2 rounded-sm px-1.5 py-1 transition-colors hover:bg-surface-alt active:cursor-grabbing',
-                      marcada && 'bg-brand-soft'
-                    )}
+                    onDragStart={(e) => iniciarArrasto(e, camera.id)}
+                    className="group flex items-center gap-2 rounded-sm py-0.5"
                   >
                     <Checkbox
                       id={id}
