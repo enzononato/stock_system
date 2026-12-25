@@ -309,7 +309,7 @@ No próximo login o Gestor cadastra um autenticador novo.
 | Role | Acesso |
 |------|--------|
 | **Gestor** | Tudo o que o Técnico faz, mais: Baixa de ativos, Estorno de lançamentos, Usuários, Unidades, Auditoria, Sistemas e Pacotes por função (acessos), sincronização manual de colaboradores |
-| **Técnico** | Painel (indicadores e alertas), Estoque, Cadastrar/Editar, Periféricos, Vincular, Empréstimos, Devoluções, Termos, Histórico (e a aba Histórico do equipamento), Relatórios, Gráficos, Manutenções, Colaboradores, Locais, Etiquetas, Inventários, Linhas (com edição e relatório), Eventos de acesso |
+| **Técnico** | Painel (indicadores e alertas), Estoque, Cadastrar/Editar, Periféricos, Vincular, Empréstimos, Devoluções, Termos, Histórico (e a aba Histórico do equipamento), Relatórios, Gráficos, Manutenções, Colaboradores, Chamados, Monitoramento, Sites, Câmeras, Locais, Etiquetas, Inventários, Linhas (com edição e relatório), Eventos de acesso |
 | **Jovem Aprendiz** | Somente leitura: indicadores do Painel, Estoque (e o detalhe do equipamento, sem a aba Histórico), Gráficos e Linhas. Na lista de colaboradores recebe o CPF mascarado (`***.456.789-**`) e sem e-mail/telefone; não abre o cadastro de colaborador |
 
 ---
@@ -332,7 +332,9 @@ Documentação interativa (Swagger): `http://localhost:8000/api/docs`
 | Painel: indicadores | `/api/painel/resumo` (todos os papéis) |
 | Painel: alertas | `/api/painel/alertas` (Gestor e Técnico) |
 | Sites acompanhados | `/api/sites` (Gestor e Técnico) |
-| Zabbix (rede, links, servidores, segurança dos PCs) | `/api/zabbix/*` (Gestor e Técnico; só leitura) |
+| Chamados | `/api/chamados` (Gestor e Técnico) |
+| Histórico do colaborador | `/api/colaboradores/{id}/historico` (Gestor e Técnico) |
+| Zabbix (rede, links, servidores, gráficos, quedas, segurança dos PCs) | `/api/zabbix/*` (Gestor e Técnico; só leitura) |
 | Sistemas e acessos por função | `/api/acessos/*` |
 | Exportações Excel/PDF | `/api/exportacoes/*` (`estoque`, `historico`, `manutencoes`, `linhas`, `termos-pendentes`; `relatorio-mensal` só Gestor) |
 

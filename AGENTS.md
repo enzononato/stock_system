@@ -98,6 +98,8 @@ Vêm das APIs do Tangerino (cadastro, cargo, filial, datas) e da Sólides (setor
   - Na fonte API o gestor **não** vem da API (o Tangerino devolve o último cadastrado, não o atual): a sincronização não toca no superior. `desligado` só vale com a demissão em data ≤ hoje (Brasília). Se vierem menos ativos que o esperado (queda acima de `COLABORADORES_QUEDA_MAXIMA`, 20%) ou a API falhar, nada é gravado. O "Nome na base de RH" da unidade aceita vários nomes separados por `;`.
   - Depois da sincronização, quem foi desligado nos últimos `COLABORADORES_DESLIGAMENTO_DIAS` (30) dias e tem equipamento ou acesso ativo ganha, sozinho, um evento de desligamento (`services/desligamento_automatico.py`), sem duplicar. A cada execução um passe de recuperação tenta de novo quem ficou sem evento (falha, deadlock, outro evento aberto); evento `desligamento` aberto a partir da data de demissão, mesmo cancelado ou concluído, não é reaberto. O painel mostra o alerta `acessos_a_desativar` enquanto houver tarefa `desativar` pendente.
 
+  - A ficha da pessoa abre com o resumo (equipamentos, acessos, linhas e chamados em aberto) e a aba **Histórico** (`GET /api/colaboradores/{id}/historico`, `services/historico_colaborador.py`): equipamentos recebidos e devolvidos, termos, linhas, acessos, admissão, desligamento e chamados numa só lista. Fonte que falhar entra em `fontes_com_erro` e as outras aparecem. Módulo novo que envolva a pessoa precisa entrar ali.
+
 ### Termos de responsabilidade (`/api/termos`, `services/termos*.py`)
 Tipos: `entrega`, `devolucao` e `uso`. O termo `uso` é pedido a qualquer momento e pode ser agendado. O termo é gerado em `.docx` a partir de `backend/modelos/`, preenchendo marcadores `{{campo}}`.
 - **Integração com o RevSign** (assinatura eletrônica): o contrato está em `docs/integracoes/revsign-contrato-patrimonio.md`.
@@ -131,7 +133,7 @@ Detalhes que importam:
 - `transferencias`: equipamento entre unidades.
 - `linhas`: linhas telefônicas, com eventos e relatório de custo por unidade.
 - `inventarios` e `etiquetas`: folha A4 de etiquetas QR (o QR aponta para `APP_PUBLIC_URL/e/{id}`), leitura pela câmera do celular e relatório de divergências.
-- `painel`: indicadores e alertas calculados na hora (garantia, termo pendente, devolução atrasada, manutenção parada, desligado com equipamento).
+- `painel`: indicadores e alertas calculados na hora (garantia, termo pendente, devolução atrasada, manutenção parada, desligado com equipamento). A tela junta a isso a rede do Zabbix, os sites, os chamados em aberto e quem mais caiu.
 - `exportacoes`: Excel e PDF das listagens.
 - `acessos`: catálogo de sistemas, pacotes por cargo e tarefas de criar ou desativar acesso. Guarda só o login, **nunca senha**.
   - O sistema tem tipo (site, programa ou serviço), endereço (link http/https sem usuário nem senha, ou caminho do programa) e suporte. A tela mostra se o site está no ar quando o mesmo host está em `sites`.
@@ -154,9 +156,11 @@ Detalhes que importam:
   - O tipo e o local de cada equipamento vêm do grupo dele no Zabbix (`PCs/JUAZEIRO` → tipo "PCs", local "JUAZEIRO"). Equipamento novo aparece sozinho, desde que esteja num grupo assim.
   - "No ar" vem do ping (links, firewalls, câmeras, APs) ou do agente (computadores). Ping com mais de 15 minutos conta como "Sem dados". Computador fora aparece como "Desligado", sem alarme.
   - "Segurança" são os problemas com a marca `scope=security` dos modelos oficiais do Zabbix (antivírus, firewall do Windows, atualizações).
-  - Defender desligado com outro antivírus rodando (Bitdefender, Kaspersky, McAfee: `SERVICOS_ANTIVIRUS`) não conta como falha; o problema continua na lista, com a explicação. Antivírus novo na empresa precisa entrar nessa lista. Em 24/12/2026 esse alerta estava desligado no Zabbix; a regra vale se ele for religado.
+  - Defender desligado com outro antivírus rodando (Bitdefender, Kaspersky, McAfee: `SERVICOS_ANTIVIRUS`) não conta como falha; o problema continua na lista, com a explicação. Antivírus novo na empresa precisa entrar nessa lista. A busca do antivírus só olha as máquinas com aviso do Defender: em todas, a leitura passava do tempo limite. Em 24/12/2026 esse alerta estava desligado no Zabbix; a regra vale se ele for religado.
   - **Ligação com o cadastro:** pelo campo Host do equipamento (sem domínio e sem diferença de caixa) e, sem Host, pelo IP (impressoras, access points). Nome ou IP repetido não vira palpite: fica sem ligação. A aba "Zabbix" do equipamento usa `GET /api/zabbix/itens/{id}`.
   - **Visão geral** (aba padrão): mapa unidade × tipo, o que está fora do ar, links nas últimas 24 horas (`GET /api/zabbix/links`) e uso de processador, memória e disco dos servidores (`GET /api/zabbix/servidores`, `services/zabbix_servidores.py`).
+  - **Gráficos** (`services/zabbix_graficos.py`, `AbaGraficos.tsx`): `GET /api/zabbix/graficos?grupo=servidores|links&periodo=1h|6h|24h|7d|30d`, e `GET /api/zabbix/itens/{id}/graficos` na aba "Zabbix" do equipamento. Até 24 horas usa as leituras (`history`); 7 e 30 dias, as médias por hora (`trend`). A leitura fica guardada por meio ponto do gráfico (de 1 a 10 minutos).
+  - **Quem mais caiu** (`GET /api/zabbix/quedas?dias=1..30`): quantas vezes e por quanto tempo cada equipamento ficou sem responder ao ping. Aparece nos Gráficos e no Painel.
   - **Problemas por causa** (`features/monitoramento/problemas.ts`): traduz e agrupa os nomes do Zabbix; computador desligado e serviço parado ficam em "Rotina".
   - **Segurança dos PCs** (`services/zabbix_maquinas.py`, `GET /api/zabbix/maquinas`): antivírus, atualizações, BitLocker, Windows e disco, relidos a cada 10 minutos (a leitura de todas as máquinas leva vários segundos). O Zabbix só devolve valores das últimas 24 horas; sem leitura, a tela não afirma nada.
   - **Conferência** (`GET /api/zabbix/conferencia`): o que está na rede e não no cadastro, o contrário, e a mesma máquina cadastrada duas vezes. Compara só os tipos que têm Host ou IP no cadastro (`TIPOS_CONFERIDOS`: notebook, desktop, impressora, access point).
