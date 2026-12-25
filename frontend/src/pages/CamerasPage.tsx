@@ -480,14 +480,16 @@ export default function CamerasPage() {
                         <div className="grid h-full place-items-center text-xs text-white/40">Quadro vazio</div>
                       )}
                       {quadroSobre === i && (
-                        <div className="pointer-events-none absolute inset-0 border-4 border-primary bg-primary/30" aria-hidden="true" />
+                        <div className="pointer-events-none absolute inset-0 border-4 border-primary" aria-hidden="true">
+                          <div className="h-full bg-primary opacity-30" />
+                        </div>
                       )}
                       {movendoId && (
                         <button
                           type="button"
                           onClick={() => porNoQuadro(movendoId, primeiro + i)}
                           aria-label={`Colocar no quadro ${primeiro + i + 1}`}
-                          className="absolute inset-0 grid place-items-center border border-white/40 bg-black/50 text-sm font-semibold text-white hover:bg-primary/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring"
+                          className="absolute inset-0 grid place-items-center border border-white/40 bg-black/50 text-sm font-semibold text-white hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ring"
                         >
                           {camera?.id === movendoId ? 'Deixar aqui' : 'Colocar aqui'}
                         </button>
