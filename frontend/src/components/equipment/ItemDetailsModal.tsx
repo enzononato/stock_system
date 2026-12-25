@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { type Item, updateItem } from '@/api/items'
 import { listItemPeripherals, type Peripheral } from '@/api/peripherals'
 import { downloadSignedTerm } from '@/api/loans'
+import { BotaoAnydesk } from './BotaoAnydesk'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -167,7 +168,7 @@ export function ItemDetailsModal({ item, onClose }: ItemDetailsModalProps) {
   const [baixandoTermoResp, setBaixandoTermoResp] = useState(false)
 
   // Busca os periféricos vinculados caso existam
-  const { data: peripherals = [] } = useQuery({
+  const { data: peripherals = [], isLoading: carregandoPerifericos } = useQuery({
     queryKey: ['item-peripherals', item?.id],
     queryFn: () => listItemPeripherals(item!.id),
     enabled: Boolean(item?.id && item.peripheral_count && item.peripheral_count > 0),
@@ -549,7 +550,11 @@ export function ItemDetailsModal({ item, onClose }: ItemDetailsModalProps) {
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">Carregando periféricos...</p>
+                <p className="text-xs text-muted-foreground">
+                  {carregandoPerifericos
+                    ? 'Carregando periféricos...'
+                    : 'Não foi possível carregar os periféricos. Feche e abra a ficha para tentar de novo.'}
+                </p>
               )}
             </div>
           )}
@@ -574,6 +579,7 @@ export function ItemDetailsModal({ item, onClose }: ItemDetailsModalProps) {
                 Fechar
               </Button>
               <div className="flex flex-wrap items-center gap-2">
+                <BotaoAnydesk anydesk={item.anydesk} />
                 {/* Página de detalhe com abas (dados, histórico, ...), aberta para todos os papéis. */}
                 <Button
                   size="sm"
