@@ -73,6 +73,19 @@ def _cpf_visivel(item: dict, user: CurrentUser) -> dict:
     return {**item, "cpf": mascarar_cpf(item["cpf"])}
 
 
+@router.get("/situacoes", response_model=dict[str, int])
+def contar_situacoes(
+    tipo: Optional[str] = None,
+    revenda: Optional[str] = None,
+    search: Optional[str] = None,
+    colaborador_id: Optional[int] = None,
+    _: CurrentUser = Depends(get_current_user),
+    inv: InventoryDBManager = Depends(get_inventory_db),
+):
+    """Quantos equipamentos há em cada situação, com os filtros da tela."""
+    return inv.contar_por_status(tipo=tipo, revenda=revenda, search=search, colaborador_id=colaborador_id)
+
+
 @router.get("/{item_id}", response_model=ItemResponse)
 def get_item(
     item_id: int,

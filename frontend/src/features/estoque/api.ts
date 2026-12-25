@@ -35,6 +35,14 @@ export async function listEstoque(params: EstoqueParams): Promise<Paginated<Item
   return res.data as Paginated<Item>
 }
 
+/** Quantos equipamentos há em cada situação, com os filtros da tela. */
+export async function contarSituacoes(
+  params: Pick<EstoqueParams, 'tipo' | 'revenda' | 'search' | 'colaborador_id'>
+): Promise<Record<string, number>> {
+  const res = await api.get('/items/situacoes', { params })
+  return res.data as Record<string, number>
+}
+
 /** Clique numa coluna nova começa em `asc`; na coluna ativa inverte a direção. */
 export function proximaOrdenacao(
   atual: { sort: EstoqueSort; dir: SortDir },

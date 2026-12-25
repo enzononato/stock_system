@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { type Item } from '@/api/items'
 import { listUnidades } from '@/api/unidades'
 import { ColaboradorSelect } from '@/components/colaboradores/ColaboradorSelect'
@@ -20,11 +20,13 @@ import {
 import { StatusPill } from '@/components/ui/StatusPill'
 import { useAuth } from '@/contexts/AuthContext'
 import {
+  contarSituacoes,
   listEstoque,
   proximaOrdenacao,
   type EstoqueSort,
   type SortDir,
 } from '@/features/estoque/api'
+import { SituacaoTabs } from '@/features/estoque/SituacaoTabs'
 import { SortableHeader } from '@/features/estoque/SortableHeader'
 import { exportarEstoque } from '@/features/exportacoes/api'
 import { useConstants } from '@/hooks/useConstants'
@@ -33,9 +35,6 @@ import { usePageSize } from '@/hooks/usePageSize'
 import { upper } from '@/lib/format'
 import { formatDate } from '@/lib/utils'
 import { Eye, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react'
-
-// "Em Manutenção" é criado pela F4; até lá o filtro só volta vazio.
-const STATUS_OPTIONS = ['Disponível', 'Indisponível', 'Pendente', 'Pendente Devolução', 'Em Manutenção']
 
 const COLUNAS: { label: string; coluna: EstoqueSort }[] = [
   { label: 'Patrimônio', coluna: 'id' },
@@ -56,12 +55,14 @@ export default function StockPage() {
   const queryClient = useQueryClient()
   const { equipmentTypes, isLoading: constantsLoading } = useConstants()
 
+  // Situação, tipo e unidade ficam no endereço: dá para voltar, atualizar e mandar o link filtrado.
+  const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const busca = useDebouncedValue(search.trim(), 400)
-  const [filterTipo, setFilterTipo] = useState('all')
-  const [filterStatus, setFilterStatus] = useState('all')
+  const filterTipo = params.get('tipo') ?? 'all'
+  const filterStatus = params.get('status')
   // Nome original da unidade (o texto em CAIXA ALTA é só a exibição).
-  const [filterRevenda, setFilterRevenda] = useState('all')
+  const filterRevenda = params.get('unidade') ?? 'all'
   const [colaboradorId, setColaboradorId] = useState<number | null>(null)
   const [ordem, setOrdem] = useState<{ sort: EstoqueSort; dir: SortDir }>({ sort: 'id', dir: 'desc' })
   // A página vale só para o termo de busca em que foi escolhida: ao mudar o termo (já com atraso) a
@@ -80,6 +81,19 @@ export default function StockPage() {
     queryFn: () => listUnidades(),
   })
 
+  const filtros = {
+    tipo: filterTipo !== 'all' ? filterTipo : undefined,
+    revenda: filterRevenda !== 'all' ? filterRevenda : undefined,
+    colaborador_id: colaboradorId ?? undefined,
+    search: busca || undefined,
+  }
+
+  const { data: totais } = useQuery({
+    queryKey: ['items', 'situacoes', filtros],
+    queryFn: () => contarSituacoes(filtros),
+    placeholderData: keepPreviousData,
+  })
+
   // Lista paginada de verdade: filtros, busca e ordenação resolvidos no SQL.
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: [
@@ -89,11 +103,8 @@ export default function StockPage() {
     ],
     queryFn: () =>
       listEstoque({
-        tipo: filterTipo !== 'all' ? filterTipo : undefined,
-        status: filterStatus !== 'all' ? filterStatus : undefined,
-        revenda: filterRevenda !== 'all' ? filterRevenda : undefined,
-        colaborador_id: colaboradorId ?? undefined,
-        search: busca || undefined,
+        ...filtros,
+        status: filterStatus ?? undefined,
         sort: ordem.sort,
         dir: ordem.dir,
         limit: pageSize,
@@ -107,7 +118,7 @@ export default function StockPage() {
   const lastPage = Math.max(1, Math.ceil(total / pageSize))
   const hasFilters =
     filterTipo !== 'all' ||
-    filterStatus !== 'all' ||
+    filterStatus !== null ||
     filterRevenda !== 'all' ||
     colaboradorId !== null ||
     search !== ''
@@ -117,18 +128,22 @@ export default function StockPage() {
     if (total > 0 && page > lastPage) setPage(lastPage)
   }, [total, page, lastPage])
 
-  function mudarFiltro<T>(setter: (v: T) => void) {
-    return (v: T) => {
-      setter(v)
-      setPage(1)
-    }
+  function filtrar(chave: 'status' | 'tipo' | 'unidade', valor: string | null) {
+    setParams(
+      (atual) => {
+        const novo = new URLSearchParams(atual)
+        if (valor === null || valor === 'all') novo.delete(chave)
+        else novo.set(chave, valor)
+        return novo
+      },
+      { replace: true }
+    )
+    setPage(1)
   }
 
   function resetFilters() {
     setSearch('')
-    setFilterTipo('all')
-    setFilterStatus('all')
-    setFilterRevenda('all')
+    setParams({}, { replace: true })
     setColaboradorId(null)
     setPage(1)
   }
@@ -146,8 +161,8 @@ export default function StockPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Estoque de Equipamentos"
-        description={`${total} ativos registrados`}
+        title="Equipamentos"
+        description="O que está livre no estoque, com quem está o resto e o que falta resolver."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleRefresh} loading={isFetching}>
@@ -160,11 +175,8 @@ export default function StockPage() {
                 onExportar={(f) =>
                   exportarEstoque(
                     {
-                      tipo: filterTipo !== 'all' ? filterTipo : undefined,
-                      status: filterStatus !== 'all' ? filterStatus : undefined,
-                      revenda: filterRevenda !== 'all' ? filterRevenda : undefined,
-                      colaborador_id: colaboradorId ?? undefined,
-                      search: busca || undefined,
+                      ...filtros,
+                      status: filterStatus ?? undefined,
                       sort: ordem.sort,
                       dir: ordem.dir,
                     },
@@ -176,12 +188,14 @@ export default function StockPage() {
             {hasRole('Gestor', 'Técnico') && (
               <Button size="sm" onClick={() => navigate('/register')}>
                 <Plus />
-                Novo Ativo
+                Cadastrar equipamento
               </Button>
             )}
           </>
         }
       />
+
+      <SituacaoTabs valor={filterStatus} onMudar={(s) => filtrar('status', s)} totais={totais} />
 
       {/* Filtros */}
       <div className="rounded-md border border-border bg-surface p-5">
@@ -209,7 +223,7 @@ export default function StockPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <Select value={filterTipo} onValueChange={mudarFiltro(setFilterTipo)} disabled={constantsLoading}>
+            <Select value={filterTipo} onValueChange={(v) => filtrar('tipo', v)} disabled={constantsLoading}>
               <SelectTrigger aria-label="Tipo" className="h-9 w-full text-xs sm:w-40">
                 <SelectValue placeholder="Tipo" />
               </SelectTrigger>
@@ -223,21 +237,7 @@ export default function StockPage() {
               </SelectContent>
             </Select>
 
-            <Select value={filterStatus} onValueChange={mudarFiltro(setFilterStatus)}>
-              <SelectTrigger aria-label="Status" className="h-9 w-full text-xs sm:w-40">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos status</SelectItem>
-                {STATUS_OPTIONS.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={filterRevenda} onValueChange={mudarFiltro(setFilterRevenda)}>
+            <Select value={filterRevenda} onValueChange={(v) => filtrar('unidade', v)}>
               <SelectTrigger aria-label="Unidade" className="h-9 w-full text-xs sm:w-44">
                 <SelectValue placeholder="Unidade" />
               </SelectTrigger>
@@ -254,7 +254,10 @@ export default function StockPage() {
             <div className="w-full sm:w-72">
               <ColaboradorSelect
                 value={colaboradorId}
-                onChange={(c) => mudarFiltro(setColaboradorId)(c?.id ?? null)}
+                onChange={(c) => {
+                  setColaboradorId(c?.id ?? null)
+                  setPage(1)
+                }}
                 somenteAtivos={false}
                 placeholder="Todos os colaboradores"
               />
@@ -317,7 +320,7 @@ export default function StockPage() {
                   <td colSpan={TOTAL_COLUNAS} className="py-16 text-center text-caption text-muted-foreground">
                     {hasFilters
                       ? 'Nenhum patrimônio corresponde aos filtros aplicados.'
-                      : 'Não há equipamentos cadastrados no estoque.'}
+                      : 'Não há equipamentos cadastrados.'}
                   </td>
                 </tr>
               ) : (
