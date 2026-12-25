@@ -84,6 +84,21 @@ class Link(BaseModel):
     serie: list[PontoLink]
 
 
+class Disco(BaseModel):
+    nome: str
+    usado_pct: int
+
+
+class Servidor(BaseModel):
+    """Uso agora de um servidor ou máquina virtual; `None` = sem leitura recente."""
+
+    equipamento: EquipamentoMonitorado
+    cpu_pct: Optional[int]
+    memoria_pct: Optional[int]
+    # Do mais cheio ao mais vazio.
+    discos: list[Disco]
+
+
 class ResumoZabbix(BaseModel):
     lido_em: str
     problemas: list[Problema]
