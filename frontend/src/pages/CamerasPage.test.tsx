@@ -72,8 +72,14 @@ function urlsLeves() {
   return videos.urls.filter((u) => !u.includes('_hd&'))
 }
 
+let rede: unknown[] = []
+const naRede = (id: string, ip: string, situacao: string, nome = 'Camera') => ({
+  id, nome, tipo: 'Cameras', local: 'JUAZEIRO', ip, situacao, latencia_ms: null, problemas: 0,
+})
+
 beforeEach(() => {
   role = 'Técnico'
+  rede = []
   telas = []
   corpos = []
   localStorage.clear()
@@ -82,6 +88,7 @@ beforeEach(() => {
   videos.porUrl.clear()
   server.use(
     http.get('/api/cameras', () => HttpResponse.json({ cameras })),
+    http.get('/api/zabbix/resumo', () => HttpResponse.json({ lido_em: '2026-12-25T10:00:00-03:00', problemas: [], equipamentos: rede })),
     http.post('/api/cameras/passe', () => HttpResponse.json({ passe: 'passe-teste', validade_segundos: 60 })),
     http.get('/api/cameras/telas', () => HttpResponse.json({ telas })),
     http.post('/api/cameras/telas', async ({ request }) => {
@@ -111,6 +118,36 @@ describe('Central de câmeras (/cameras)', () => {
     expect(within(grade).getByText('G1C03')).toBeInTheDocument()
     expect(within(grade).getAllByRole('listitem')).toHaveLength(4)
     expect(screen.queryByText('Marque na lista as câmeras que quer ver.')).not.toBeInTheDocument()
+  })
+
+  it('bolinha verde para online e vermelha para offline, na lista e no quadro', async () => {
+    rede = [naRede('1', '10.0.5.9', 'no_ar'), naRede('2', '10.0.5.133', 'fora')]
+    renderRota()
+    const lista = await screen.findByRole('complementary', { name: 'Escolher câmeras' })
+    const linha = (nome: string) => within(lista).getByText(nome).closest('div')!
+    expect(await within(linha('Portaria externo')).findByText('Online')).toBeInTheDocument()
+    expect(within(linha('G1C02')).getByText('Offline')).toBeInTheDocument()
+    // Nem o Zabbix nem o vídeo dizem: a tela não inventa.
+    expect(within(linha('G1C03')).getByText('Sem informação')).toBeInTheDocument()
+    expect(within(lista).getByText('1 online, 1 offline')).toBeInTheDocument()
+    expect(within(screen.getByTestId('quadro-cam_10_0_5_9')).getByText('Online')).toBeInTheDocument()
+  })
+
+  it('o vídeo manda na bolinha: ao vivo é online, sem sinal é offline', async () => {
+    rede = [naRede('1', '10.0.5.9', 'fora')]
+    renderRota()
+    await waitFor(() => expect(videos.urls).toHaveLength(3))
+    const eventos = (id: string) => videos.porUrl.get(videos.urls.find((u) => u.includes(`src=${id}&`))!)!.eventos
+    act(() => {
+      eventos('cam_10_0_5_9').aoVivo?.()
+      eventos('cam_10_0_5_210').erro?.(4404)
+      eventos('cam_10_0_5_211').erro?.(4503)
+    })
+    const quadro = (id: string) => within(screen.getByTestId(`quadro-${id}`))
+    expect(quadro('cam_10_0_5_9').getByText('Online')).toBeInTheDocument()
+    expect(quadro('cam_10_0_5_210').getByText('Offline')).toBeInTheDocument()
+    // A ponte caiu: não é culpa da câmera.
+    expect(quadro('cam_10_0_5_211').getByText('Sem informação')).toBeInTheDocument()
   })
 
   it('abre a tela salva em 4 quadros, com a imagem leve', async () => {

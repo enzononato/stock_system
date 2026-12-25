@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Maximize2, Move, VideoOff, ZoomIn, ZoomOut } from 'lucide-react'
+import { BolinhaOnline } from '@/features/cameras/BolinhaOnline'
 import { PlayerCamera } from '@/features/cameras/PlayerCamera'
 import { SEM_ZOOM, ZOOM_MAXIMO, aplicarRoda, aplicarZoom, arrastar, type Zoom } from '@/features/cameras/zoom'
 import { cn } from '@/lib/utils'
@@ -11,6 +12,9 @@ interface QuadroCameraProps {
   permiteSom?: boolean
   /** O vídeo está fora: mostra este aviso no lugar da imagem, sem tentar conectar. */
   semVideo?: string
+  /** Bolinha ao lado do nome: true = online, false = offline, undefined = ninguém informou. */
+  online?: boolean
+  aoMudarSinal?: (online: boolean | undefined) => void
   /** Clique no quadro (na grade, abre só esta câmera). Sem ela, o clique aproxima e o seguinte volta ao normal. */
   aoClicar?: () => void
   /** Começo do arrasto do quadro para outro lugar da grade. Com zoom, arrastar move a imagem. */
@@ -34,7 +38,7 @@ function formatarEscala(escala: number): string {
 }
 
 /** Um quadro da central: vídeo ao vivo com zoom (clique, botões ou roda do mouse) e arrasto da imagem ampliada. */
-export function QuadroCamera({ src, nome, permiteSom = false, semVideo, aoClicar, aoArrastar, aoMover, className }: QuadroCameraProps) {
+export function QuadroCamera({ src, nome, permiteSom = false, semVideo, online, aoMudarSinal, aoClicar, aoArrastar, aoMover, className }: QuadroCameraProps) {
   const caixa = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState<Zoom>(SEM_ZOOM)
   const arrasto = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -139,6 +143,7 @@ export function QuadroCamera({ src, nome, permiteSom = false, semVideo, aoClicar
           src={src}
           titulo={nome}
           permiteSom={permiteSom}
+          aoMudarSinal={aoMudarSinal}
           className="aspect-auto h-full w-full rounded-none"
           estiloVideo={{
             transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.escala})`,
@@ -146,8 +151,9 @@ export function QuadroCamera({ src, nome, permiteSom = false, semVideo, aoClicar
           }}
         />
       )}
-      <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[70%] truncate rounded-sm bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white">
-        {nome}
+      <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex max-w-[70%] items-center gap-1.5 rounded-sm bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white">
+        <BolinhaOnline online={online} />
+        <span className="truncate">{nome}</span>
       </span>
       {/* `onPointerDown` parado aqui: apertar um botão não começa um arrasto da imagem. */}
       <div

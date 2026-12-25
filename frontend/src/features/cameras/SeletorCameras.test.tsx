@@ -15,15 +15,17 @@ function Tela() {
 
 describe('SeletorCameras', () => {
   it('marca a cidade inteira até completar 32 e desmarca só aquela cidade', () => {
-    render(<Tela />)
+    // Pelo id: procurar pelo texto em 43 linhas é lento.
+    const { container } = render(<Tela />)
+    const caixa = (id: string) => container.querySelector(`#selecionar-cam_10_0_${id}`)
     fireEvent.click(screen.getByLabelText('Marcar todas de Doca'))
     fireEvent.click(screen.getByLabelText('Marcar todas de Pátio'))
     expect(screen.getByText(/32 de 32 câmeras na tela/)).toBeInTheDocument()
-    expect(screen.getByLabelText('C28')).toBeChecked()
-    expect(screen.getByLabelText('C29')).toBeDisabled()
+    expect(caixa('6_28')).toBeChecked()
+    expect(caixa('6_29')).toBeDisabled()
 
     fireEvent.click(screen.getByLabelText('Desmarcar todas de Pátio'))
     expect(screen.getByText(/^3 de 32 câmeras na tela/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Doca 0')).toBeChecked()
+    expect(caixa('5_0')).toBeChecked()
   })
 })

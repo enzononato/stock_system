@@ -3,6 +3,7 @@ import { Maximize2, Pencil, Search } from 'lucide-react'
 import type { Camera } from '@/api/cameras'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { BolinhaOnline } from '@/features/cameras/BolinhaOnline'
 import { MAX_CAMERAS } from '@/features/cameras/layout'
 
 /** Tipo do que se arrasta da lista para um quadro. */
@@ -14,6 +15,8 @@ interface SeletorCamerasProps {
   aoMudar: (ids: string[]) => void
   /** Abre a câmera sozinha, grande, mesmo que ela não esteja na tela. */
   aoExpandir: (camera: Camera) => void
+  /** true = online, false = offline, undefined = ninguém informou. */
+  onlineDe?: (id: string) => boolean | undefined
   /** Sem ela, a pessoa não renomeia câmeras (Agente de portaria). */
   aoRenomear?: (camera: Camera) => void
 }
@@ -33,10 +36,13 @@ function normalizar(texto: string): string {
 }
 
 /** Lista das câmeras por cidade, com busca, para marcar as que entram na tela (até 32). */
-export function SeletorCameras({ cameras, selecionadas, aoMudar, aoExpandir, aoRenomear }: SeletorCamerasProps) {
+export function SeletorCameras({ cameras, selecionadas, aoMudar, aoExpandir, onlineDe, aoRenomear }: SeletorCamerasProps) {
   const [busca, setBusca] = useState('')
   const marcadas = useMemo(() => new Set(selecionadas), [selecionadas])
   const cheia = selecionadas.length >= MAX_CAMERAS
+
+  const online = cameras.filter((c) => onlineDe?.(c.id) === true).length
+  const offline = cameras.filter((c) => onlineDe?.(c.id) === false).length
 
   const grupos = useMemo(() => {
     const termo = normalizar(busca.trim())
@@ -80,6 +86,7 @@ export function SeletorCameras({ cameras, selecionadas, aoMudar, aoExpandir, aoR
         {selecionadas.length} de {MAX_CAMERAS} câmeras na tela
         {cheia && ' (máximo atingido)'}
       </p>
+      {online + offline > 0 && <p className="-mt-2 text-xs text-muted-foreground">{`${online} online, ${offline} offline`}</p>}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
         {grupos.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma câmera encontrada.</p>}
         {grupos.map(([grupo, lista]) => {
@@ -119,6 +126,7 @@ export function SeletorCameras({ cameras, selecionadas, aoMudar, aoExpandir, aoR
                       disabled={!marcada && cheia}
                       onCheckedChange={(v) => alternar(camera.id, v)}
                     />
+                    {onlineDe && <BolinhaOnline online={onlineDe(camera.id)} />}
                     <label htmlFor={id} title={camera.nome} className="min-w-0 flex-1 cursor-pointer truncate text-sm text-foreground">
                       {camera.nome}
                     </label>

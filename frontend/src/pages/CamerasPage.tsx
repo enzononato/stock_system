@@ -32,10 +32,10 @@ import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { QuadroCamera } from '@/features/cameras/QuadroCamera'
 import { RenomearCameraDialog } from '@/features/cameras/RenomearCameraDialog'
-import { camerasNaRede } from '@/features/cameras/naRede'
+import { camerasNaRede, onlineNaRede } from '@/features/cameras/naRede'
 import { SeletorCameras, TIPO_ARRASTO, iniciarArrasto } from '@/features/cameras/SeletorCameras'
 import { DIVISOES, colocarNoQuadro, colunas, divisaoAoMudar, divisaoAutomatica, linhas, paginas, type Divisao } from '@/features/cameras/layout'
-import { CHAVE_RESUMO } from '@/features/monitoramento/monitoramento'
+import { CHAVE_RESUMO, INTERVALO_LEITURA } from '@/features/monitoramento/monitoramento'
 import { getErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 
@@ -66,11 +66,12 @@ export default function CamerasPage() {
 
   const consulta = useQuery({ queryKey: ['cameras'], queryFn: listarCameras, staleTime: 5 * 60_000 })
   const consultaTelas = useQuery({ queryKey: ['cameras', 'telas'], queryFn: listarTelas })
-  // Sem o vídeo, o Zabbix ainda diz quais câmeras existem: dá para marcar e salvar a tela.
+  // O Zabbix diz quais câmeras respondem na rede. Sem o vídeo, também dá a lista para marcar e salvar a tela.
   const consultaRede = useQuery({
     queryKey: CHAVE_RESUMO,
     queryFn: getResumoZabbix,
-    enabled: consulta.isError && !porteiro,
+    enabled: !porteiro,
+    refetchInterval: INTERVALO_LEITURA,
     retry: false,
   })
   const naRede = useMemo(
@@ -78,10 +79,17 @@ export default function CamerasPage() {
     [consulta.isError, consultaRede.data]
   )
   const semVideo = naRede.length > 0
-  const responde = useMemo(() => new Map(naRede.map((c) => [c.id, c.responde])), [naRede])
+  const respondem = useMemo(() => onlineNaRede(consultaRede.data?.equipamentos ?? []), [consultaRede.data])
+  /** O que o vídeo contou de cada câmera aberta; vale mais que o Zabbix, que lê de tempos em tempos. */
+  const [sinais, setSinais] = useState<Record<string, boolean | undefined>>({})
+  const onlineDe = (id: string) => sinais[id] ?? respondem.get(id)
+  const mudarSinal = (id: string) => (online: boolean | undefined) =>
+    setSinais((atuais) => (atuais[id] === online ? atuais : { ...atuais, [id]: online }))
   const avisoSemVideo = (id: string) => {
     if (!semVideo) return undefined
-    return `Sem vídeo agora. A câmera ${responde.get(id) ? 'responde' : 'também não responde'} na rede.`
+    const responde = respondem.get(id)
+    if (responde === undefined) return 'Sem vídeo agora.'
+    return `Sem vídeo agora. A câmera ${responde ? 'responde' : 'também não responde'} na rede.`
   }
   const cameras = useMemo<Camera[]>(() => (semVideo ? naRede : consulta.data ?? []), [semVideo, naRede, consulta.data])
   const listaPronta = consulta.isSuccess || semVideo
@@ -232,7 +240,7 @@ export default function CamerasPage() {
         description="Marque as câmeras que quer ver e salve a tela. Clique em uma câmera para abrir só ela; arraste para mudar de lugar."
       />
 
-      {(consulta.isLoading || consultaRede.isLoading) && <LoadingState />}
+      {(consulta.isLoading || (consulta.isError && consultaRede.isLoading)) && <LoadingState />}
       {consulta.isError && !semVideo && !consultaRede.isLoading && (
         <ErrorState
           error={consulta.error}
@@ -272,6 +280,7 @@ export default function CamerasPage() {
                 selecionadas={selecionadas}
                 aoMudar={mudarSelecao}
                 aoExpandir={(c) => setSozinhaId(c.id)}
+                onlineDe={onlineDe}
                 aoRenomear={porteiro || semVideo ? undefined : setRenomeando}
               />
             </aside>
@@ -421,6 +430,8 @@ export default function CamerasPage() {
                       nome={sozinha.nome}
                       permiteSom={!porteiro}
                       semVideo={avisoSemVideo(sozinha.id)}
+                      online={onlineDe(sozinha.id)}
+                      aoMudarSinal={mudarSinal(sozinha.id)}
                       className="h-full w-full"
                     />
                   </div>
@@ -458,6 +469,8 @@ export default function CamerasPage() {
                           src={camera.id}
                           nome={camera.nome}
                           semVideo={avisoSemVideo(camera.id)}
+                          online={onlineDe(camera.id)}
+                          aoMudarSinal={mudarSinal(camera.id)}
                           aoClicar={() => setSozinhaId(camera.id)}
                           aoArrastar={(e) => iniciarArrasto(e, camera.id)}
                           aoMover={() => setMovendoId(camera.id)}
