@@ -41,6 +41,7 @@ managers em `app/db/`; as migrações partem delas.
 | 1300-1399 | Sites acompanhados e histórico de visitas |
 | 1400-1499 | Sistemas (tipo, endereço e suporte) |
 | 1500-1599 | Colaboradores: datas do RH |
+| 1600-1699 | Chamados da TI |
 
 ## Como roda
 

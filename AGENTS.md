@@ -145,6 +145,9 @@ Detalhes que importam:
   - Gestor e Técnico trocam o nome de uma câmera para todos (`PUT /api/cameras/nomes/{id}`, tabela `camera_nomes`). O nome da ponte continua guardado nela e volta quando o nome trocado é apagado.
   - O frontend toca o vídeo com Media Source Extensions (`features/cameras/mse.ts`) e só transmite as câmeras do grupo aberto que estão na tela. Tudo começa mudo; só a câmera ampliada tem o botão de som (aparece desativado quando a câmera não envia áudio).
 
+- `chamados` (`/api/chamados`, `pages/ChamadosPage.tsx`, `features/chamados/`): pedidos e problemas atendidos pela TI, só para Gestor e Técnico. O colaborador não abre chamado: a TI registra por ele.
+  - Situações: `aberto` → `em_atendimento` → `aguardando` → `resolvido` ou `cancelado`; encerrar pede um texto, e reabrir limpa a solução. O chamado liga a pessoa, o equipamento e a unidade (que vem da pessoa quando não é informada).
+  - Datas em horário de Brasília (`agora_local`).
 - `sites` (`/api/sites`, `pages/SitesPage.tsx`, `features/sites/`): sites da empresa visitados pelo próprio backend a cada minuto (job `visitar_sites`), com situação e histórico de 24 horas. Gestor e Técnico cadastram e editam; só o Gestor remove, porque o histórico vai junto. Não diz quais sites as pessoas acessam: isso depende do registro do firewall.
 - `zabbix` (`/api/zabbix`, `services/zabbix.py`, `pages/MonitoramentoPage.tsx`, `features/monitoramento/`): rede, servidores e falhas lidos do Zabbix (conferido com a versão 8.0), só para Gestor e Técnico.
   - **Só leitura:** o serviço chama apenas métodos `*.get`, com cache de 30 s, e nada do Zabbix é gravado no banco. O token nunca sai do servidor. Sem `ZABBIX_URL` e `ZABBIX_TOKEN`, a tela avisa que não está configurada e o resto do painel segue normal.
@@ -180,7 +183,7 @@ Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs s
   - `CREATE TABLE` **sem** charset ou collation, para herdar o padrão do banco;
   - cada comando termina com `;` no fim da linha;
   - para alterar uma coluna condicionalmente, use o padrão `information_schema` + `PREPARE`, como em `0900_usuarios_email_login.sql`.
-- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor), 1100 (câmeras), 1200 (monitoramento), 1300 (sites), 1400 (sistemas), 1500 (datas do RH). **Use o próximo número livre de uma faixa nova (ex.: 1700) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
+- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor), 1100 (câmeras), 1200 (monitoramento), 1300 (sites), 1400 (sistemas), 1500 (datas do RH), 1600 (chamados). **Use o próximo número livre de uma faixa nova (ex.: 1700) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
 - A API sobe mesmo se uma migração falhar; o erro só vai para o log. Por isso, depois de todo deploy, confira `python -m scripts.migrate pendentes` → "nenhuma".
 
 ---

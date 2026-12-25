@@ -29,6 +29,7 @@ from app.routers import coletor
 from app.routers import cameras
 from app.routers import zabbix
 from app.routers import sites
+from app.routers import chamados
 
 logger = logging.getLogger(__name__)
 
@@ -227,6 +228,7 @@ app.include_router(coletor.router)
 app.include_router(cameras.router)
 app.include_router(zabbix.router)
 app.include_router(sites.router)
+app.include_router(chamados.router)
 
 
 @app.on_event("startup")
