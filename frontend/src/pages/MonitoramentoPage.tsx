@@ -8,11 +8,12 @@ import { DetailTabs } from '@/components/ui/DetailTabs'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { useAuth } from '@/contexts/AuthContext'
 import { ConferenciaInventario } from '@/features/monitoramento/ConferenciaInventario'
-import { ListaEquipamentos } from '@/features/monitoramento/ListaEquipamentos'
+import { ListaEquipamentos, SEM_LOCAL } from '@/features/monitoramento/ListaEquipamentos'
 import { ListaProblemas } from '@/features/monitoramento/ListaProblemas'
 import { NiveisFalha } from '@/features/monitoramento/NiveisFalha'
 import { SegurancaMaquinas } from '@/features/monitoramento/SegurancaMaquinas'
 import { SituacaoPorTipo } from '@/features/monitoramento/SituacaoPorTipo'
+import { VisaoGeral } from '@/features/monitoramento/VisaoGeral'
 import { CHAVE_RESUMO, INTERVALO_LEITURA } from '@/features/monitoramento/monitoramento'
 import { formatDateTime } from '@/lib/utils'
 
@@ -20,8 +21,10 @@ import { formatDateTime } from '@/lib/utils'
 export default function MonitoramentoPage() {
   const { hasRole } = useAuth()
   const [params, setParams] = useSearchParams()
-  const aba = ['equipamentos', 'seguranca', 'conferencia', 'niveis'].includes(params.get('aba') ?? '') ? params.get('aba')! : 'problemas'
+  const pedida = params.get('aba') ?? ''
+  const aba = ['problemas', 'equipamentos', 'seguranca', 'conferencia', 'niveis'].includes(pedida) ? pedida : 'geral'
   const tipo = params.get('tipo') ?? ''
+  const local = params.get('local') ?? ''
 
   const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: CHAVE_RESUMO,
@@ -30,15 +33,15 @@ export default function MonitoramentoPage() {
     retry: false,
   })
 
-  function abrir(novaAba: string, novoTipo = '') {
-    setParams({ aba: novaAba, ...(novoTipo && { tipo: novoTipo }) }, { replace: true })
+  function abrir(novaAba: string, novoTipo = '', novoLocal = '') {
+    setParams({ aba: novaAba, ...(novoTipo && { tipo: novoTipo }), ...(novoLocal && { local: novoLocal }) }, { replace: true })
   }
 
   const total = (n?: number) => (n === undefined ? '' : ` (${n})`)
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Monitoramento"
+        title="Rede e servidores"
         description={data ? `Lido do Zabbix em ${formatDateTime(data.lido_em)}` : 'Situação da rede lida do Zabbix.'}
         actions={
           <Button variant="outline" size="sm" loading={isFetching} onClick={() => refetch()}>
@@ -61,6 +64,7 @@ export default function MonitoramentoPage() {
         activeId={aba}
         onSelect={(id) => abrir(id)}
         tabs={[
+          { id: 'geral', label: 'Visão geral' },
           { id: 'problemas', label: `Problemas${total(data?.problemas.length)}` },
           { id: 'equipamentos', label: `Equipamentos${total(data?.equipamentos.length)}` },
           { id: 'seguranca', label: 'Segurança dos PCs' },
@@ -82,10 +86,17 @@ export default function MonitoramentoPage() {
           <ListaEquipamentos
             equipamentos={data.equipamentos}
             tipo={tipo}
-            onTipoChange={(novo) => abrir('equipamentos', novo)}
+            local={local}
+            onFiltrar={(novoTipo, novoLocal) => abrir('equipamentos', novoTipo, novoLocal)}
           />
-        ) : (
+        ) : aba === 'problemas' ? (
           <ListaProblemas problemas={data.problemas} />
+        ) : (
+          <VisaoGeral
+            dados={data}
+            onSelect={(novoTipo, novoLocal) => abrir('equipamentos', novoTipo, novoLocal ?? SEM_LOCAL)}
+            onVerProblemas={() => abrir('problemas')}
+          />
         )}
       </DetailTabs>
     </div>

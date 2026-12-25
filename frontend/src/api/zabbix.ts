@@ -1,5 +1,6 @@
 import type { StatusTone } from '@/lib/status'
 import api from './client'
+import type { PontoHistorico } from './sites'
 
 /** Espelho de `app/schemas/zabbix.py`. */
 export type SituacaoEquipamento = 'no_ar' | 'fora' | 'manutencao' | 'sem_dados'
@@ -133,6 +134,32 @@ export async function getFichaZabbix(itemId: number): Promise<FichaZabbix> {
 
 export async function getResumoZabbix(): Promise<ResumoZabbix> {
   const { data } = await api.get<ResumoZabbix>('/zabbix/resumo')
+  return data
+}
+
+/** Últimas 24 horas de um link de internet. */
+export interface LinkInternet {
+  equipamento: EquipamentoMonitorado
+  disponibilidade_pct: number | null
+  serie: PontoHistorico[]
+}
+
+/** Uso agora de um servidor; `null` = sem leitura recente. */
+export interface Servidor {
+  equipamento: EquipamentoMonitorado
+  cpu_pct: number | null
+  memoria_pct: number | null
+  /** Do mais cheio ao mais vazio. */
+  discos: { nome: string; usado_pct: number }[]
+}
+
+export async function listarLinks(): Promise<LinkInternet[]> {
+  const { data } = await api.get<LinkInternet[]>('/zabbix/links')
+  return data
+}
+
+export async function listarServidores(): Promise<Servidor[]> {
+  const { data } = await api.get<Servidor[]>('/zabbix/servidores')
   return data
 }
 

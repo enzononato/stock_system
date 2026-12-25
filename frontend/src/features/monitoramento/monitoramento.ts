@@ -6,6 +6,7 @@ import type {
   NivelFalha,
   Pendencia,
   Problema,
+  ResumoZabbix,
   SituacaoEquipamento,
 } from '@/api/zabbix'
 import type { StatusTone } from '@/lib/status'
@@ -19,12 +20,25 @@ export const CHAVE_NIVEIS = ['zabbix', 'niveis'] as const
 export const INTERVALO_LEITURA = 60_000
 
 /** Grupo do Zabbix com os computadores. Desligar no fim do dia é rotina, não é queda. */
-const COMPUTADORES = 'PCs'
+export const COMPUTADORES = 'PCs'
 /** O que derruba mais gente vem primeiro; tipo fora da lista entra antes dos computadores. */
 const ORDEM_TIPOS = [
   'Links', 'Firewalls', 'Servidores', 'Maquinas virtuais', 'Switches', 'APs', 'Nobreaks', 'Cameras', 'Catracas',
   'Impressoras',
 ]
+
+/** Nomes dos grupos do Zabbix, escritos como se fala. */
+const NOMES_TIPOS: Record<string, string> = {
+  APs: 'Access points',
+  Cameras: 'Câmeras',
+  'Maquinas virtuais': 'Máquinas virtuais',
+  PCs: 'Computadores',
+  'Zabbix servers': 'Servidor do Zabbix',
+}
+
+export function nomeTipo(tipo: string): string {
+  return NOMES_TIPOS[tipo] ?? tipo
+}
 
 export interface ResumoTipo {
   tipo: string
@@ -54,6 +68,43 @@ export function resumirTipos(equipamentos: EquipamentoMonitorado[]): ResumoTipo[
   return [...tipos.values()].sort(
     (a, b) => posicao(a.tipo) - posicao(b.tipo) || a.tipo.localeCompare(b.tipo, 'pt-BR')
   )
+}
+
+export interface CelulaMapa {
+  total: number
+  noAr: number
+  fora: number
+}
+
+/** Unidades × tipos. Tipo sem unidade nenhuma (links) fica de fora: tem quadro próprio. */
+export function montarMapa(equipamentos: EquipamentoMonitorado[]): {
+  tipos: string[]
+  linhas: { local: string | null; celulas: Map<string, CelulaMapa> }[]
+} {
+  const comLocal = new Set(equipamentos.filter((e) => e.local).map((e) => e.tipo))
+  const visiveis = equipamentos.filter((e) => comLocal.has(e.tipo))
+  const locais = new Map<string | null, EquipamentoMonitorado[]>()
+  for (const e of visiveis) locais.set(e.local, [...(locais.get(e.local) ?? []), e])
+  return {
+    tipos: resumirTipos(visiveis).map((t) => t.tipo),
+    linhas: [...locais.entries()]
+      .sort(([a, ea], [b, eb]) => Number(a === null) - Number(b === null) || eb.length - ea.length)
+      .map(([local, lista]) => ({ local, celulas: new Map(resumirTipos(lista).map((t) => [t.tipo, t])) })),
+  }
+}
+
+/** Fora do ar agora, sem os computadores, do que caiu há mais tempo ao mais recente. */
+export function foraDoAr(dados: Pick<ResumoZabbix, 'equipamentos' | 'problemas'>): {
+  equipamento: EquipamentoMonitorado
+  desde: string | null
+}[] {
+  return dados.equipamentos
+    .filter((e) => e.situacao === 'fora' && e.tipo !== COMPUTADORES)
+    .map((equipamento) => {
+      const queda = dados.problemas.find((p) => p.equipamento.id === equipamento.id && /ping|fora do ar/i.test(p.nome))
+      return { equipamento, desde: queda?.desde ?? null }
+    })
+    .sort((a, b) => (a.desde ?? '9').localeCompare(b.desde ?? '9') || a.equipamento.nome.localeCompare(b.equipamento.nome, 'pt-BR'))
 }
 
 const SITUACOES: Record<SituacaoEquipamento, { texto: string; tom: StatusTone }> = {

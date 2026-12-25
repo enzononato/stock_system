@@ -1,91 +1,74 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { getResumoZabbix } from '@/api/zabbix'
-import { StatusPill } from '@/components/ui/StatusPill'
-import { getErrorMessage } from '@/lib/api-error'
+import type { AlertasPainel } from '@/api/painel'
+import { listarSites } from '@/api/sites'
+import { getResumoZabbix, listarLinks, listarServidores } from '@/api/zabbix'
+import { Quadro } from '@/components/ui/Quadro'
+import { ErrorState } from '@/components/ui/StateBlocks'
+import { Atencao } from '@/features/painel/Atencao'
+import { montarAtencao } from '@/features/painel/montarAtencao'
+import { SitesResumo } from '@/features/sites/SitesResumo'
+import { CHAVE_SITES } from '@/features/sites/sites'
+import { LinksUltimoDia } from './LinksUltimoDia'
 import { SituacaoPorTipo } from './SituacaoPorTipo'
-import { CHAVE_RESUMO, INTERVALO_LEITURA, contarPorNivel, formatarResposta, rotuloSituacao } from './monitoramento'
+import { CHAVE_RESUMO, INTERVALO_LEITURA } from './monitoramento'
 
-/** Bloco do painel inicial: links de internet, situação por tipo e problemas por nível. */
-export function MonitoramentoPainel() {
+const classeLink = 'text-body-sm font-medium text-brand-text hover:underline'
+
+/** Parte da rede no painel: o que precisa de atenção, cada tipo de equipamento, links e sites. */
+export function MonitoramentoPainel({ alertas }: { alertas?: AlertasPainel }) {
   const navigate = useNavigate()
-  const { data, isLoading, error } = useQuery({
-    queryKey: CHAVE_RESUMO,
-    queryFn: getResumoZabbix,
-    refetchInterval: INTERVALO_LEITURA,
-    retry: false,
+  const comum = { refetchInterval: INTERVALO_LEITURA, retry: false } as const
+  const zabbix = useQuery({ queryKey: CHAVE_RESUMO, queryFn: getResumoZabbix, ...comum })
+  const links = useQuery({ queryKey: ['zabbix', 'links'], queryFn: listarLinks, enabled: zabbix.isSuccess, ...comum, refetchInterval: 5 * 60_000 })
+  const servidores = useQuery({ queryKey: ['zabbix', 'servidores'], queryFn: listarServidores, enabled: zabbix.isSuccess, ...comum })
+  const sites = useQuery({ queryKey: CHAVE_SITES, queryFn: listarSites, ...comum })
+
+  const itens = montarAtencao({
+    zabbix: zabbix.data,
+    links: links.data,
+    servidores: servidores.data,
+    sites: sites.data,
+    alertas: alertas?.alertas,
   })
-  const links = data?.equipamentos.filter((e) => e.tipo === 'Links') ?? []
-  const seguranca = data?.problemas.filter((p) => p.seguranca).length ?? 0
 
   return (
-    <section aria-label="Monitoramento" className="space-y-4 rounded-md border border-border bg-surface p-5">
-      <div className="flex items-center justify-between border-b border-border pb-3">
-        <div>
-          <h2 className="text-body font-semibold text-foreground">Rede e servidores agora</h2>
-          <p className="text-body-sm text-muted-foreground">Lido do Zabbix</p>
-        </div>
-        <Link
-          to="/monitoramento"
-          className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:underline"
-        >
-          Ver monitoramento <ArrowRight className="size-3" />
-        </Link>
-      </div>
-
-      {data ? (
-        <>
-          <SituacaoPorTipo
-            equipamentos={data.equipamentos}
-            onSelect={(tipo) => navigate(`/monitoramento?aba=equipamentos&tipo=${encodeURIComponent(tipo)}`)}
-          />
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div>
-              <h3 className="text-caption font-semibold text-muted-foreground">Links de internet</h3>
-              {links.length === 0 ? (
-                <p className="py-2 text-body-sm text-muted-foreground">Nenhum link monitorado.</p>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {links.map((l) => {
-                    const { texto, tom } = rotuloSituacao(l)
-                    return (
-                      <li key={l.id} className="flex items-center justify-between gap-3 py-2">
-                        <span className="min-w-0 truncate text-sm">{l.nome}</span>
-                        <span className="flex shrink-0 items-center gap-3">
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {formatarResposta(l.latencia_ms)}
-                          </span>
-                          <StatusPill status={texto} tone={tom} />
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </div>
-            <div>
-              <h3 className="text-caption font-semibold text-muted-foreground">Problemas abertos</h3>
-              <ul className="divide-y divide-border">
-                {contarPorNivel(data.problemas).map((n) => (
-                  <li key={n.nome} className="flex items-center justify-between py-2">
-                    <StatusPill status={n.nome} tone={n.tom} />
-                    <span className="font-mono text-sm">{n.total}</span>
-                  </li>
-                ))}
-                <li className="flex items-center justify-between py-2 text-sm">
-                  <span>Destes, falhas de segurança</span>
-                  <span className="font-mono">{seguranca}</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </>
+    <section aria-label="Monitoramento" className="space-y-4">
+      {zabbix.data ? (
+        <SituacaoPorTipo
+          equipamentos={zabbix.data.equipamentos}
+          onSelect={(tipo) => navigate(`/monitoramento?aba=equipamentos&tipo=${encodeURIComponent(tipo)}`)}
+        />
       ) : (
-        <p className="py-4 text-body-sm text-muted-foreground" aria-live="polite">
-          {isLoading ? 'Lendo o Zabbix...' : getErrorMessage(error)}
-        </p>
+        zabbix.isError && (
+          <ErrorState error={zabbix.error} title="Sem leitura da rede" onRetry={() => zabbix.refetch()} className="py-6" />
+        )
       )}
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <div className="min-w-0 space-y-4">
+          <Quadro titulo="Precisa de atenção" descricao="Rede, sites, servidores e equipamentos, do mais urgente ao menos.">
+            <Atencao itens={itens} lendo={zabbix.isLoading || sites.isLoading} />
+          </Quadro>
+          <Quadro titulo="Sites" descricao="Últimas 24 horas." acao={<Link to="/sites" className={classeLink}>Ver os sites</Link>}>
+            {sites.data ? (
+              <SitesResumo sites={sites.data} />
+            ) : (
+              <p className="py-2 text-body-sm text-muted-foreground">
+                {sites.isError ? 'Não foi possível carregar os sites.' : 'Carregando...'}
+              </p>
+            )}
+          </Quadro>
+        </div>
+          {zabbix.isSuccess && (
+            <Quadro
+              titulo="Links de internet"
+              descricao="Últimas 24 horas."
+              acao={<Link to="/monitoramento" className={classeLink}>Ver a rede</Link>}
+            >
+              <LinksUltimoDia />
+            </Quadro>
+          )}
+      </div>
     </section>
   )
 }

@@ -43,9 +43,20 @@ const RESUMO: ResumoZabbix = {
 let niveis: NivelFalha[]
 const gravados: unknown[] = []
 
-function montar(rota = '/monitoramento', resumo: () => Response = () => HttpResponse.json(RESUMO)) {
+function montar(rota = '/monitoramento?aba=problemas', resumo: () => Response = () => HttpResponse.json(RESUMO)) {
   server.use(
     http.get('/api/zabbix/resumo', resumo),
+    http.get('/api/zabbix/links', () =>
+      HttpResponse.json([{ equipamento: RESUMO.equipamentos[2], disponibilidade_pct: 98.5, serie: [] }])
+    ),
+    http.get('/api/zabbix/servidores', () =>
+      HttpResponse.json([
+        {
+          equipamento: { ...RESUMO.equipamentos[1], id: '7', nome: 'SRV-ERP', tipo: 'Servidores' },
+          cpu_pct: 12, memoria_pct: 80, discos: [{ nome: 'D:', usado_pct: 94 }, { nome: 'C:', usado_pct: 40 }],
+        },
+      ])
+    ),
     http.get('/api/zabbix/niveis', () => HttpResponse.json(niveis)),
     http.post('/api/zabbix/niveis', async ({ request }) => {
       const corpo = (await request.json()) as Omit<NivelFalha, 'id'>
@@ -72,9 +83,37 @@ beforeEach(() => {
 })
 
 describe('MonitoramentoPage', () => {
-  it('abre nos problemas, com nível, equipamento e quem já foi reconhecido', async () => {
+  it('abre na visão geral: mapa, o que está fora, links, servidores e o que resolver', async () => {
+    montar('/monitoramento')
+    const fora = within(await screen.findByRole('region', { name: 'Fora do ar agora' }))
+    expect(fora.getByText('Firewall - JUAZEIRO')).toBeInTheDocument()
+    const link = within(screen.getByRole('region', { name: 'Links de internet' }))
+    expect(await link.findByText('98,5%')).toBeInTheDocument()
+    const servidores = within(screen.getByRole('region', { name: 'Servidores e máquinas virtuais' }))
+    expect(await servidores.findByText('SRV-ERP')).toBeInTheDocument()
+    expect(servidores.getByText('Disco D:')).toBeInTheDocument()
+    expect(servidores.getByText('94%')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'O que resolver primeiro' })).getByText('Não responde na rede')).toBeInTheDocument()
+  })
+
+  it('uma célula do mapa abre os equipamentos daquele tipo e unidade', async () => {
+    montar('/monitoramento')
+    await userEvent.click(await screen.findByRole('button', { name: 'Firewalls em JUAZEIRO: 0 de 1 no ar' }))
+    expect(screen.getByRole('tab', { name: 'Equipamentos (3)' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('10.99.0.254')).toBeInTheDocument()
+    expect(screen.queryByText('8.8.8.8')).not.toBeInTheDocument()
+  })
+
+  it('junta os problemas pela causa e abre quais são', async () => {
     montar()
-    const linha = (await screen.findByText('Sem resposta ao ping')).closest('tr')!
+    await userEvent.click(await screen.findByRole('button', { name: /Não responde na rede/ }))
+    expect(screen.getByText('Firewall - JUAZEIRO')).toBeInTheDocument()
+  })
+
+  it('um por linha: nível, equipamento e quem já foi reconhecido', async () => {
+    montar()
+    await userEvent.click(await screen.findByRole('button', { name: 'Um por linha' }))
+    const linha = screen.getByText('Não responde na rede').closest('tr')!
     expect(within(linha).getByText('Alta')).toBeInTheDocument()
     expect(within(linha).getByText('Firewall - JUAZEIRO')).toBeInTheDocument()
     expect(within(linha).getByText('Reconhecido')).toBeInTheDocument()
@@ -85,16 +124,16 @@ describe('MonitoramentoPage', () => {
     montar()
     await userEvent.click(await screen.findByRole('checkbox', { name: /Só segurança/ }))
     expect(screen.getByText('Antivírus desligado')).toBeInTheDocument()
-    expect(screen.queryByText('Sem resposta ao ping')).not.toBeInTheDocument()
+    expect(screen.queryByText('Não responde na rede')).not.toBeInTheDocument()
   })
 
   it('filtra por nível e por cidade', async () => {
     montar()
     await userEvent.selectOptions(await screen.findByLabelText('Nível'), 'Média')
-    expect(screen.queryByText('Sem resposta ao ping')).not.toBeInTheDocument()
+    expect(screen.queryByText('Não responde na rede')).not.toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Nível'), '')
     await userEvent.selectOptions(screen.getByLabelText('Local'), 'JUAZEIRO')
-    expect(screen.getByText('Sem resposta ao ping')).toBeInTheDocument()
+    expect(screen.getByText('Não responde na rede')).toBeInTheDocument()
   })
 
   it('o quadro de um tipo abre os equipamentos dele, com IP e resposta', async () => {

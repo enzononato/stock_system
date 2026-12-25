@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import type { EquipamentoMonitorado } from '@/api/zabbix'
 import { DataTable } from '@/components/ui/DataTable'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { FiltroSelect } from './FiltroSelect'
 import { locaisDe } from './ListaProblemas'
-import { formatarResposta, resumirTipos, rotuloSituacao } from './monitoramento'
+import { formatarResposta, nomeTipo, resumirTipos, rotuloSituacao } from './monitoramento'
+
+/** Valor do filtro para o que o Zabbix não ligou a nenhuma unidade. */
+export const SEM_LOCAL = 'SEM UNIDADE'
 
 const COLUNAS: ColumnDef<EquipamentoMonitorado, unknown>[] = [
   {
@@ -28,7 +31,7 @@ const COLUNAS: ColumnDef<EquipamentoMonitorado, unknown>[] = [
     accessorFn: (e) => e.ip ?? '',
     cell: ({ row }) => <span className="font-mono">{row.original.ip ?? '—'}</span>,
   },
-  { accessorKey: 'tipo', header: 'Tipo' },
+  { id: 'tipo', header: 'Tipo', accessorFn: (e) => nomeTipo(e.tipo) },
   { id: 'local', header: 'Local', accessorFn: (e) => e.local ?? '', cell: ({ row }) => row.original.local ?? '—' },
   {
     id: 'latencia',
@@ -48,14 +51,14 @@ const COLUNAS: ColumnDef<EquipamentoMonitorado, unknown>[] = [
 interface ListaEquipamentosProps {
   equipamentos: EquipamentoMonitorado[]
   tipo: string
-  onTipoChange: (tipo: string) => void
+  local: string
+  onFiltrar: (tipo: string, local: string) => void
 }
 
 /** Todos os equipamentos que o Zabbix acompanha, com IP e situação. */
-export function ListaEquipamentos({ equipamentos, tipo, onTipoChange }: ListaEquipamentosProps) {
-  const [local, setLocal] = useState('')
+export function ListaEquipamentos({ equipamentos, tipo, local, onFiltrar }: ListaEquipamentosProps) {
   const visiveis = useMemo(
-    () => equipamentos.filter((e) => (!tipo || e.tipo === tipo) && (!local || e.local === local)),
+    () => equipamentos.filter((e) => (!tipo || e.tipo === tipo) && (!local || (e.local ?? SEM_LOCAL) === local)),
     [equipamentos, tipo, local]
   )
   return (
@@ -65,15 +68,15 @@ export function ListaEquipamentos({ equipamentos, tipo, onTipoChange }: ListaEqu
           id="equipamentos-tipo"
           rotulo="Tipo"
           valor={tipo}
-          onChange={onTipoChange}
-          opcoes={resumirTipos(equipamentos).map((t) => ({ valor: t.tipo, texto: `${t.tipo} (${t.total})` }))}
+          onChange={(novo) => onFiltrar(novo, local)}
+          opcoes={resumirTipos(equipamentos).map((t) => ({ valor: t.tipo, texto: `${nomeTipo(t.tipo)} (${t.total})` }))}
         />
         <FiltroSelect
           id="equipamentos-local"
           rotulo="Local"
           valor={local}
-          onChange={setLocal}
-          opcoes={locaisDe(equipamentos.map((e) => e.local))}
+          onChange={(novo) => onFiltrar(tipo, novo)}
+          opcoes={locaisDe(equipamentos.map((e) => e.local ?? SEM_LOCAL))}
         />
       </div>
       <DataTable

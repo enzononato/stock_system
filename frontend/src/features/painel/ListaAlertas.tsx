@@ -20,9 +20,9 @@ export function ListaAlertas({ dados }: { dados: AlertasPainel }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between border-b border-border pb-3">
-        <h2 className="text-body font-semibold text-foreground">Alertas</h2>
-        <span className="rounded-sm border border-border px-2 py-0.5 font-mono text-caption font-bold text-foreground">
+      <div className="flex items-center justify-between">
+        <h2 className="text-heading-sm font-semibold">Pendências dos equipamentos</h2>
+        <span className="num text-heading-sm font-semibold">
           {dados.total}
         </span>
       </div>

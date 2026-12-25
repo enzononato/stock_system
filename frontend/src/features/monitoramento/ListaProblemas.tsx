@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import type { Problema } from '@/api/zabbix'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DataTable } from '@/components/ui/DataTable'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { formatDateTime } from '@/lib/utils'
 import { FiltroSelect } from './FiltroSelect'
-import { SEM_NIVEL, contarPorNivel, haQuanto } from './monitoramento'
+import { SEM_NIVEL, contarPorNivel, haQuanto, nomeTipo } from './monitoramento'
+import { ProblemasPorCausa } from './ProblemasPorCausa'
+import { lerProblema } from './problemas'
 
 const COLUNAS: ColumnDef<Problema, unknown>[] = [
   {
@@ -22,10 +25,10 @@ const COLUNAS: ColumnDef<Problema, unknown>[] = [
   {
     id: 'problema',
     header: 'Problema',
-    accessorFn: (p) => p.nome,
+    accessorFn: (p) => `${lerProblema(p).titulo} ${p.nome}`,
     cell: ({ row }) => (
-      <span className="block min-w-64 whitespace-normal">
-        <span className="font-medium">{row.original.nome}</span>
+      <span className="block min-w-64 whitespace-normal" title={row.original.nome}>
+        <span className="font-medium">{lerProblema(row.original).titulo}</span>
         {row.original.outro_antivirus && (
           <span className="block text-xs text-muted-foreground">
             Protegido pelo {row.original.outro_antivirus}: não é falha.
@@ -42,7 +45,7 @@ const COLUNAS: ColumnDef<Problema, unknown>[] = [
       <>
         <span className="block font-medium">{p.equipamento.nome}</span>
         <span className="block text-xs text-muted-foreground">
-          {[p.equipamento.tipo, p.equipamento.local].filter(Boolean).join(' · ')}
+          {[nomeTipo(p.equipamento.tipo), p.equipamento.local].filter(Boolean).join(', ')}
         </span>
       </>
     ),
@@ -65,6 +68,7 @@ export function ListaProblemas({ problemas }: { problemas: Problema[] }) {
   const [nivel, setNivel] = useState('')
   const [local, setLocal] = useState('')
   const [soSeguranca, setSoSeguranca] = useState(false)
+  const [emLista, setEmLista] = useState(false)
 
   const niveis = useMemo(() => contarPorNivel(problemas), [problemas])
   const visiveis = useMemo(
@@ -101,13 +105,36 @@ export function ListaProblemas({ problemas }: { problemas: Problema[] }) {
             Só segurança ({problemas.filter((p) => p.seguranca).length})
           </label>
         </div>
+        <div role="group" aria-label="Como mostrar" className="flex sm:ml-auto">
+          {[
+            { lista: false, texto: 'Por causa' },
+            { lista: true, texto: 'Um por linha' },
+          ].map(({ lista, texto }) => (
+            <Button
+              key={texto}
+              type="button"
+              size="sm"
+              variant={emLista === lista ? 'secondary' : 'ghost'}
+              aria-pressed={emLista === lista}
+              onClick={() => setEmLista(lista)}
+            >
+              {texto}
+            </Button>
+          ))}
+        </div>
       </div>
-      <DataTable
-        data={visiveis}
-        columns={COLUNAS}
-        searchPlaceholder="Buscar por problema ou equipamento..."
-        clientPageSize={25}
-      />
+      {emLista ? (
+        <DataTable
+          data={visiveis}
+          columns={COLUNAS}
+          searchPlaceholder="Buscar por problema ou equipamento..."
+          clientPageSize={25}
+        />
+      ) : (
+        <div className="surface-panel p-5">
+          <ProblemasPorCausa problemas={visiveis} />
+        </div>
+      )}
     </div>
   )
 }

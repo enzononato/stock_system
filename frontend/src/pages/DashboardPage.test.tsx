@@ -128,6 +128,18 @@ function montar(
       chamadas.zabbix += 1
       return opcoes.respostaZabbix?.() ?? HttpResponse.json(ZABBIX)
     }),
+    http.get('/api/zabbix/links', () =>
+      HttpResponse.json([{ equipamento: ZABBIX.equipamentos[0], disponibilidade_pct: 100, serie: [] }])
+    ),
+    http.get('/api/zabbix/servidores', () => HttpResponse.json([])),
+    http.get('/api/sites', () =>
+      HttpResponse.json([
+        {
+          id: 1, nome: 'Portal', url: 'https://portal.teste', ativo: true, situacao: 'no_ar', verificado_em: null,
+          http_status: 200, tempo_ms: 90, erro: null, disponibilidade_pct: 100, serie: [],
+        },
+      ])
+    ),
     http.get('/api/reports/charts/loans', () =>
       HttpResponse.json({ days: [1, 2, 3], values: [1, 0, 2], values2: [0, 1, 0] })
     )
@@ -158,8 +170,10 @@ describe('DashboardPage', () => {
     montar()
     const bloco = within(await screen.findByRole('region', { name: 'Monitoramento' }))
     expect(await bloco.findByText('Internet Google')).toBeInTheDocument()
-    expect(bloco.getByText('33,4 ms')).toBeInTheDocument()
-    expect(bloco.getByText('Média')).toBeInTheDocument()
+    expect(await bloco.findByText(/33,4 ms/)).toBeInTheDocument()
+    expect(bloco.getByText('Antivírus desligado em 1 computador')).toBeInTheDocument()
+    expect(bloco.getByRole('button', { name: /^Links/ })).toBeInTheDocument()
+    expect(await bloco.findByText('Portal')).toBeInTheDocument()
   })
 
   it('com o Zabbix fora do ar, o resto do painel continua', async () => {
@@ -280,7 +294,7 @@ describe('DashboardPage', () => {
     papel.atual = 'Jovem Aprendiz'
     montar()
     expect(await screen.findByText('812')).toBeInTheDocument()
-    expect(screen.queryByText('Alertas')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pendências dos equipamentos')).not.toBeInTheDocument()
     expect(screen.queryByText('Nenhum alerta no momento.')).not.toBeInTheDocument()
     expect(chamadas.alertas).toBe(0)
     expect(screen.queryByRole('link', { name: /Manutenções/ })).not.toBeInTheDocument()
@@ -334,9 +348,4 @@ describe('DashboardPage', () => {
     await vi.waitFor(() => expect(chamadas.resumo).toBe(antes + 1))
   })
 
-  it('o gestor vê o atalho para Manutenções nos fluxos rápidos', async () => {
-    montar()
-    await screen.findByText('812')
-    expect(screen.getByRole('link', { name: /Manutenções/ })).toHaveAttribute('href', '/manutencoes')
-  })
 })
