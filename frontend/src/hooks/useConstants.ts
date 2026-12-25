@@ -42,6 +42,7 @@ export function useConstants(): {
 } {
   const { data, isLoading } = useQuery({
     queryKey: ['constants'],
+    meta: { avisarFalha: true },
     queryFn: getConstants,
     staleTime: STALE_TIME_MS,
   })

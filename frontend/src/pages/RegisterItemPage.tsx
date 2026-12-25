@@ -6,6 +6,7 @@ import { listUnidades } from '@/api/unidades'
 import { LocalSelect } from '@/components/locais/LocalSelect'
 import { MarcaColetor, descricaoMarcaColetor, type CamposMarcados } from '@/components/equipment/MarcaColetor'
 import { TypeSpecificFields, chavesDoTipo, validateTypeSpecificFields } from '@/components/equipment/TypeSpecificFields'
+import { ErrorState } from '@/components/ui/StateBlocks'
 import { Button } from '@/components/ui/button'
 import { FileUpload } from '@/components/ui/FileUpload'
 import { Input } from '@/components/ui/input'
@@ -85,7 +86,7 @@ export default function RegisterItemPage({ mode }: Props) {
   const estadoColetor = useMemo(() => lerEstadoColetor(estadoNavegacao), [estadoNavegacao])
   const { equipmentTypes, revendas, isLoading: constantsLoading } = useConstants()
 
-  const { data: existingItem, isLoading: loadingItem } = useQuery({
+  const { data: existingItem, isLoading: loadingItem, error: erroItem, refetch: recarregarItem } = useQuery({
     queryKey: ['item', id],
     queryFn: () => getItem(Number(id)),
     enabled: mode === 'edit' && !!id,
@@ -360,6 +361,11 @@ export default function RegisterItemPage({ mode }: Props) {
         Carregando dados do equipamento...
       </div>
     )
+  }
+
+  // Sem os dados atuais, o formulário abriria vazio e salvar apagaria o que já existe.
+  if (mode === 'edit' && !existingItem && erroItem) {
+    return <ErrorState error={erroItem} onRetry={() => void recarregarItem()} />
   }
 
   return (

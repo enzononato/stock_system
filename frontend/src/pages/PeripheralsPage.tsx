@@ -22,6 +22,7 @@ import {
 } from '@/api/peripherals'
 import { listItemsPaginated, type Item } from '@/api/items'
 import { useAuth } from '@/contexts/AuthContext'
+import { useTrazerParaVista } from '@/hooks/useTrazerParaVista'
 import { useConstants } from '@/hooks/useConstants'
 import { usePageSize } from '@/hooks/usePageSize'
 import { getErrorMessage } from '@/lib/api-error'
@@ -97,6 +98,7 @@ export default function PeripheralsPage() {
 
   const { data: peripherals = [], isLoading, isFetching } = useQuery({
     queryKey: ['peripherals', filterTipo, filterStatus],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listPeripherals({
         status: filterStatus !== 'all' ? filterStatus : undefined,
@@ -132,6 +134,8 @@ export default function PeripheralsPage() {
     selectedPeripheralId === null
       ? null
       : (peripherals.find((p) => p.id === selectedPeripheralId) ?? selectedSnapshot)
+
+  const fichaRef = useTrazerParaVista<HTMLDivElement>(selectedPeripheralId)
 
   function handleSelectPeripheral(p: Peripheral) {
     if (selectedPeripheralId === p.id) {
@@ -485,7 +489,7 @@ export default function PeripheralsPage() {
         </div>
 
         {/* DETALHE — Painel de Relações */}
-        <div className="rounded-md border border-border bg-surface p-5 space-y-4 min-h-[400px]">
+        <div ref={fichaRef} className="rounded-md border border-border bg-surface p-5 space-y-4 lg:min-h-[400px]">
           {selectedPeripheral ? (
             <>
               <div className="border-b border-border pb-3">
@@ -555,6 +559,7 @@ export default function PeripheralsPage() {
                         searchPlaceholder="Buscar ativo…"
                         search={itemSearch}
                         onSearchChange={setItemSearch}
+                        haMais={linkableQueries.some((q) => (q.data?.total ?? 0) > (q.data?.items.length ?? 0))}
                       />
                       {selectedItemId && (
                         <Button

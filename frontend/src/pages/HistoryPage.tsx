@@ -125,6 +125,7 @@ export default function HistoryPage() {
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['history', page, pageSize, busca],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listHistoryPaginated({
         search: busca || undefined,
@@ -245,7 +246,7 @@ export default function HistoryPage() {
           }
         >
           <Download />
-          Exportar CSV
+          CSV desta página
         </Button>
         <BotoesExportar
           disabled={(data?.total ?? 0) === 0}

@@ -77,6 +77,7 @@ export default function ReportPage() {
     refetch,
   } = useQuery({
     queryKey: ['report', queryParams.year, queryParams.month],
+    meta: { avisarFalha: true },
     queryFn: () => getMonthlyReport(queryParams.year, queryParams.month),
   })
 

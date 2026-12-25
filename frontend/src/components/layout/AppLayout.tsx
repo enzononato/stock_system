@@ -5,6 +5,7 @@ import Sidebar from './Sidebar'
 import TopBar from './TopBar'
 import { CommandPalette } from './CommandPalette'
 import { PAPEL_PORTARIA, ROTAS_PORTARIA } from './navigation'
+import { AvisoDeFalha } from './AvisoDeFalha'
 import { FalhaDeTela } from './FalhaDeTela'
 import { Button } from '@/components/ui/button'
 import { Loader2, X } from 'lucide-react'
@@ -132,6 +133,7 @@ export default function AppLayout() {
         />
         <main ref={conteudoRef} className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8">
           <div className="page-container-dense">
+            <AvisoDeFalha />
             <FalhaDeTela key={location.pathname}>
               <Outlet />
             </FalhaDeTela>

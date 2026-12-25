@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { renderWithClient } from '@/test/render'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '@/lib/theme'
 import AppLayout from './AppLayout'
@@ -26,7 +27,7 @@ function TelaQuebrada(): JSX.Element {
 }
 
 function renderLayout(caminho = '/stock') {
-  return render(
+  return renderWithClient(
     <ThemeProvider>
       <MemoryRouter initialEntries={[caminho]}>
         <Routes>

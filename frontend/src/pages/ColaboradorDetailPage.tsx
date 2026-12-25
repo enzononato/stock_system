@@ -28,7 +28,7 @@ export default function ColaboradorDetailPage() {
   const tabs = useMemo(() => getColaboradorDetailTabs(user?.role), [user?.role])
   const activeTab = tabs.find((t) => t.id === searchParams.get('aba')) ?? tabs[0]
 
-  const { data: colaborador, isLoading, error } = useQuery({
+  const { data: colaborador, isLoading, error, refetch } = useQuery({
     queryKey: ['colaborador', colaboradorId],
     queryFn: () => getColaborador(colaboradorId),
     enabled: Number.isFinite(colaboradorId),
@@ -59,7 +59,7 @@ export default function ColaboradorDetailPage() {
       </div>
     )
   }
-  if (error || !colaborador) return <ErrorState error={error} />
+  if (error || !colaborador) return <ErrorState error={error} onRetry={() => void refetch()} />
 
   function selectTab(tabId: string) {
     const next = new URLSearchParams(searchParams)

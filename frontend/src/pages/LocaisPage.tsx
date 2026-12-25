@@ -15,6 +15,7 @@ export default function LocaisPage() {
 
   const { data: unidades = [] } = useQuery({
     queryKey: ['unidades', { includeInactive: false }],
+    meta: { avisarFalha: true },
     queryFn: () => listUnidades(),
   })
 

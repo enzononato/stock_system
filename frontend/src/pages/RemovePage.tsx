@@ -78,6 +78,7 @@ export default function RemovePage() {
 
   const { data } = useQuery({
     queryKey: ['items', 'select', 'Disponível', itemSearchAplicado],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listItemsPaginated({ status: 'Disponível', search: itemSearchAplicado || undefined, limit: ITEM_SEARCH_LIMIT }),
     placeholderData: keepPreviousData,
@@ -90,6 +91,7 @@ export default function RemovePage() {
   // digitasse algo novo na busca depois de já ter selecionado um item.
   const { data: selectedItem } = useQuery({
     queryKey: ['items', 'detail', selectedId],
+    meta: { avisarFalha: true },
     queryFn: () => getItem(Number(selectedId)),
     enabled: !!selectedId,
   })

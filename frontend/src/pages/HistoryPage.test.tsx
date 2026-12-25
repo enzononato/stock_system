@@ -268,7 +268,7 @@ describe('HistoryPage — exportação (F7)', () => {
     const user = userEvent.setup()
     renderWithClient(<HistoryPage />)
     await screen.findByRole('button', { name: /Estornar/i })
-    expect(screen.getByRole('button', { name: /Exportar CSV/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /CSV desta página/ })).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Busca geral'), 'SN-1')
     await waitFor(() => expect(buscas).toContain('SN-1')) // a busca já passou pelo debounce

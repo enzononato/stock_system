@@ -232,6 +232,7 @@ export default function ReturnPage() {
 
   const { data: activeData, isFetching: activeFetching } = useQuery({
     queryKey: ['items', 'devolucao-ativos', indisponivelPage, emCampoPageSize, searchActiveAplicado],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listItemsPaginated({
         status: 'Indisponível',
@@ -267,6 +268,7 @@ export default function ReturnPage() {
   }
   const { data: pendentesData, isFetching: pendentesFetching } = useQuery({
     queryKey: ['items', 'devolucao-pendentes', pendentesPage, pendentesPageSize],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listItemsPaginated({
         status: 'Pendente Devolução',

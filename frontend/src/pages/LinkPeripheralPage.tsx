@@ -18,6 +18,7 @@ import { FileUpload } from '@/components/ui/FileUpload'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { toast } from '@/components/ui/toast'
+import { useTrazerParaVista } from '@/hooks/useTrazerParaVista'
 import { getErrorMessage } from '@/lib/api-error'
 import { upper } from '@/lib/format'
 import { Link2, Unlink, RefreshCw } from 'lucide-react'
@@ -103,6 +104,7 @@ export default function LinkPeripheralPage() {
   const linkableQueries = useQueries({
     queries: LINK_ALLOWED_TYPES.map((tipo) => ({
       queryKey: ['items', 'select', 'linkable', tipo, itemSearchAplicado],
+      meta: { avisarFalha: true },
       queryFn: () =>
         listItemsPaginated({ tipo, search: itemSearchAplicado || undefined, limit: ITEM_SEARCH_LIMIT_PER_TYPE }),
       placeholderData: keepPreviousData,
@@ -131,14 +133,18 @@ export default function LinkPeripheralPage() {
 
   const { data: linkedPeripherals = [], refetch: refetchLinked, isFetching: atualizandoLista } = useQuery({
     queryKey: ['item-peripherals', selectedItemId],
+    meta: { avisarFalha: true },
     queryFn: () => listItemPeripherals(Number(selectedItemId)),
     enabled: !!selectedItemId,
   })
 
   const { data: availablePeripherals = [] } = useQuery({
     queryKey: ['peripherals', 'Disponível'],
+    meta: { avisarFalha: true },
     queryFn: () => listPeripherals({ status: 'Disponível' }),
   })
+
+  const trocaRef = useTrazerParaVista<HTMLDivElement>(replacingLinkId)
 
   const linkMutation = useMutation({
     mutationFn: (pid: number) => linkPeripheral(Number(selectedItemId), pid),
@@ -218,6 +224,7 @@ export default function LinkPeripheralPage() {
             searchPlaceholder="Buscar por marca, modelo ou patrimônio…"
             search={itemSearch}
             onSearchChange={setItemSearch}
+            haMais={linkableQueries.some((q) => (q.data?.total ?? 0) > (q.data?.items.length ?? 0))}
           />
         </div>
         {selectedItem && (
@@ -326,7 +333,7 @@ export default function LinkPeripheralPage() {
 
       {/* Painel de substituição */}
       {replacingLinkId && replacingOldId && (
-        <div className="rounded-md border border-border bg-surface p-5 space-y-4">
+        <div ref={trocaRef} className="rounded-md border border-border bg-surface p-5 space-y-4">
           <div className="border-b border-border pb-2">
             <h3 className="text-body-lg font-semibold text-brand-text">
               Substituição de Periférico #{replacingOldId}

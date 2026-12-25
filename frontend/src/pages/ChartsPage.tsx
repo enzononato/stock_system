@@ -291,6 +291,10 @@ export default function ChartsPage() {
   const totalDevolucoes = loansChartData.reduce((acc, d) => acc + d.Devoluções, 0)
   const totalCadastros = regChartData.reduce((acc, d) => acc + d.Cadastros, 0)
 
+  // Enquanto não carrega, traço: zero pareceria um mês sem movimento.
+  const carregouEmprestimos = filtrado ? monthlyQuery.isSuccess : loansQuery.isSuccess
+  const carregouCadastros = filtrado ? monthlyQuery.isSuccess : regQuery.isSuccess
+
   const periodoLegenda = `${MONTHS[params.month - 1] ?? 'Mês'} / ${params.year}${
     filtrado ? ` · ${upper(params.unidade)}` : ''
   }`
@@ -390,9 +394,9 @@ export default function ChartsPage() {
       {/* KPIs numéricos */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: 'Empréstimos no mês', value: totalEmprestimos, symbol: '↑' },
-          { label: 'Devoluções no mês', value: totalDevolucoes, symbol: '↓' },
-          { label: 'Cadastros no mês', value: totalCadastros, symbol: '+' },
+          { label: 'Empréstimos no mês', value: carregouEmprestimos ? totalEmprestimos : '—', symbol: '↑' },
+          { label: 'Devoluções no mês', value: carregouEmprestimos ? totalDevolucoes : '—', symbol: '↓' },
+          { label: 'Cadastros no mês', value: carregouCadastros ? totalCadastros : '—', symbol: '+' },
         ].map((stat) => (
           <div key={stat.label} className="rounded-md bg-brand-soft p-4">
             <span className="text-caption font-semibold text-brand-soft-foreground block">

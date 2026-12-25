@@ -7,6 +7,7 @@ import type { Item } from '@/api/items'
 import { downloadSignedTerm } from '@/api/loans'
 import { getTermosDoItem } from '@/api/termos'
 import { exportarTermosPendentes } from '@/features/exportacoes/api'
+import { useTrazerParaVista } from '@/hooks/useTrazerParaVista'
 import { usePageSize } from '@/hooks/usePageSize'
 import { getErrorMessage } from '@/lib/api-error'
 import { upper } from '@/lib/format'
@@ -73,6 +74,7 @@ export default function TermsPage() {
 
   const pendentesQuery = useQuery({
     queryKey: ['items', 'termos-pendentes', pendentesPage, pageSize, searchAplicado],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listItemsPaginated({
         status: 'Pendente',
@@ -87,6 +89,7 @@ export default function TermsPage() {
 
   const ativosQuery = useQuery({
     queryKey: ['items', 'termos-ativos', ativosPage, pageSize, searchAplicado],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listItemsPaginated({
         status: 'Indisponível',
@@ -127,6 +130,8 @@ export default function TermsPage() {
     queryFn: () => getTermosDoItem(selectedItem?.id as number, { limit: 1, offset: 0 }),
     enabled: selectedItem !== null,
   })
+
+  const documentoRef = useTrazerParaVista<HTMLDivElement>(selectedItem?.id)
 
   function handleTabChange(tab: FilterTab) {
     if (tab === filterTab) return
@@ -275,7 +280,7 @@ export default function TermsPage() {
 
         {/* Visualizador de documento corporativo */}
         {selectedItem ? (
-          <div className="rounded border border-border bg-surface p-8 space-y-6 shadow-sm">
+          <div ref={documentoRef} className="rounded border border-border bg-surface p-4 space-y-6 shadow-sm sm:p-8">
             {/* Cabeçalho do documento */}
             <div className="border-b border-border pb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>

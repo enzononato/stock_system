@@ -98,6 +98,7 @@ export default function LoanPage() {
 
   const { data: disponivelData } = useQuery({
     queryKey: ['items', 'select', 'Disponível', itemSearchAplicado],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listItemsPaginated({ status: 'Disponível', search: itemSearchAplicado || undefined, limit: ITEM_SEARCH_LIMIT }),
     placeholderData: keepPreviousData,
