@@ -1,5 +1,6 @@
 import type {
   EquipamentoMonitorado,
+  ItemForaDoZabbix,
   LeituraMaquina,
   Maquina,
   NivelFalha,
@@ -12,6 +13,7 @@ import type { StatusTone } from '@/lib/status'
 /** Chave única da leitura do Zabbix: painel e tela de monitoramento dividem o mesmo resultado. */
 export const CHAVE_RESUMO = ['zabbix', 'resumo'] as const
 export const CHAVE_MAQUINAS = ['zabbix', 'maquinas'] as const
+export const CHAVE_CONFERENCIA = ['zabbix', 'conferencia'] as const
 export const CHAVE_NIVEIS = ['zabbix', 'niveis'] as const
 /** O servidor relê o Zabbix no máximo a cada 30 s; a tela pergunta a cada minuto. */
 export const INTERVALO_LEITURA = 60_000
@@ -131,6 +133,14 @@ export function textoAtualizacao(dias: number | null): string {
 /** "—" quando o Zabbix não leu o antivírus; "Nenhum" só quando leu e não achou. */
 export function textoAntivirus(m: Pick<LeituraMaquina, 'antivirus' | 'pendencias'>): string {
   return m.antivirus ?? (m.pendencias.includes('sem_antivirus') ? 'Nenhum ativo' : '—')
+}
+
+const COMPARADOS_PELO_HOST = ['Notebook', 'Desktop']
+
+export function textoMotivo({ motivo, tipo }: Pick<ItemForaDoZabbix, 'motivo' | 'tipo'>): string {
+  if (motivo === 'nao_encontrado') return 'Não está no Zabbix'
+  if (motivo === 'ambiguo') return 'Nome ou IP repetido no Zabbix'
+  return COMPARADOS_PELO_HOST.includes(tipo) ? 'Preencher o Host' : 'Preencher o IP'
 }
 
 export function simNao(valor: boolean | null): string {

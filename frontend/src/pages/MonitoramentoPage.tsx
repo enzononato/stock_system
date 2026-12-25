@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DetailTabs } from '@/components/ui/DetailTabs'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { useAuth } from '@/contexts/AuthContext'
+import { ConferenciaInventario } from '@/features/monitoramento/ConferenciaInventario'
 import { ListaEquipamentos } from '@/features/monitoramento/ListaEquipamentos'
 import { ListaProblemas } from '@/features/monitoramento/ListaProblemas'
 import { NiveisFalha } from '@/features/monitoramento/NiveisFalha'
@@ -19,7 +20,7 @@ import { formatDateTime } from '@/lib/utils'
 export default function MonitoramentoPage() {
   const { hasRole } = useAuth()
   const [params, setParams] = useSearchParams()
-  const aba = ['equipamentos', 'seguranca', 'niveis'].includes(params.get('aba') ?? '') ? params.get('aba')! : 'problemas'
+  const aba = ['equipamentos', 'seguranca', 'conferencia', 'niveis'].includes(params.get('aba') ?? '') ? params.get('aba')! : 'problemas'
   const tipo = params.get('tipo') ?? ''
 
   const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
@@ -64,6 +65,7 @@ export default function MonitoramentoPage() {
           { id: 'problemas', label: `Problemas${total(data?.problemas.length)}` },
           { id: 'equipamentos', label: `Equipamentos${total(data?.equipamentos.length)}` },
           { id: 'seguranca', label: 'Segurança dos PCs' },
+          { id: 'conferencia', label: 'Conferência' },
           { id: 'niveis', label: 'Níveis de falha' },
         ]}
       >
@@ -71,6 +73,8 @@ export default function MonitoramentoPage() {
           <NiveisFalha podeEditar={hasRole('Gestor')} />
         ) : aba === 'seguranca' ? (
           <SegurancaMaquinas />
+        ) : aba === 'conferencia' ? (
+          <ConferenciaInventario />
         ) : isLoading ? (
           <LoadingState label="Lendo o Zabbix..." />
         ) : isError || !data ? (

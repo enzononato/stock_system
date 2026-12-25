@@ -86,6 +86,41 @@ export interface FichaZabbix {
   maquina: LeituraMaquina | null
 }
 
+export interface ItemConferido {
+  id: number
+  tipo: string
+  brand: string | null
+  model: string | null
+  host: string | null
+  ip: string | null
+  revenda: string | null
+  status: string
+  colaborador: string | null
+}
+
+export interface ItemForaDoZabbix extends ItemConferido {
+  /** `ambiguo`: o Zabbix tem mais de um equipamento com esse nome ou IP. */
+  motivo: 'sem_identificacao' | 'nao_encontrado' | 'ambiguo'
+}
+
+export interface CadastroRepetido {
+  equipamento: EquipamentoMonitorado
+  itens: ItemConferido[]
+}
+
+export interface Conferencia {
+  /** Equipamentos com exatamente um cadastro. */
+  conferidos: number
+  sem_cadastro: EquipamentoMonitorado[]
+  fora_do_zabbix: ItemForaDoZabbix[]
+  repetidos: CadastroRepetido[]
+}
+
+export async function getConferencia(): Promise<Conferencia> {
+  const { data } = await api.get<Conferencia>('/zabbix/conferencia')
+  return data
+}
+
 export async function listarMaquinas(): Promise<Maquina[]> {
   const { data } = await api.get<{ maquinas: Maquina[] }>('/zabbix/maquinas')
   return data.maquinas

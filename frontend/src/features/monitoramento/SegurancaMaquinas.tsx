@@ -7,9 +7,9 @@ import { DataTable } from '@/components/ui/DataTable'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { upper } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { FiltroSelect } from './FiltroSelect'
 import { locaisDe } from './ListaProblemas'
+import { QuadroFiltro } from './QuadroFiltro'
 import {
   CHAVE_MAQUINAS,
   PENDENCIAS,
@@ -105,20 +105,12 @@ export function SegurancaMaquinas() {
       <ul aria-label="Pendências" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {PENDENCIAS.map(({ codigo, texto }) => (
           <li key={codigo}>
-            <button
-              type="button"
-              aria-pressed={pendencia === codigo}
+            <QuadroFiltro
+              texto={texto}
+              total={totais[codigo]}
+              ativo={pendencia === codigo}
               onClick={() => setPendencia(pendencia === codigo ? null : codigo)}
-              className={cn(
-                'flex h-full w-full flex-col gap-0.5 rounded-md border bg-surface px-4 py-3 text-left transition-colors hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                pendencia === codigo ? 'border-foreground' : 'border-border'
-              )}
-            >
-              <span className="text-caption text-muted-foreground">{texto}</span>
-              <span className="num font-mono text-heading-lg font-semibold tracking-tight text-foreground">
-                {totais[codigo]}
-              </span>
-            </button>
+            />
           </li>
         ))}
       </ul>
