@@ -55,7 +55,7 @@ interface ListaEquipamentosProps {
   onFiltrar: (tipo: string, local: string) => void
 }
 
-/** Estoque e em uso que o Zabbix acompanha, com IP e situação. */
+/** Todos os equipamentos que o Zabbix acompanha, com IP e situação. */
 export function ListaEquipamentos({ equipamentos, tipo, local, onFiltrar }: ListaEquipamentosProps) {
   const visiveis = useMemo(
     () => equipamentos.filter((e) => (!tipo || e.tipo === tipo) && (!local || (e.local ?? SEM_LOCAL) === local)),
