@@ -3,9 +3,11 @@
 O Patrimônio nunca pede nem guarda senha de sistema de terceiros: toda entrada herda
 `EntradaSemSenha`, que recusa qualquer campo cujo nome lembre senha (qualquer grafia).
 """
+import re
 import unicodedata
 from datetime import datetime
 from typing import Any, Literal, Optional
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
@@ -19,6 +21,8 @@ StatusEvento = Literal["aberto", "concluido", "cancelado"]
 AcaoTarefa = Literal["criar", "desativar"]
 StatusTarefa = Literal["pendente", "feito", "nao_se_aplica"]
 StatusAcesso = Literal["ativo", "desativado"]
+
+TipoSistema = Literal["site", "programa", "servico"]
 
 MSG_TEXTO_INVALIDO = "Valor inválido: informe um texto."
 
@@ -85,9 +89,50 @@ def _nome_sistema(valor: Any) -> str:
     return nome
 
 
+def _endereco(valor: Any) -> Optional[str]:
+    """Link do site, ou caminho do programa ou do instalador (`C:\\...`, `\\\\servidor\\...`)."""
+    endereco = _texto_max(valor, 500, "Endereço")
+    # Uma letra só antes do `:` é unidade de disco, não protocolo.
+    protocolo = re.match(r"([a-z][a-z0-9+.-]+):", endereco or "", re.I)
+    if protocolo is None:
+        return endereco
+    try:
+        partes = urlsplit(endereco)
+        host = partes.hostname
+    except ValueError:
+        raise ValueError("Endereço inválido.")
+    if protocolo.group(1).lower() not in ("http", "https") or not host:
+        raise ValueError("Endereço inválido. Use um link que comece com https:// ou o caminho do programa.")
+    if partes.username or partes.password:
+        raise ValueError(MSG_SEM_SENHA)
+    return endereco
+
+
+class _LocalDoSistema(EntradaSemSenha):
+    tipo: Optional[TipoSistema] = None
+    endereco: Optional[str] = None
+    suporte: Optional[str] = None
+
+    @field_validator("endereco", mode="before")
+    @classmethod
+    def _v_endereco(cls, v):
+        return _endereco(v)
+
+    @field_validator("suporte", mode="before")
+    @classmethod
+    def _v_suporte(cls, v):
+        return _texto_max(v, 150, "Suporte")
+
+    @model_validator(mode="after")
+    def _site_tem_link(self):
+        if self.tipo == "site" and self.endereco and "://" not in self.endereco:
+            self.endereco = _endereco(f"https://{self.endereco}")
+        return self
+
+
 # ── Entrada ─────────────────────────────────────────────────────────────────
 
-class SistemaCreate(EntradaSemSenha):
+class SistemaCreate(_LocalDoSistema):
     nome: str
     descricao: Optional[str] = None
 
@@ -102,7 +147,7 @@ class SistemaCreate(EntradaSemSenha):
         return _texto_max(v, 255, "Descrição")
 
 
-class SistemaUpdate(EntradaSemSenha):
+class SistemaUpdate(_LocalDoSistema):
     """Campo ausente = sem mudança; `descricao: null` limpa."""
 
     nome: Optional[str] = None
@@ -230,12 +275,36 @@ class SistemaResponse(BaseModel):
     id: int
     nome: str
     descricao: Optional[str] = None
+    tipo: Optional[TipoSistema] = None
+    endereco: Optional[str] = None
+    suporte: Optional[str] = None
     ativo: bool
+
+
+class SistemaCatalogo(SistemaResponse):
+    """Com o uso: pessoas com acesso ativo e funções que recebem o sistema."""
+
+    pessoas: int
+    funcoes: int
 
 
 class PacoteResponse(BaseModel):
     cargo: str
     sistemas: list[SistemaResponse]
+
+
+class PessoaSemAcesso(BaseModel):
+    colaborador_id: int
+    nome: str
+    faltam: list[str]
+
+
+class FuncaoResponse(BaseModel):
+    """Uma função: quantas pessoas ativas tem e quem ainda não recebeu tudo do pacote."""
+
+    cargo: str
+    pessoas: int
+    sem_acesso: list[PessoaSemAcesso]
 
 
 class AcessoResponse(BaseModel):
