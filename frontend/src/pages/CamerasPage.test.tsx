@@ -53,7 +53,12 @@ const cameras = [
 let telas: unknown[] = []
 let corpos: { metodo: string; url: string; corpo: unknown }[] = []
 
-function renderRota() {
+/** Abre a página já com as três câmeras da portaria numa tela salva; `vazia` abre como na primeira visita. */
+function renderRota({ vazia = false } = {}) {
+  if (!vazia && telas.length === 0) {
+    telas = [{ id: 9, nome: 'Portaria', divisao: 4, cameras: cameras.slice(0, 3).map((c) => c.id), atualizado_em: '' }]
+    localStorage.setItem('cameras.ultimaTela.1', '9')
+  }
   return renderWithClient(
     <ThemeProvider>
       <MemoryRouter initialEntries={['/cameras']}>
@@ -93,7 +98,22 @@ beforeEach(() => {
 })
 
 describe('Central de câmeras (/cameras)', () => {
-  it('começa com as câmeras da primeira cidade, em 4 quadros, com a imagem leve', async () => {
+  it('começa sem nenhuma câmera: quem marca é a pessoa', async () => {
+    renderRota({ vazia: true })
+    const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
+    expect(within(grade).getAllByText('Quadro vazio')).toHaveLength(4)
+    expect(screen.getByText('Marque na lista as câmeras que quer ver.')).toBeInTheDocument()
+    for (const caixa of screen.getAllByRole('checkbox')) expect(caixa).not.toBeChecked()
+    expect(screen.queryByRole('button', { name: /^Completar/ })).not.toBeInTheDocument()
+    expect(videos.urls).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'G1C03' }))
+    expect(within(grade).getByText('G1C03')).toBeInTheDocument()
+    expect(within(grade).getAllByRole('listitem')).toHaveLength(4)
+    expect(screen.queryByText('Marque na lista as câmeras que quer ver.')).not.toBeInTheDocument()
+  })
+
+  it('abre a tela salva em 4 quadros, com a imagem leve', async () => {
     renderRota()
     const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
     expect(within(grade).getAllByRole('listitem')).toHaveLength(4)
@@ -186,16 +206,6 @@ describe('Central de câmeras (/cameras)', () => {
     expect(screen.queryByRole('button', { name: /^Colocar no quadro/ })).not.toBeInTheDocument()
   })
 
-  it('completa os quadros vazios com as próximas câmeras', async () => {
-    renderRota()
-    const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
-    await userEvent.click(screen.getByRole('button', { name: 'Mostrar 9 câmeras' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Completar com mais 3' }))
-    expect(within(grade).getByText('G1C04')).toBeInTheDocument()
-    expect(within(grade).getAllByText('Quadro vazio')).toHaveLength(3)
-    expect(screen.queryByRole('button', { name: /^Completar/ })).not.toBeInTheDocument()
-  })
-
   it('puxar uma câmera da lista para um quadro troca a imagem dele', async () => {
     renderRota()
     const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
@@ -216,8 +226,9 @@ describe('Central de câmeras (/cameras)', () => {
   })
 
   it('salva a tela com nome, divisão e câmeras', async () => {
-    renderRota()
+    renderRota({ vazia: true })
     await screen.findByRole('list', { name: 'Grade de câmeras' })
+    for (const c of cameras.slice(0, 3)) await userEvent.click(screen.getByRole('checkbox', { name: c.nome }))
     await userEvent.click(screen.getByRole('button', { name: 'Salvar tela' }))
     const dialogo = await screen.findByRole('dialog', { name: 'Salvar tela' })
     await userEvent.type(within(dialogo).getByLabelText('Nome da tela'), 'Portaria Juazeiro')
@@ -399,7 +410,7 @@ describe('Central de câmeras (/cameras)', () => {
     expect(await screen.findByText('Câmera não liberada para você.')).toBeInTheDocument()
   })
 
-  it('explica quando o computador das câmeras não responde', async () => {
+  it('sem o vídeo, ainda dá para marcar e salvar as câmeras que respondem na rede', async () => {
     server.use(
       http.get('/api/cameras', () =>
         HttpResponse.json(
@@ -414,18 +425,28 @@ describe('Central de câmeras (/cameras)', () => {
           lido_em: '2026-12-24T10:00:00-03:00',
           problemas: [],
           equipamentos: [
-            { id: '1', nome: 'CAM-DOCA', tipo: 'Cameras', local: 'JUAZEIRO', ip: '10.0.5.9', situacao: 'no_ar', latencia_ms: 1, problemas: 0 },
+            { id: '1', nome: 'Camera - JUAZEIRO - CAM-DOCA', tipo: 'Cameras', local: 'JUAZEIRO', ip: '10.0.5.9', situacao: 'no_ar', latencia_ms: 1, problemas: 0 },
             { id: '2', nome: 'CAM-PATIO', tipo: 'Cameras', local: 'JUAZEIRO', ip: '10.0.5.10', situacao: 'fora', latencia_ms: null, problemas: 1 },
           ],
         })
       )
     )
-    renderRota()
-    expect(await screen.findByText(/computador das câmeras/)).toBeInTheDocument()
-    // Sem o vídeo, ainda dá para saber quais câmeras respondem na rede.
-    const rede = await screen.findByRole('complementary', { name: 'Câmeras na rede' })
-    expect(within(rede).getByText('1 de 2 respondendo na rede')).toBeInTheDocument()
-    expect(within(rede).getByText('CAM-PATIO')).toBeInTheDocument()
+    renderRota({ vazia: true })
+    expect(await screen.findByText(/Não foi possível falar com o computador das câmeras/)).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'CAM-DOCA' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'CAM-PATIO' }))
+    const grade = screen.getByRole('list', { name: 'Grade de câmeras' })
+    expect(within(grade).getByText('Sem vídeo agora. A câmera responde na rede.')).toBeInTheDocument()
+    expect(within(grade).getByText('Sem vídeo agora. A câmera também não responde na rede.')).toBeInTheDocument()
+    expect(videos.urls).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: /^Renomear/ })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar tela' }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Salvar tela' })
+    await userEvent.type(within(dialogo).getByLabelText('Nome da tela'), 'Pátio')
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+    // O código da câmera é o mesmo da ponte: a tela vale quando o vídeo voltar.
+    await waitFor(() => expect(corpos[0]?.corpo).toMatchObject({ cameras: ['cam_10_0_5_9', 'cam_10_0_5_10'] }))
   })
 
   it('Jovem Aprendiz não acessa', async () => {

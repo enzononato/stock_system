@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Maximize2, Move, ZoomIn, ZoomOut } from 'lucide-react'
+import { Maximize2, Move, VideoOff, ZoomIn, ZoomOut } from 'lucide-react'
 import { PlayerCamera } from '@/features/cameras/PlayerCamera'
 import { SEM_ZOOM, ZOOM_MAXIMO, aplicarRoda, aplicarZoom, arrastar, type Zoom } from '@/features/cameras/zoom'
 import { cn } from '@/lib/utils'
@@ -9,6 +9,8 @@ interface QuadroCameraProps {
   src: string
   nome: string
   permiteSom?: boolean
+  /** O vídeo está fora: mostra este aviso no lugar da imagem, sem tentar conectar. */
+  semVideo?: string
   /** Clique no quadro (na grade, abre só esta câmera). Sem ela, o clique aproxima e o seguinte volta ao normal. */
   aoClicar?: () => void
   /** Começo do arrasto do quadro para outro lugar da grade. Com zoom, arrastar move a imagem. */
@@ -32,7 +34,7 @@ function formatarEscala(escala: number): string {
 }
 
 /** Um quadro da central: vídeo ao vivo com zoom (clique, botões ou roda do mouse) e arrasto da imagem ampliada. */
-export function QuadroCamera({ src, nome, permiteSom = false, aoClicar, aoArrastar, aoMover, className }: QuadroCameraProps) {
+export function QuadroCamera({ src, nome, permiteSom = false, semVideo, aoClicar, aoArrastar, aoMover, className }: QuadroCameraProps) {
   const caixa = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState<Zoom>(SEM_ZOOM)
   const arrasto = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -127,16 +129,23 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoClicar, aoArrast
       onPointerUp={() => (arrasto.current = null)}
       onPointerCancel={() => (arrasto.current = null)}
     >
-      <PlayerCamera
-        src={src}
-        titulo={nome}
-        permiteSom={permiteSom}
-        className="aspect-auto h-full w-full rounded-none"
-        estiloVideo={{
-          transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.escala})`,
-          transformOrigin: '0 0',
-        }}
-      />
+      {semVideo ? (
+        <div className="flex h-full flex-col items-center justify-center gap-2 px-3 text-center text-xs text-white/80">
+          <VideoOff className="size-5" aria-hidden="true" />
+          {semVideo}
+        </div>
+      ) : (
+        <PlayerCamera
+          src={src}
+          titulo={nome}
+          permiteSom={permiteSom}
+          className="aspect-auto h-full w-full rounded-none"
+          estiloVideo={{
+            transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.escala})`,
+            transformOrigin: '0 0',
+          }}
+        />
+      )}
       <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[70%] truncate rounded-sm bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white">
         {nome}
       </span>

@@ -32,15 +32,15 @@ import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { QuadroCamera } from '@/features/cameras/QuadroCamera'
 import { RenomearCameraDialog } from '@/features/cameras/RenomearCameraDialog'
-import { ColunaCamerasNaRede } from '@/features/cameras/ColunaCamerasNaRede'
+import { camerasNaRede } from '@/features/cameras/naRede'
 import { SeletorCameras, TIPO_ARRASTO, iniciarArrasto } from '@/features/cameras/SeletorCameras'
-import { DIVISOES, MAX_CAMERAS, colocarNoQuadro, colunas, divisaoAoMudar, divisaoAutomatica, linhas, paginas, type Divisao } from '@/features/cameras/layout'
+import { DIVISOES, colocarNoQuadro, colunas, divisaoAoMudar, divisaoAutomatica, linhas, paginas, type Divisao } from '@/features/cameras/layout'
 import { CHAVE_RESUMO } from '@/features/monitoramento/monitoramento'
 import { getErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 
-/** Começo sem tela salva: as primeiras câmeras da primeira cidade, até 4. */
-const INICIAIS = 4
+/** Quadros da primeira visita, ainda sem câmera: quem marca é a pessoa. */
+const QUADROS_INICIAIS = 4
 const TELA_LIVRE = 'livre'
 
 const classeBarra =
@@ -54,7 +54,7 @@ function paraDivisao(valor: number, quantidade: number): Divisao {
   return DIVISOES.find((d) => d === valor) ?? divisaoAutomatica(quantidade)
 }
 
-/** Em tela pequena a lista ocuparia tudo antes do vídeo: começa fechada. */
+/** Em tela pequena a lista ocuparia tudo antes do vídeo: com uma tela salva, começa fechada. */
 function cabeALista(): boolean {
   return typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 1023px)').matches
 }
@@ -66,27 +66,37 @@ export default function CamerasPage() {
 
   const consulta = useQuery({ queryKey: ['cameras'], queryFn: listarCameras, staleTime: 5 * 60_000 })
   const consultaTelas = useQuery({ queryKey: ['cameras', 'telas'], queryFn: listarTelas })
-  // Sem o vídeo, o Zabbix ainda diz quais câmeras respondem na rede.
+  // Sem o vídeo, o Zabbix ainda diz quais câmeras existem: dá para marcar e salvar a tela.
   const consultaRede = useQuery({
     queryKey: CHAVE_RESUMO,
     queryFn: getResumoZabbix,
     enabled: consulta.isError && !porteiro,
     retry: false,
   })
-  const naRede = consultaRede.data?.equipamentos.filter((e) => e.tipo === 'Cameras') ?? []
-  const cameras = useMemo(() => consulta.data ?? [], [consulta.data])
+  const naRede = useMemo(
+    () => (consulta.isError ? camerasNaRede(consultaRede.data?.equipamentos ?? []) : []),
+    [consulta.isError, consultaRede.data]
+  )
+  const semVideo = naRede.length > 0
+  const responde = useMemo(() => new Map(naRede.map((c) => [c.id, c.responde])), [naRede])
+  const avisoSemVideo = (id: string) => {
+    if (!semVideo) return undefined
+    return `Sem vídeo agora. A câmera ${responde.get(id) ? 'responde' : 'também não responde'} na rede.`
+  }
+  const cameras = useMemo<Camera[]>(() => (semVideo ? naRede : consulta.data ?? []), [semVideo, naRede, consulta.data])
+  const listaPronta = consulta.isSuccess || semVideo
   const telas = useMemo(() => consultaTelas.data ?? [], [consultaTelas.data])
   const porId = useMemo(() => new Map(cameras.map((c) => [c.id, c])), [cameras])
 
   const [selecionadas, setSelecionadas] = useState<string[]>([])
-  const [divisao, setDivisao] = useState<Divisao>(1)
+  const [divisao, setDivisao] = useState<Divisao>(QUADROS_INICIAIS)
   const [telaAberta, setTelaAberta] = useState<TelaCameras | null>(null)
   const [sozinhaId, setSozinhaId] = useState<string | null>(null)
   const [renomeando, setRenomeando] = useState<Camera | null>(null)
   /** Câmera que está trocando de lugar pelo botão: o próximo quadro clicado é o novo lugar. */
   const [movendoId, setMovendoId] = useState<string | null>(null)
   const [quadroSobre, setQuadroSobre] = useState<number | null>(null)
-  const [listaAberta, setListaAberta] = useState(cabeALista)
+  const [listaAberta, setListaAberta] = useState(true)
   const [paginaPedida, setPagina] = useState(0)
   const [iniciada, setIniciada] = useState(false)
   const [salvando, setSalvando] = useState(false)
@@ -120,18 +130,17 @@ export default function CamerasPage() {
     [porId, user?.id]
   )
 
-  // Primeira montagem: a última tela usada neste computador, ou as primeiras câmeras.
+  // Primeira montagem: a última tela usada neste computador. Sem ela, nada vem marcado.
   useEffect(() => {
-    if (iniciada || !consulta.isSuccess || consultaTelas.isLoading) return
+    if (iniciada || !listaPronta || consultaTelas.isLoading) return
     const ultima = Number(localStorage.getItem(chaveUltimaTela(user?.id)))
     const tela = telas.find((t) => t.id === ultima)
-    if (tela) abrirTela(tela)
-    else if (cameras.length > 0) {
-      const primeiras = cameras.filter((c) => c.grupo === cameras[0].grupo).slice(0, INICIAIS)
-      mudarSelecao(primeiras.map((c) => c.id))
+    if (tela) {
+      abrirTela(tela)
+      setListaAberta(cabeALista())
     }
     setIniciada(true)
-  }, [iniciada, consulta.isSuccess, consultaTelas.isLoading, telas, cameras, user?.id, abrirTela, mudarSelecao])
+  }, [iniciada, listaPronta, consultaTelas.isLoading, telas, user?.id, abrirTela])
 
   useEffect(() => {
     const aoMudar = () => setTelaCheia(!!grade.current && document.fullscreenElement === grade.current)
@@ -214,10 +223,6 @@ export default function CamerasPage() {
   const pagina = Math.min(paginaPedida, totalPaginas - 1)
   const primeiro = pagina * divisao
   const quadros = Array.from({ length: divisao }, (_, i) => porId.get(selecionadas[primeiro + i] ?? ''))
-  const proximas = cameras
-    .filter((c) => !selecionadas.includes(c.id))
-    .slice(0, Math.max(0, Math.min(divisao, MAX_CAMERAS) - selecionadas.length))
-    .map((c) => c.id)
   const n = colunas(divisao)
 
   return (
@@ -227,20 +232,24 @@ export default function CamerasPage() {
         description="Marque as câmeras que quer ver e salve a tela. Clique em uma câmera para abrir só ela; arraste para mudar de lugar."
       />
 
-      {consulta.isLoading && <LoadingState />}
-      {consulta.isError && (
-        <div className={cn('grid items-start gap-4', naRede.length > 0 && 'lg:grid-cols-[16rem_minmax(0,1fr)]')}>
-          {naRede.length > 0 && (
-            <aside className="surface-panel flex max-h-[75vh] flex-col p-3" aria-label="Câmeras na rede">
-              <ColunaCamerasNaRede cameras={naRede} />
-            </aside>
-          )}
-          <ErrorState
-            error={consulta.error}
-            title="O vídeo das câmeras não está disponível"
-            onRetry={() => consulta.refetch()}
-            className="min-h-[50vh]"
-          />
+      {(consulta.isLoading || consultaRede.isLoading) && <LoadingState />}
+      {consulta.isError && !semVideo && !consultaRede.isLoading && (
+        <ErrorState
+          error={consulta.error}
+          title="O vídeo das câmeras não está disponível"
+          onRetry={() => consulta.refetch()}
+          className="min-h-[50vh]"
+        />
+      )}
+      {semVideo && (
+        <div role="alert" className="surface-panel flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
+          <p className="min-w-0 flex-1 basis-72">
+            <span className="font-semibold">O vídeo das câmeras não está disponível.</span>{' '}
+            {getErrorMessage(consulta.error, '')} Você já pode marcar as câmeras e salvar a tela.
+          </p>
+          <Button type="button" variant="outline" size="sm" loading={consulta.isFetching} onClick={() => consulta.refetch()}>
+            Tentar de novo
+          </Button>
         </div>
       )}
       {consulta.isSuccess && cameras.length === 0 && (
@@ -254,7 +263,7 @@ export default function CamerasPage() {
         />
       )}
 
-      {consulta.isSuccess && cameras.length > 0 && (
+      {cameras.length > 0 && (
         <div className={cn('grid gap-4', listaAberta && 'lg:grid-cols-[16rem_minmax(0,1fr)]')}>
           {listaAberta && (
             <aside className="surface-panel flex max-h-[75vh] flex-col p-3" aria-label="Escolher câmeras">
@@ -263,7 +272,7 @@ export default function CamerasPage() {
                 selecionadas={selecionadas}
                 aoMudar={mudarSelecao}
                 aoExpandir={(c) => setSozinhaId(c.id)}
-                aoRenomear={porteiro ? undefined : setRenomeando}
+                aoRenomear={porteiro || semVideo ? undefined : setRenomeando}
               />
             </aside>
           )}
@@ -322,12 +331,6 @@ export default function CamerasPage() {
                 </Button>
               )}
 
-              {proximas.length > 0 && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => setSelecionadas([...selecionadas, ...proximas])}>
-                  Completar com mais {proximas.length}
-                </Button>
-              )}
-
               <div role="group" aria-label="Quantidade de câmeras" className="flex flex-wrap items-center gap-1 sm:ml-auto">
                 {DIVISOES.map((d) => (
                   <button
@@ -383,7 +386,7 @@ export default function CamerasPage() {
                     </button>
                     <span className="min-w-0 flex-1 truncate px-2 text-sm font-semibold">{sozinha.nome}</span>
                     {/* Em tela cheia o diálogo ficaria atrás do vídeo. */}
-                    {!porteiro && !telaCheia && (
+                    {!porteiro && !semVideo && !telaCheia && (
                       <button type="button" onClick={() => setRenomeando(sozinha)} className={classeBarra}>
                         <Pencil className="size-4" aria-hidden="true" />
                         Renomear
@@ -417,6 +420,7 @@ export default function CamerasPage() {
                       src={`${sozinha.id}_hd`}
                       nome={sozinha.nome}
                       permiteSom={!porteiro}
+                      semVideo={avisoSemVideo(sozinha.id)}
                       className="h-full w-full"
                     />
                   </div>
@@ -453,6 +457,7 @@ export default function CamerasPage() {
                         <QuadroCamera
                           src={camera.id}
                           nome={camera.nome}
+                          semVideo={avisoSemVideo(camera.id)}
                           aoClicar={() => setSozinhaId(camera.id)}
                           aoArrastar={(e) => iniciarArrasto(e, camera.id)}
                           aoMover={() => setMovendoId(camera.id)}
@@ -477,6 +482,13 @@ export default function CamerasPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {!sozinha && selecionadas.length === 0 && (
+                <p className="pointer-events-none absolute inset-0 grid place-items-center px-4 text-center">
+                  <span className="rounded-sm bg-white px-4 py-2 text-sm font-medium text-black">
+                    Marque na lista as câmeras que quer ver.
+                  </span>
+                </p>
               )}
             </div>
 
