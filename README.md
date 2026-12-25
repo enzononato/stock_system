@@ -331,6 +331,9 @@ Documentação interativa (Swagger): `http://localhost:8000/api/docs`
 | Constantes | `/api/constants/` |
 | Painel: indicadores | `/api/painel/resumo` (todos os papéis) |
 | Painel: alertas | `/api/painel/alertas` (Gestor e Técnico) |
+| Sites acompanhados | `/api/sites` (Gestor e Técnico) |
+| Zabbix (rede, links, servidores, segurança dos PCs) | `/api/zabbix/*` (Gestor e Técnico; só leitura) |
+| Sistemas e acessos por função | `/api/acessos/*` |
 | Exportações Excel/PDF | `/api/exportacoes/*` (`estoque`, `historico`, `manutencoes`, `linhas`, `termos-pendentes`; `relatorio-mensal` só Gestor) |
 
 ---

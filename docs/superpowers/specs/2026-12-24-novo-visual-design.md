@@ -26,7 +26,8 @@ SaaS de gestão de TI apoiado no que o Zabbix (e a forma do Grafana de mostrar) 
 3. **Texto normal:** sem frases em caixa alta e sem rótulo decorativo. Nome de unidade continua em CAIXA ALTA
    (regra do projeto). A área aparece uma vez, no caminho do topo.
 4. **Letra:** Archivo (mais larga nos títulos e números). Mono só para IP, série e código.
-5. **Elemento marcante: o mapa da rede**, unidade × tipo de equipamento, no Painel. É o que só a Revalle tem:
+5. **Elemento marcante: o mapa da rede**, unidade × tipo de equipamento, em Rede e servidores
+   (saiu do Painel para não repetir a mesma tela). É o que só a Revalle tem:
    sete cidades e tudo o que está ligado nelas, numa olhada.
 6. **Problemas por causa:** o nome do Zabbix é traduzido e agrupado; computador desligado e serviço parado ficam
    em "Rotina", fora do que precisa de atenção. A lista completa continua a um clique.

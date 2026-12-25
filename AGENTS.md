@@ -134,15 +134,18 @@ Detalhes que importam:
 - `painel`: indicadores e alertas calculados na hora (garantia, termo pendente, devolução atrasada, manutenção parada, desligado com equipamento).
 - `exportacoes`: Excel e PDF das listagens.
 - `acessos`: catálogo de sistemas, pacotes por cargo e tarefas de criar ou desativar acesso. Guarda só o login, **nunca senha**.
+  - O sistema tem tipo (site, programa ou serviço), endereço (link http/https sem usuário nem senha, ou caminho do programa) e suporte. A tela mostra se o site está no ar quando o mesmo host está em `sites`.
+  - `GET /api/acessos/funcoes` diz, por cargo, quantas pessoas ativas há e a quem falta algum sistema do pacote (tela "Acessos por função").
 - `audit`: registro de alterações (`services/audit.py`, `audit.record(...)`) em todo fluxo de escrita. Mantenha isso em funcionalidades novas.
 - `locais` e `unidades`: locais físicos por unidade; a unidade tem `alias_rh` para ligar ao código da base de RH (RV-PE, RV-JZ...).
 - `cameras` (`/api/cameras`, `pages/CamerasPage.tsx`, `features/cameras/`): câmeras da empresa ao vivo, só para Gestor e Técnico.
   - O vídeo vem do **go2rtc** que roda no computador do CPD (a "ponte das câmeras", instalada fora deste repositório). A VPS alcança esse computador por um túnel WireGuard (`wg-cpd`, VPS `100.70.0.1` ↔ CPD `100.70.0.2`).
   - O backend lista as câmeras (`/cameras.json` da ponte), emite um passe de 60 s (`type="passe_cameras"`) e repassa o WebSocket do vídeo (`/api/cameras/ws`), sem olhar o conteúdo. O navegador nunca fala com a ponte nem vê a senha dela; a senha das câmeras fica só no computador do CPD.
-  - A tela mostra até 32 câmeras (`features/cameras/layout.ts`; o mesmo limite está em `schemas/cameras.py`). Um clique abre a câmera sozinha; nela, o clique dá zoom e o seguinte tira.
+  - A lista fica à esquerda e o quadro mostra 1, 4, 6, 9, 12, 16, 25 ou 32 câmeras (`features/cameras/layout.ts`; os mesmos valores estão em `schemas/cameras.py`); com mais câmeras do que quadros, há páginas. Sem vídeo disponível, a coluna mostra as câmeras que o Zabbix enxerga na rede. Um clique abre a câmera sozinha; nela, o clique dá zoom e o seguinte tira.
   - Gestor e Técnico trocam o nome de uma câmera para todos (`PUT /api/cameras/nomes/{id}`, tabela `camera_nomes`). O nome da ponte continua guardado nela e volta quando o nome trocado é apagado.
   - O frontend toca o vídeo com Media Source Extensions (`features/cameras/mse.ts`) e só transmite as câmeras do grupo aberto que estão na tela. Tudo começa mudo; só a câmera ampliada tem o botão de som (aparece desativado quando a câmera não envia áudio).
 
+- `sites` (`/api/sites`, `pages/SitesPage.tsx`, `features/sites/`): sites da empresa visitados pelo próprio backend a cada minuto (job `visitar_sites`), com situação e histórico de 24 horas. Não diz quais sites as pessoas acessam: isso depende do registro do firewall.
 - `zabbix` (`/api/zabbix`, `services/zabbix.py`, `pages/MonitoramentoPage.tsx`, `features/monitoramento/`): rede, servidores e falhas lidos do Zabbix (conferido com a versão 8.0), só para Gestor e Técnico.
   - **Só leitura:** o serviço chama apenas métodos `*.get`, com cache de 30 s, e nada do Zabbix é gravado no banco. O token nunca sai do servidor. Sem `ZABBIX_URL` e `ZABBIX_TOKEN`, a tela avisa que não está configurada e o resto do painel segue normal.
   - O tipo e o local de cada equipamento vêm do grupo dele no Zabbix (`PCs/JUAZEIRO` → tipo "PCs", local "JUAZEIRO"). Equipamento novo aparece sozinho, desde que esteja num grupo assim.
@@ -150,6 +153,8 @@ Detalhes que importam:
   - "Segurança" são os problemas com a marca `scope=security` dos modelos oficiais do Zabbix (antivírus, firewall do Windows, atualizações).
   - Defender desligado com outro antivírus rodando (Bitdefender, Kaspersky, McAfee: `SERVICOS_ANTIVIRUS`) não conta como falha; o problema continua na lista, com a explicação. Antivírus novo na empresa precisa entrar nessa lista. Em 24/12/2026 esse alerta estava desligado no Zabbix; a regra vale se ele for religado.
   - **Ligação com o cadastro:** pelo campo Host do equipamento (sem domínio e sem diferença de caixa) e, sem Host, pelo IP (impressoras, access points). Nome ou IP repetido não vira palpite: fica sem ligação. A aba "Zabbix" do equipamento usa `GET /api/zabbix/itens/{id}`.
+  - **Visão geral** (aba padrão): mapa unidade × tipo, o que está fora do ar, links nas últimas 24 horas (`GET /api/zabbix/links`) e uso de processador, memória e disco dos servidores (`GET /api/zabbix/servidores`, `services/zabbix_servidores.py`).
+  - **Problemas por causa** (`features/monitoramento/problemas.ts`): traduz e agrupa os nomes do Zabbix; computador desligado e serviço parado ficam em "Rotina".
   - **Segurança dos PCs** (`services/zabbix_maquinas.py`, `GET /api/zabbix/maquinas`): antivírus, atualizações, BitLocker, Windows e disco, relidos a cada 10 minutos (a leitura de todas as máquinas leva vários segundos). O Zabbix só devolve valores das últimas 24 horas; sem leitura, a tela não afirma nada.
   - **Conferência** (`GET /api/zabbix/conferencia`): o que está na rede e não no cadastro, o contrário, e a mesma máquina cadastrada duas vezes. Compara só os tipos que têm Host ou IP no cadastro (`TIPOS_CONFERIDOS`: notebook, desktop, impressora, access point).
   - Os níveis de falha (tabela `niveis_falha`, só o Gestor altera) dão nome, cor e orientação às gravidades 0 a 5 do Zabbix.
@@ -158,6 +163,7 @@ Detalhes que importam:
 Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs são:
 - `sincronizar_colaboradores` (a cada `COLABORADORES_SYNC_MINUTOS` na fonte API; diário, em `COLABORADORES_SYNC_HORA`, na fonte Postgres);
 - `limpar_coletas` (diário, 03:30);
+- `visitar_sites` (a cada minuto);
 - `termos_envios_agendados` e `termos_consulta_revsign` (só com o RevSign ligado).
 
 `SCHEDULER_ENABLED=false` desliga todos.
@@ -174,7 +180,7 @@ Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs s
   - `CREATE TABLE` **sem** charset ou collation, para herdar o padrão do banco;
   - cada comando termina com `;` no fim da linha;
   - para alterar uma coluna condicionalmente, use o padrão `information_schema` + `PREPARE`, como em `0900_usuarios_email_login.sql`.
-- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor), 1100 (câmeras), 1200 (monitoramento). **Use o próximo número livre de uma faixa nova (ex.: 1300) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
+- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor), 1100 (câmeras), 1200 (monitoramento), 1300 (sites), 1400 (sistemas). **Use o próximo número livre de uma faixa nova (ex.: 1500) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
 - A API sobe mesmo se uma migração falhar; o erro só vai para o log. Por isso, depois de todo deploy, confira `python -m scripts.migrate pendentes` → "nenhuma".
 
 ---
@@ -244,6 +250,8 @@ O MSW simula todas as chamadas: rota sem handler é erro de teste. Use os helper
 - **Frontend:**
   - telas em `pages/`, partes de módulo em `features/<modulo>/`, chamadas em `api/<modulo>.ts` com React Query;
   - use os componentes existentes: `Button` com `loading`, `StatusPill`, `Pagination`, `PageHeader`, `ErrorState`;
+  - o menu é por área, uma aberta por vez (`components/layout/navigation.ts`); as ações ficam no botão "Novo" e na busca (Ctrl+K);
+  - consulta que alimenta lista ou seletor sem aviso próprio de erro leva `meta: { avisarFalha: true }`: o `AvisoDeFalha` avisa no topo da tela;
   - nomes de unidade e revenda em CAIXA ALTA na exibição (`upper()`).
 - **Textos:** em português, curtos e claros. Erros dizem o que fazer ("Cadastre o e-mail desta conta primeiro.").
 - **Segurança:**
@@ -262,5 +270,6 @@ O MSW simula todas as chamadas: rota sem handler é erro de teste. Use os helper
   4. fazer um termo de teste.
   
   A chave e o segredo ficam com o responsável.
+- **Agente das máquinas** (programas instalados, instalação à distância, acesso remoto): recomendação em `docs/superpowers/specs/2026-12-24-agente-das-maquinas.md`, à espera de aprovação. Por enquanto, a ficha do equipamento abre o AnyDesk pelo número cadastrado (`BotaoAnydesk`).
 - **Fora de escopo até agora** (cartão "Patrimônio – Ajustes e melhorias" no Trello): gestão de telefonia (MDM), envio de termo por WhatsApp, travar o equipamento até a assinatura, restrição de visão por unidade, revisão periódica de acessos pelo superior.
 - O histórico das decisões de cada entrega está em `docs/superpowers/specs/` (desenho) e `docs/superpowers/plans/` (plano). Leia o da área que for mexer.
