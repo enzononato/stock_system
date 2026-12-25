@@ -96,12 +96,13 @@ describe('Sites (/sites)', () => {
     await waitFor(() => expect(screen.queryByText('Vendas')).not.toBeInTheDocument())
   })
 
-  it('o Técnico acompanha, mas não altera; o Jovem Aprendiz não abre', async () => {
+  it('o Técnico adiciona e edita, mas não remove; o Jovem Aprendiz não abre', async () => {
     role = 'Técnico'
     const { unmount } = montar()
     expect(await screen.findByText('Vendas')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Adicionar site' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Editar Vendas' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Adicionar site' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Editar Vendas' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remover Vendas' })).not.toBeInTheDocument()
     unmount()
     role = 'Jovem Aprendiz'
     montar()

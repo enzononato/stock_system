@@ -1,7 +1,8 @@
 """Sites acompanhados: no ar, instáveis ou fora.
 
 - GET    /api/sites       situação e últimas 24 horas (Gestor e Técnico)
-- POST   /api/sites, PUT e DELETE /api/sites/{id}  cadastro (Gestor)
+- POST   /api/sites, PUT /api/sites/{id}  cadastro (Gestor e Técnico)
+- DELETE /api/sites/{id}  remove com o histórico (Gestor)
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -29,7 +30,7 @@ def listar_sites(_: CurrentUser = Depends(gestor_or_tecnico), db: SiteDBManager 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def criar_site(
     body: SiteDados,
-    _: CurrentUser = Depends(gestor_only),
+    _: CurrentUser = Depends(gestor_or_tecnico),
     db: SiteDBManager = Depends(get_site_db),
     ctx: AuditContext = Depends(get_audit_context),
 ) -> dict:
@@ -43,7 +44,7 @@ def criar_site(
 def atualizar_site(
     site_id: int,
     body: SiteDados,
-    _: CurrentUser = Depends(gestor_only),
+    _: CurrentUser = Depends(gestor_or_tecnico),
     db: SiteDBManager = Depends(get_site_db),
     ctx: AuditContext = Depends(get_audit_context),
 ):

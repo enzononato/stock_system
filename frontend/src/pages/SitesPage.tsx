@@ -50,7 +50,7 @@ export default function SitesPage() {
     setFormAberto(true)
   }
 
-  const botaoNovo = gestor && (
+  const botaoNovo = (
     <Button onClick={() => abrir(null)}>
       <Plus aria-hidden="true" />
       Adicionar site
@@ -72,11 +72,7 @@ export default function SitesPage() {
       ) : sites.length === 0 ? (
         <EmptyState
           title="Nenhum site acompanhado ainda"
-          description={
-            gestor
-              ? 'Adicione os sites que a empresa usa todo dia: o do ERP, o de vendas, o do banco, o da operadora.'
-              : 'Peça ao Gestor para adicionar os sites que a empresa usa todo dia.'
-          }
+          description="Adicione os sites que a empresa usa todo dia: o do ERP, o de vendas, o do banco, o da operadora."
           action={botaoNovo}
         />
       ) : (
@@ -95,7 +91,7 @@ export default function SitesPage() {
               <LinhaSite
                 key={site.id}
                 site={site}
-                aoEditar={gestor ? () => abrir(site) : undefined}
+                aoEditar={() => abrir(site)}
                 aoApagar={gestor ? () => setApagando(site) : undefined}
               />
             ))}
@@ -131,7 +127,7 @@ export default function SitesPage() {
   )
 }
 
-function LinhaSite({ site, aoEditar, aoApagar }: { site: Site; aoEditar?: () => void; aoApagar?: () => void }) {
+function LinhaSite({ site, aoEditar, aoApagar }: { site: Site; aoEditar: () => void; aoApagar?: () => void }) {
   const { texto, tom } = SITUACOES_SITE[site.situacao]
   return (
     <li className="grid items-center gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_auto]">
@@ -165,16 +161,16 @@ function LinhaSite({ site, aoEditar, aoApagar }: { site: Site; aoEditar?: () => 
             <dd className="num font-semibold">{site.tempo_ms === null ? '—' : `${site.tempo_ms} ms`}</dd>
           </div>
         </dl>
-        {aoEditar && aoApagar && (
-          <div className="flex">
-            <Button size="sm" variant="ghost" className="size-8 p-0" aria-label={`Editar ${site.nome}`} title="Editar" onClick={aoEditar}>
-              <Pencil size={14} aria-hidden="true" />
-            </Button>
+        <div className="flex">
+          <Button size="sm" variant="ghost" className="size-8 p-0" aria-label={`Editar ${site.nome}`} title="Editar" onClick={aoEditar}>
+            <Pencil size={14} aria-hidden="true" />
+          </Button>
+          {aoApagar && (
             <Button size="sm" variant="ghost" className="size-8 p-0" aria-label={`Remover ${site.nome}`} title="Remover" onClick={aoApagar}>
               <Trash2 size={14} aria-hidden="true" />
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </li>
   )

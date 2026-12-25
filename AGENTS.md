@@ -145,7 +145,7 @@ Detalhes que importam:
   - Gestor e Técnico trocam o nome de uma câmera para todos (`PUT /api/cameras/nomes/{id}`, tabela `camera_nomes`). O nome da ponte continua guardado nela e volta quando o nome trocado é apagado.
   - O frontend toca o vídeo com Media Source Extensions (`features/cameras/mse.ts`) e só transmite as câmeras do grupo aberto que estão na tela. Tudo começa mudo; só a câmera ampliada tem o botão de som (aparece desativado quando a câmera não envia áudio).
 
-- `sites` (`/api/sites`, `pages/SitesPage.tsx`, `features/sites/`): sites da empresa visitados pelo próprio backend a cada minuto (job `visitar_sites`), com situação e histórico de 24 horas. Não diz quais sites as pessoas acessam: isso depende do registro do firewall.
+- `sites` (`/api/sites`, `pages/SitesPage.tsx`, `features/sites/`): sites da empresa visitados pelo próprio backend a cada minuto (job `visitar_sites`), com situação e histórico de 24 horas. Gestor e Técnico cadastram e editam; só o Gestor remove, porque o histórico vai junto. Não diz quais sites as pessoas acessam: isso depende do registro do firewall.
 - `zabbix` (`/api/zabbix`, `services/zabbix.py`, `pages/MonitoramentoPage.tsx`, `features/monitoramento/`): rede, servidores e falhas lidos do Zabbix (conferido com a versão 8.0), só para Gestor e Técnico.
   - **Só leitura:** o serviço chama apenas métodos `*.get`, com cache de 30 s, e nada do Zabbix é gravado no banco. O token nunca sai do servidor. Sem `ZABBIX_URL` e `ZABBIX_TOKEN`, a tela avisa que não está configurada e o resto do painel segue normal.
   - O tipo e o local de cada equipamento vêm do grupo dele no Zabbix (`PCs/JUAZEIRO` → tipo "PCs", local "JUAZEIRO"). Equipamento novo aparece sozinho, desde que esteja num grupo assim.

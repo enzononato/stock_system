@@ -45,12 +45,14 @@ def _visita(executar_sql, site_id, minutos, ok=True, ms=100):
     )
 
 
-def test_cadastro_so_do_gestor_e_leitura_da_ti(client_gestor, client_tecnico, client_aprendiz):
+def test_ti_cadastra_e_so_o_gestor_remove(client_gestor, client_tecnico, client_aprendiz):
     dados = {"nome": "Portal", "url": "portal.teste"}
-    assert client_tecnico.post("/api/sites", json=dados).status_code == 403
     assert client_aprendiz.get("/api/sites").status_code == 403
-    ident = _criar(client_gestor, url="portal.teste")
-    assert client_tecnico.put(f"/api/sites/{ident}", json=dados).status_code == 403
+    assert client_aprendiz.post("/api/sites", json=dados).status_code == 403
+    ident = _criar(client_tecnico, url="portal.teste")
+    assert client_aprendiz.put(f"/api/sites/{ident}", json=dados).status_code == 403
+    assert client_tecnico.put(f"/api/sites/{ident}", json=dados).status_code == 204
+    # Remover apaga o histórico junto.
     assert client_tecnico.delete(f"/api/sites/{ident}").status_code == 403
     site = _site(client_tecnico, ident)
     assert site["url"] == "https://portal.teste"
