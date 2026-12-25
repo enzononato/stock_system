@@ -28,12 +28,15 @@ function formatarValor(v: unknown): string {
   return String(v)
 }
 
-/** "campo: antes → depois" para cada chave presente em `antes` ou `depois` (o backend só envia as alteradas). */
+/** "campo: antes → depois" para cada chave presente em `antes` ou `depois`; sem as que ficaram iguais (num cadastro, os campos vazios). */
 function resumo(e: AuditEntry): string[] {
   const antes = e.antes ?? {}
   const depois = e.depois ?? {}
   const campos = [...new Set([...Object.keys(antes), ...Object.keys(depois)])]
-  return campos.map((c) => `${c}: ${formatarValor(antes[c])} → ${formatarValor(depois[c])}`)
+  return campos
+    .map((c) => ({ c, de: formatarValor(antes[c]), para: formatarValor(depois[c]) }))
+    .filter(({ de, para }) => de !== para)
+    .map(({ c, de, para }) => `${c}: ${de} → ${para}`)
 }
 
 const filtroClass =

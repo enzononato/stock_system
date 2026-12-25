@@ -28,7 +28,7 @@ const criacao: AuditEntry = {
   entidade_id: null,
   acao: 'criar',
   antes: null,
-  depois: { cpf: '***.456.789-**', ativo: true },
+  depois: { cpf: '***.456.789-**', ativo: true, email: null },
 }
 
 function mockAudit(items: AuditEntry[] = [statusEntry, criacao], total = items.length) {
@@ -59,6 +59,7 @@ describe('AuditPage', () => {
 
     expect(await screen.findByText('cpf: — → ***.456.789-**')).toBeInTheDocument()
     expect(screen.getByText('ativo: — → sim')).toBeInTheDocument()
+    expect(screen.queryByText(/— → —/)).not.toBeInTheDocument()
     expect(screen.getByText('colaborador')).toBeInTheDocument()
   })
 
