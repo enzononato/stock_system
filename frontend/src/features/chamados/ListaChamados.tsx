@@ -32,7 +32,7 @@ export function ListaChamados({ chamados }: { chamados: ChamadoResumo[] }) {
               <span className="text-body-sm text-muted-foreground">
                 {c.responsavel ? `com ${c.responsavel}` : c.encerrado_em ? '' : 'sem responsável'}
               </span>
-              <time dateTime={c.aberto_em} title={formatDateTime(c.aberto_em)} className="num min-w-20 text-right text-body-sm text-muted-foreground">
+              <time dateTime={c.aberto_em} title={formatDateTime(c.aberto_em)} className="num text-body-sm sm:min-w-20 sm:text-right text-muted-foreground">
                 {haQuanto(c.aberto_em)}
               </time>
             </div>
