@@ -10,6 +10,7 @@ import {
   type Camera,
   type TelaCameras,
 } from '@/api/cameras'
+import { getResumoZabbix } from '@/api/zabbix'
 import { PageHeader } from '@/components/layout/PageHeader'
 import {
   AlertDialog,
@@ -31,9 +32,10 @@ import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { QuadroCamera } from '@/features/cameras/QuadroCamera'
 import { RenomearCameraDialog } from '@/features/cameras/RenomearCameraDialog'
-import { CamerasNaRede } from '@/features/cameras/CamerasNaRede'
+import { ColunaCamerasNaRede } from '@/features/cameras/ColunaCamerasNaRede'
 import { SeletorCameras, TIPO_ARRASTO } from '@/features/cameras/SeletorCameras'
 import { DIVISOES, MAX_CAMERAS, colocarNoQuadro, colunas, divisaoAutomatica, linhas, paginas, type Divisao } from '@/features/cameras/layout'
+import { CHAVE_RESUMO } from '@/features/monitoramento/monitoramento'
 import { getErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 
@@ -64,6 +66,14 @@ export default function CamerasPage() {
 
   const consulta = useQuery({ queryKey: ['cameras'], queryFn: listarCameras, staleTime: 5 * 60_000 })
   const consultaTelas = useQuery({ queryKey: ['cameras', 'telas'], queryFn: listarTelas })
+  // Sem o vídeo, o Zabbix ainda diz quais câmeras respondem na rede.
+  const consultaRede = useQuery({
+    queryKey: CHAVE_RESUMO,
+    queryFn: getResumoZabbix,
+    enabled: consulta.isError && !porteiro,
+    retry: false,
+  })
+  const naRede = consultaRede.data?.equipamentos.filter((e) => e.tipo === 'Cameras') ?? []
   const cameras = useMemo(() => consulta.data ?? [], [consulta.data])
   const telas = useMemo(() => consultaTelas.data ?? [], [consultaTelas.data])
   const porId = useMemo(() => new Map(cameras.map((c) => [c.id, c])), [cameras])
@@ -127,8 +137,10 @@ export default function CamerasPage() {
   const passarCamera = useCallback(
     (passo: 1 | -1) =>
       setSozinhaId((atual) => {
-        const i = atual ? selecionadas.indexOf(atual) : -1
-        if (i < 0) return atual
+        if (!atual) return atual
+        // Aberta pela lista sem estar na tela (-1): a próxima é a primeira da tela.
+        const i = selecionadas.indexOf(atual)
+        if (i < 0) return selecionadas[passo > 0 ? 0 : selecionadas.length - 1] ?? atual
         return selecionadas[(i + passo + selecionadas.length) % selecionadas.length]
       }),
     [selecionadas]
@@ -197,15 +209,19 @@ export default function CamerasPage() {
 
       {consulta.isLoading && <LoadingState />}
       {consulta.isError && (
-        <>
+        <div className={cn('grid items-start gap-4', naRede.length > 0 && 'lg:grid-cols-[16rem_minmax(0,1fr)]')}>
+          {naRede.length > 0 && (
+            <aside className="surface-panel flex max-h-[75vh] flex-col p-3" aria-label="Câmeras na rede">
+              <ColunaCamerasNaRede cameras={naRede} />
+            </aside>
+          )}
           <ErrorState
             error={consulta.error}
             title="O vídeo das câmeras não está disponível"
             onRetry={() => consulta.refetch()}
-            className="py-8"
+            className="min-h-[50vh]"
           />
-          {!porteiro && <CamerasNaRede />}
-        </>
+        </div>
       )}
       {consulta.isSuccess && cameras.length === 0 && (
         <EmptyState
@@ -226,6 +242,7 @@ export default function CamerasPage() {
                 cameras={cameras}
                 selecionadas={selecionadas}
                 aoMudar={mudarSelecao}
+                aoExpandir={(c) => setSozinhaId(c.id)}
                 aoRenomear={porteiro ? undefined : setRenomeando}
               />
             </aside>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Search } from 'lucide-react'
+import { Maximize2, Pencil, Search } from 'lucide-react'
 import type { Camera } from '@/api/cameras'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -13,16 +13,21 @@ interface SeletorCamerasProps {
   cameras: Camera[]
   selecionadas: string[]
   aoMudar: (ids: string[]) => void
+  /** Abre a câmera sozinha, grande, mesmo que ela não esteja na tela. */
+  aoExpandir: (camera: Camera) => void
   /** Sem ela, a pessoa não renomeia câmeras (Agente de portaria). */
   aoRenomear?: (camera: Camera) => void
 }
+
+const classeBotao =
+  'shrink-0 rounded-sm p-1 text-muted-foreground hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
 /** Lista das câmeras por cidade, com busca, para marcar as que entram na tela (até 32). */
-export function SeletorCameras({ cameras, selecionadas, aoMudar, aoRenomear }: SeletorCamerasProps) {
+export function SeletorCameras({ cameras, selecionadas, aoMudar, aoExpandir, aoRenomear }: SeletorCamerasProps) {
   const [busca, setBusca] = useState('')
   const marcadas = useMemo(() => new Set(selecionadas), [selecionadas])
   const cheia = selecionadas.length >= MAX_CAMERAS
@@ -112,13 +117,22 @@ export function SeletorCameras({ cameras, selecionadas, aoMudar, aoRenomear }: S
                     <label htmlFor={id} title={camera.nome} className="min-w-0 flex-1 cursor-pointer truncate text-sm text-foreground">
                       {camera.nome}
                     </label>
+                    <button
+                      type="button"
+                      onClick={() => aoExpandir(camera)}
+                      aria-label={`Abrir ${camera.nome}`}
+                      title="Expandir"
+                      className={classeBotao}
+                    >
+                      <Maximize2 className="size-3.5" aria-hidden="true" />
+                    </button>
                     {aoRenomear && (
                       <button
                         type="button"
                         onClick={() => aoRenomear(camera)}
                         aria-label={`Renomear ${camera.nome}`}
                         title="Renomear"
-                        className="shrink-0 rounded-sm p-1 text-muted-foreground opacity-60 hover:bg-surface-alt hover:text-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className={classeBotao}
                       >
                         <Pencil className="size-3.5" aria-hidden="true" />
                       </button>

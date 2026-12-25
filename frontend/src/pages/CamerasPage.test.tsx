@@ -288,6 +288,15 @@ describe('Central de câmeras (/cameras)', () => {
     expect(grade.children).toHaveLength(32)
   })
 
+  it('a lista da esquerda expande qualquer câmera, mesmo fora da tela', async () => {
+    renderRota()
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir G1C02' }))
+    expect(screen.getByTestId('quadro-cam_10_0_5_133_hd')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'G1C02' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar à grade' }))
+    expect(within(screen.getByRole('list', { name: 'Grade de câmeras' })).queryByText('G1C02')).not.toBeInTheDocument()
+  })
+
   it('com a câmera aberta, passa para a próxima e para a anterior', async () => {
     renderRota()
     fireEvent.click(await screen.findByTestId('quadro-cam_10_0_5_9'))
@@ -367,8 +376,8 @@ describe('Central de câmeras (/cameras)', () => {
     renderRota()
     expect(await screen.findByText(/computador das câmeras/)).toBeInTheDocument()
     // Sem o vídeo, ainda dá para saber quais câmeras respondem na rede.
-    const rede = await screen.findByRole('region', { name: 'Câmeras na rede' })
-    expect(within(rede).getByText('1 de 2 respondendo')).toBeInTheDocument()
+    const rede = await screen.findByRole('complementary', { name: 'Câmeras na rede' })
+    expect(within(rede).getByText('1 de 2 respondendo na rede')).toBeInTheDocument()
     expect(within(rede).getByText('CAM-PATIO')).toBeInTheDocument()
   })
 

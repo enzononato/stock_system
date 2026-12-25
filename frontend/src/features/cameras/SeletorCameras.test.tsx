@@ -10,7 +10,7 @@ const cameras = [
 
 function Tela() {
   const [ids, setIds] = useState<string[]>([])
-  return <SeletorCameras cameras={cameras} selecionadas={ids} aoMudar={setIds} />
+  return <SeletorCameras cameras={cameras} selecionadas={ids} aoMudar={setIds} aoExpandir={() => {}} />
 }
 
 describe('SeletorCameras', () => {
