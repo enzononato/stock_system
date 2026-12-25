@@ -44,6 +44,8 @@ import ManutencoesPage from '@/pages/ManutencoesPage'
 import CamerasPage from '@/pages/CamerasPage'
 import MonitoramentoPage from '@/pages/MonitoramentoPage'
 import SitesPage from '@/pages/SitesPage'
+import ChamadosPage from '@/pages/ChamadosPage'
+import ChamadoDetailPage from '@/pages/ChamadoDetailPage'
 import { ToastContainer } from '@/components/ui/toast'
 
 /**
@@ -194,6 +196,22 @@ export default function App() {
             element={
               <RequireRole roles={['Gestor', 'Técnico']}>
                 <EtiquetasPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="chamados"
+            element={
+              <RequireRole roles={['Gestor', 'Técnico']}>
+                <ChamadosPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="chamados/:id"
+            element={
+              <RequireRole roles={['Gestor', 'Técnico']}>
+                <ChamadoDetailPage />
               </RequireRole>
             }
           />

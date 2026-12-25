@@ -16,6 +16,7 @@ import {
   History,
   KeyRound,
   LayoutDashboard,
+  LifeBuoy,
   MapPin,
   Monitor,
   MonitorCheck,
@@ -62,6 +63,11 @@ export const navGroups: NavGroup[] = [
     title: 'Painel',
     icon: LayoutDashboard,
     items: [{ to: '/', label: 'Painel', icon: LayoutDashboard, busca: 'dashboard início resumo' }],
+  },
+  {
+    title: 'Chamados',
+    icon: LifeBuoy,
+    items: [{ to: '/chamados', label: 'Chamados', icon: LifeBuoy, roles: TI, busca: 'suporte ajuda problema atendimento ticket helpdesk' }],
   },
   {
     title: 'Monitoramento',
@@ -126,6 +132,7 @@ export const navGroups: NavGroup[] = [
 
 /** O que se faz (não onde se está): botão "Novo" do topo e busca. */
 export const acoes: NavItem[] = [
+  { to: '/chamados?novo=1', label: 'Abrir chamado', icon: LifeBuoy, roles: TI, busca: 'suporte problema ajuda' },
   { to: '/register', label: 'Cadastrar equipamento', icon: Plus, roles: TI, busca: 'novo ativo' },
   { to: '/register/coletor', label: 'Cadastrar esta máquina', icon: MonitorCheck, roles: TI, busca: 'coletor' },
   { to: '/loan', label: 'Emprestar equipamento', icon: HandHelping, roles: TI, busca: 'entregar' },
