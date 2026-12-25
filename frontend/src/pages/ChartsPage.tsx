@@ -309,7 +309,6 @@ export default function ChartsPage() {
   return (
     <div className="page-container-dense space-y-6">
       <PageHeader
-        eyebrow="Inteligência de Operações · Análise Comparativa"
         title="Indicadores Operacionais"
         description="Movimentação patrimonial comparativa por período, filial e tipo de operação."
       />
@@ -317,7 +316,7 @@ export default function ChartsPage() {
       {/* Barra de filtro */}
       <div className="rounded-md border border-border bg-surface p-5">
         <div className="grid grid-cols-1 gap-4 sm:flex sm:flex-wrap sm:items-end">
-          <span className="text-caption font-semibold uppercase tracking-wider text-brand-text self-end pb-1">
+          <span className="text-body font-semibold text-foreground self-end pb-1">
             Período
           </span>
 
@@ -396,7 +395,7 @@ export default function ChartsPage() {
           { label: 'Cadastros no mês', value: totalCadastros, symbol: '+' },
         ].map((stat) => (
           <div key={stat.label} className="rounded-md bg-brand-soft p-4">
-            <span className="text-caption font-semibold uppercase tracking-wider text-brand-soft-foreground block">
+            <span className="text-caption font-semibold text-brand-soft-foreground block">
               {stat.label}
             </span>
             <div className="flex items-baseline gap-2 mt-2">

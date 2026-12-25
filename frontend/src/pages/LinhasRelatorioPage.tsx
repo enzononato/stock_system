@@ -58,7 +58,6 @@ export default function LinhasRelatorioPage() {
       </Link>
 
       <PageHeader
-        eyebrow="Telefonia"
         title="Custo mensal de linhas"
         description="Somente linhas ativas, somadas por unidade."
         actions={

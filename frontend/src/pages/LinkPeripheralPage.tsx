@@ -57,7 +57,7 @@ function PeripheralCard({
         <span className="text-body-sm font-medium text-foreground truncate">
           {peripheral.tipo} — {peripheral.brand || '—'} {peripheral.model || ''}
         </span>
-        <span className="text-[11px] text-muted-foreground font-mono">
+        <span className="text-xs text-muted-foreground font-mono">
           S/N: {peripheral.identificador || '—'}
         </span>
       </div>
@@ -191,18 +191,16 @@ export default function LinkPeripheralPage() {
   const selectedItem = selectableItems.find((i) => String(i.id) === selectedItemId)
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
+    <div className="space-y-6 max-w-6xl">
       {/* Cabeçalho */}
       <PageHeader
-        eyebrow="Ativos de Suporte"
-        eyebrowDetail="Vínculo de Periféricos"
         title="Vincular Periféricos"
         description="Associe periféricos a equipamentos como desktops, notebooks, switches e impressoras."
       />
 
       {/* Seletor de equipamento */}
       <div className="rounded-md border border-border bg-surface p-5 space-y-3">
-        <Label className="text-caption font-semibold uppercase tracking-wider text-brand-text">
+        <Label className="text-body font-semibold text-foreground">
           Selecione o Equipamento Principal
         </Label>
         <div className="max-w-xl">

@@ -5,6 +5,7 @@ import Sidebar from './Sidebar'
 import TopBar from './TopBar'
 import { CommandPalette } from './CommandPalette'
 import { PAPEL_PORTARIA, ROTAS_PORTARIA } from './navigation'
+import { FalhaDeTela } from './FalhaDeTela'
 import { Button } from '@/components/ui/button'
 import { Loader2, X } from 'lucide-react'
 
@@ -32,6 +33,12 @@ export default function AppLayout() {
       focoAnteriorRef.current?.focus()
     }
   }, [mobileNavOpen])
+
+  // Quem rola é o <main>, não a janela: ao trocar de tela, ela abre do começo.
+  const conteudoRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    conteudoRef.current?.scrollTo?.(0, 0)
+  }, [location.pathname])
 
   // 1ª forma de fechar a gaveta: navegar para outra tela.
   useEffect(() => {
@@ -61,7 +68,7 @@ export default function AppLayout() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
+      <div className="flex h-dvh items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           <p className="text-body-sm text-muted-foreground">Carregando sistema...</p>
@@ -78,7 +85,7 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="flex h-screen bg-background text-foreground overflow-hidden font-sans">
+    <div className="flex h-dvh bg-background text-foreground overflow-hidden font-sans">
       {/* Sidebar fixa — só a partir de `lg` */}
       <Sidebar className="hidden lg:flex" />
 
@@ -110,7 +117,7 @@ export default function AppLayout() {
               ref={fecharMenuRef}
               onClick={() => setMobileNavOpen(false)}
               aria-label="Fechar menu"
-              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+              className="absolute right-2 top-2 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground"
             >
               <X size={18} />
             </Button>
@@ -123,9 +130,11 @@ export default function AppLayout() {
           onOpenMobileNav={abrirGaveta}
           onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         />
-        <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main ref={conteudoRef} className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8">
           <div className="page-container-dense">
-            <Outlet />
+            <FalhaDeTela key={location.pathname}>
+              <Outlet />
+            </FalhaDeTela>
           </div>
         </main>
       </div>

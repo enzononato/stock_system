@@ -46,7 +46,7 @@ interface ItemDetailsModalProps {
 function ReadOnlyField({ label, value, mono }: { label: string; value?: string | null; mono?: boolean }) {
   return (
     <div className="min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className={`text-sm font-medium text-foreground mt-0.5 ${mono ? 'font-mono' : ''}`}>{value || '—'}</p>
     </div>
   )
@@ -74,7 +74,7 @@ function EditableField({
 }) {
   return (
     <div className="min-w-0 flex flex-col gap-1">
-      <Label htmlFor={id} className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
         {label}
       </Label>
       <Input
@@ -127,7 +127,7 @@ function ContextCard({
         <Icon className="size-4" aria-hidden />
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-soft-foreground">{label}</p>
+        <p className="text-xs font-medium text-brand-soft-foreground">{label}</p>
         <p className={`text-xs font-medium text-brand-soft-foreground truncate ${mono ? 'font-mono' : ''}`}>{value}</p>
       </div>
     </div>
@@ -310,7 +310,7 @@ export function ItemDetailsModal({ item, onClose }: ItemDetailsModalProps) {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/50 animate-fade-in select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/50 animate-fade-in">
       <div className="relative w-full max-w-2xl max-h-[85vh] flex flex-col surface-panel shadow-overlay overflow-hidden">
         {/* Cabeçalho */}
         <div className="flex items-start justify-between px-5 py-4 border-b border-border shrink-0">
@@ -542,7 +542,7 @@ export function ItemDetailsModal({ item, onClose }: ItemDetailsModalProps) {
                           {p.tipo}: {p.brand} {p.model}
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 bg-surface text-brand-text rounded-full shrink-0">
+                      <span className="text-xs font-mono font-semibold px-1.5 py-0.5 bg-surface text-brand-text rounded-full shrink-0">
                         #{p.id}
                       </span>
                     </div>

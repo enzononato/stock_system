@@ -9,25 +9,6 @@ describe('PageHeader', () => {
     expect(titulo).toBeInTheDocument()
   })
 
-  it('renderiza o eyebrow quando informado', () => {
-    render(<PageHeader title="Título" eyebrow="Auditoria e Rastreabilidade" />)
-    expect(screen.getByText('Auditoria e Rastreabilidade')).toBeInTheDocument()
-  })
-
-  it('não renderiza a linha de eyebrow quando não informado', () => {
-    const { container } = render(<PageHeader title="Título" />)
-    expect(container.querySelector('.text-caption')).not.toBeInTheDocument()
-  })
-
-  it('renderiza o separador "•" e o eyebrowDetail somente quando eyebrowDetail é informado', () => {
-    const { rerender } = render(<PageHeader title="Título" eyebrow="Inventário" />)
-    expect(screen.queryByText('•')).not.toBeInTheDocument()
-
-    rerender(<PageHeader title="Título" eyebrow="Inventário" eyebrowDetail="Data Grid Operacional" />)
-    expect(screen.getByText('•')).toBeInTheDocument()
-    expect(screen.getByText('Data Grid Operacional')).toBeInTheDocument()
-  })
-
   it('renderiza a descrição quando informada', () => {
     render(<PageHeader title="Título" description="Descrição de teste da tela." />)
     expect(screen.getByText('Descrição de teste da tela.')).toBeInTheDocument()

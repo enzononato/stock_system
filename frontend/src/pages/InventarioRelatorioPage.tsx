@@ -163,10 +163,8 @@ export default function InventarioRelatorioPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Inventário"
-        eyebrowDetail={upper(inventario.unidade_nome)}
         title={`Inventário #${inventario.id}`}
-        description="Resultado da contagem física da unidade."
+        description={`Resultado da contagem física em ${upper(inventario.unidade_nome)}.`}
         actions={
           <>
             <Button variant="outline" loading={exportando === 'xlsx'} onClick={() => exportar('xlsx')}>

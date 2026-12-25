@@ -286,7 +286,7 @@ function SenhaEtapa({ aviso, username, password, onUsername, onPassword, onEntra
             required
           />
         </div>
-        <p id="email-dica" className="text-[11px] text-muted-foreground leading-relaxed">
+        <p id="email-dica" className="text-xs text-muted-foreground leading-relaxed">
           Primeiro acesso depois da mudança? Entre uma vez com o seu usuário antigo.
         </p>
       </div>

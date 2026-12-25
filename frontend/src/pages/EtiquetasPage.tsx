@@ -182,8 +182,6 @@ export default function EtiquetasPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Inventário"
-        eyebrowDetail="Etiquetas com QR code"
         title="Etiquetas"
         description="Selecione os equipamentos e imprima etiquetas com QR code em folha A4. O QR abre o equipamento no sistema."
       />

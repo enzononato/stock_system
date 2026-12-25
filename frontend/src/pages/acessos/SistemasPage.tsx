@@ -40,7 +40,6 @@ export default function SistemasPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Acessos"
         title="Sistemas"
         description="Catálogo de sistemas usados nos pacotes por função e na ficha de acessos."
         actions={

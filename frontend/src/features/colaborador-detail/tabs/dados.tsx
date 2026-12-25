@@ -36,7 +36,7 @@ function DadosTab({ colaborador: c }: { colaborador: Colaborador }) {
     <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
       {linhas.map((l) => (
         <div key={l.label} className="min-w-0">
-          <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{l.label}</dt>
+          <dt className="text-xs font-medium text-muted-foreground">{l.label}</dt>
           <dd className="mt-0.5 break-words text-sm font-medium text-foreground">{l.value}</dd>
         </div>
       ))}

@@ -72,10 +72,10 @@ export default function ColaboradorDetailPage() {
   const unidade = upper(colaborador.unidade_nome ?? colaborador.unidade_rh)
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       {voltar}
 
-      <header className="space-y-1 border-b border-border pb-4">
+      <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill status={situacao?.label ?? colaborador.situacao} tone={situacao?.tone ?? 'neutral'} />
           {unidade && <span className="text-caption font-medium text-muted-foreground">{unidade}</span>}

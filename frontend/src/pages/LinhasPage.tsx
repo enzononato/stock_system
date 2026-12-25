@@ -104,7 +104,6 @@ export default function LinhasPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Telefonia"
         title="Linhas telefônicas"
         description="Linhas com operadora, plano, custo mensal e vínculo a aparelho e colaborador. Trocas e mudanças de status ficam no histórico."
         actions={

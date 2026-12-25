@@ -20,7 +20,7 @@ export function QuadroFiltro({ texto, total, ativo, onClick }: QuadroFiltroProps
       )}
     >
       <span className="text-caption text-muted-foreground">{texto}</span>
-      <span className="num font-mono text-heading-lg font-semibold tracking-tight text-foreground">{total}</span>
+      <span className="num text-heading-lg font-semibold tracking-tight text-foreground">{total}</span>
     </button>
   )
 }

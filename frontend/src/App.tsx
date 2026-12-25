@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import AppLayout from '@/components/layout/AppLayout'
 import { RestrictedAccess } from '@/components/layout/RestrictedAccess'
+import { PaginaNaoEncontrada } from '@/components/layout/PaginaNaoEncontrada'
 import LoginPage from '@/pages/LoginPage'
 import EsqueciSenhaPage from '@/pages/EsqueciSenhaPage'
 import RedefinirSenhaPage from '@/pages/RedefinirSenhaPage'
@@ -42,6 +43,7 @@ import AcessoEventoDetailPage from '@/pages/acessos/AcessoEventoDetailPage'
 import ManutencoesPage from '@/pages/ManutencoesPage'
 import CamerasPage from '@/pages/CamerasPage'
 import MonitoramentoPage from '@/pages/MonitoramentoPage'
+import SitesPage from '@/pages/SitesPage'
 import { ToastContainer } from '@/components/ui/toast'
 
 /**
@@ -196,6 +198,14 @@ export default function App() {
             }
           />
           <Route
+            path="sites"
+            element={
+              <RequireRole roles={['Gestor', 'Técnico']}>
+                <SitesPage />
+              </RequireRole>
+            }
+          />
+          <Route
             path="monitoramento"
             element={
               <RequireRole roles={['Gestor', 'Técnico']}>
@@ -328,7 +338,7 @@ export default function App() {
           />
 
           {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<PaginaNaoEncontrada />} />
         </Route>
       </Routes>
 

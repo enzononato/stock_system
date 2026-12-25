@@ -68,8 +68,8 @@ describe('CommandPalette', () => {
     await user.type(screen.getByRole('textbox', { name: 'Buscar uma tela do sistema' }), 'Periféricos')
 
     expect(screen.getByRole('option', { name: /Periféricos/ })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Dashboard/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Estoque/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Painel/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Todos os equipamentos/ })).not.toBeInTheDocument()
   })
 
   it('mostra a mensagem de vazio quando a busca não encontra nenhum destino', async () => {
@@ -78,7 +78,7 @@ describe('CommandPalette', () => {
 
     await user.type(screen.getByRole('textbox', { name: 'Buscar uma tela do sistema' }), 'xyz-inexistente')
 
-    expect(screen.getByText('Nenhum destino encontrado.')).toBeInTheDocument()
+    expect(screen.getByText('Nada encontrado com esse nome.')).toBeInTheDocument()
   })
 
   it('não oferece destino fora do papel do usuário logado', () => {
@@ -88,11 +88,8 @@ describe('CommandPalette', () => {
     usuarioMock.role = 'Técnico'
     render(<Harness initialOpen />)
 
-    // Rótulos iguais aos do menu da origin/FT_STC (ver navigation.ts). O nome
-    // acessível da opção começa pelo título do ícone animado ("Patrimônios
-    // Cadastro"), então a âncora é só no fim do rótulo.
-    expect(screen.getByRole('option', { name: /Cadastro$/ })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /Baixa de Ativos$/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Cadastrar equipamento/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Dar baixa/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Usuários$/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /Unidades$/ })).not.toBeInTheDocument()
   })

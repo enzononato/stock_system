@@ -63,8 +63,6 @@ export default function InventariosPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Inventário"
-        eyebrowDetail="Contagem física por unidade"
         title="Inventários"
         description="Confira os equipamentos de cada unidade lendo o QR das etiquetas, e acompanhe o que falta encontrar."
         actions={

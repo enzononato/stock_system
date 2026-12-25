@@ -183,7 +183,6 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="SISTEMA DE GESTÃO PATRIMONIAL"
         title="Painel"
         description={resumo ? `Atualizado em ${formatDateTime(resumo.gerado_em)}` : undefined}
         actions={
@@ -370,7 +369,7 @@ export default function DashboardPage() {
                   <Icon className="size-4 text-muted-foreground group-hover:text-foreground" />
                   <div>
                     <p className="text-body-sm font-medium text-foreground">{label}</p>
-                    <p className="text-[11px] text-muted-foreground">{description}</p>
+                    <p className="text-xs text-muted-foreground">{description}</p>
                   </div>
                 </div>
                 <ArrowRight className="size-3.5 text-muted-foreground group-hover:text-foreground" />

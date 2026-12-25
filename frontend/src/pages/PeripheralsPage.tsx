@@ -239,11 +239,9 @@ export default function PeripheralsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-7xl">
       {/* Cabeçalho */}
       <PageHeader
-        eyebrow="Inventário Relacional"
-        eyebrowDetail="Master / Detail"
         title="Periféricos e Vínculos"
         description="Gestão de periféricos — mouse, teclado, monitor, headset — com rastreabilidade relacional ao ativo principal."
         actions={
@@ -408,7 +406,7 @@ export default function PeripheralsPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-body-sm">
-              <thead className="bg-brand-soft text-brand-soft-foreground text-caption uppercase tracking-wider">
+              <thead className="bg-surface-alt text-muted-foreground text-caption">
                 <tr>
                   <th className="py-2 px-3 font-semibold">ID</th>
                   <th className="py-2 px-3 font-semibold">Tipo</th>
@@ -491,7 +489,7 @@ export default function PeripheralsPage() {
           {selectedPeripheral ? (
             <>
               <div className="border-b border-border pb-3">
-                <span className="text-caption font-semibold uppercase tracking-wider text-brand-text block">
+                <span className="text-body font-semibold text-foreground block">
                   Ficha do Periférico
                 </span>
                 <p className="text-body-lg font-semibold text-foreground mt-0.5">
@@ -529,7 +527,7 @@ export default function PeripheralsPage() {
               {/* Ações de Gestão */}
               {canManage && (
                 <div className="space-y-3 pt-3 border-t border-border">
-                  <span className="text-caption font-semibold uppercase tracking-wider text-brand-text block">
+                  <span className="text-body font-semibold text-foreground block">
                     Ações de Gestão
                   </span>
 

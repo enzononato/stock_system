@@ -363,23 +363,14 @@ export default function RegisterItemPage({ mode }: Props) {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
-              Inventário
-            </span>
-            <span className="text-muted-foreground">•</span>
-            <span className="text-caption text-foreground font-medium">
-              {mode === 'create' ? 'Novo Cadastro' : 'Edição de Item'}
-            </span>
-            {mode === 'edit' && existingItem?.status && <StatusPill status={existingItem.status} />}
-          </div>
-          <h1 className="text-heading-lg font-semibold tracking-tight text-foreground mt-0.5">
+          <h1 className="text-heading-lg text-foreground">
             {mode === 'create' ? 'Cadastrar Equipamento' : 'Editar Equipamento'}
           </h1>
+          {mode === 'edit' && existingItem?.status && <StatusPill status={existingItem.status} />}
           <p className="text-body-sm text-muted-foreground mt-1">
             {mode === 'create'
               ? 'Registre um novo ativo de TI no estoque patrimonial.'

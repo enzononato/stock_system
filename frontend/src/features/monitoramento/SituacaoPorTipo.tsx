@@ -26,7 +26,7 @@ export function SituacaoPorTipo({ equipamentos, selecionado, onSelect }: Situaca
           >
             <span className="text-caption text-muted-foreground">{tipo}</span>
             <span className="flex items-baseline gap-1.5">
-              <span className="num font-mono text-heading-lg font-semibold tracking-tight text-foreground">{noAr}</span>
+              <span className="num text-heading-lg font-semibold tracking-tight text-foreground">{noAr}</span>
               <span className="text-body-sm text-muted-foreground">de {total} no ar</span>
             </span>
             {alerta && (

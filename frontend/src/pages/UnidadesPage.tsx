@@ -440,8 +440,6 @@ export default function UnidadesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Estrutura Organizacional"
-        eyebrowDetail="Unidades e Revendas"
         title="Unidades"
         description='Dados jurídicos e fiscais das unidades (antigas "revendas") e indicadores por unidade.'
       />
@@ -515,7 +513,7 @@ export default function UnidadesPage() {
             <div className="flex items-center gap-2">
               <Label htmlFor="unidade-cep">CEP</Label>
               {editingId !== null && !form.cep && (
-                <StatusPill status="Não informado" tone="pending" className="text-[10px]" />
+                <StatusPill status="Não informado" tone="pending" className="text-xs" />
               )}
             </div>
             <Input
@@ -621,7 +619,7 @@ export default function UnidadesPage() {
           <div className="rounded-md border border-border bg-surface">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-left text-body-sm">
-                <thead className="bg-brand-soft text-brand-soft-foreground">
+                <thead className="bg-surface-alt text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-4 py-2.5 text-caption font-semibold">Nome</th>
                     <th scope="col" className="px-4 py-2.5 text-caption font-semibold">Razão Social</th>

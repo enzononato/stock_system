@@ -217,11 +217,9 @@ export default function HistoryPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-7xl">
       {/* Cabeçalho */}
       <PageHeader
-        eyebrow="Auditoria e Rastreabilidade"
-        eyebrowDetail="Linha Temporal"
         title="Histórico de Operações"
         description="Registro cronológico e imutável de todas as ações realizadas no sistema patrimonial."
         actions={
@@ -262,7 +260,7 @@ export default function HistoryPage() {
         {/* Painel de Filtros */}
         <div className="rounded-md border border-border bg-surface p-5 space-y-5">
           <div className="border-b border-border pb-2.5">
-            <span className="text-caption font-semibold uppercase tracking-wider text-brand-text">
+            <span className="text-body font-semibold text-foreground">
               Filtros de Consulta
             </span>
           </div>
@@ -283,7 +281,7 @@ export default function HistoryPage() {
 
           {/* Sumário de Página */}
           <div className="space-y-2 pt-2 border-t border-border">
-            <span className="text-caption font-semibold uppercase tracking-wider text-brand-text block">
+            <span className="text-body font-semibold text-foreground block">
               Sumário — Página Atual
             </span>
             <div className="grid grid-cols-2 gap-2">
@@ -319,7 +317,7 @@ export default function HistoryPage() {
         {/* Timeline Editorial */}
         <div className="min-w-0 rounded-md border border-border bg-surface p-5 space-y-1">
           <div className="border-b border-border pb-3 mb-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-caption font-semibold uppercase tracking-wider text-brand-text">
+            <span className="text-body font-semibold text-foreground">
               Linha Temporal — {total} evento{total !== 1 ? 's' : ''} auditados
             </span>
             {history.length > 0 && (
@@ -328,7 +326,7 @@ export default function HistoryPage() {
                 size="sm"
                 variant="ghost"
                 onClick={toggleAll}
-                className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
               >
                 <ChevronsUpDown />
                 {allExpanded ? 'Recolher todos' : 'Expandir todos'}
@@ -416,7 +414,7 @@ export default function HistoryPage() {
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                                className="h-6 px-2 text-xs text-muted-foreground hover:text-destructive"
                                 onClick={() => openReverseConfirm(entry)}
                               >
                                 <RotateCcw />
@@ -445,7 +443,7 @@ export default function HistoryPage() {
                           <div className="px-3 pb-3 pt-1 border-t border-border space-y-2 bg-surface">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-caption pt-1">
                               <div className="p-2 rounded-md bg-brand-soft text-brand-soft-foreground">
-                                <span className="block text-[11px] uppercase tracking-wider">
+                                <span className="block text-xs">
                                   Operador
                                 </span>
                                 <span className="font-medium">
@@ -454,7 +452,7 @@ export default function HistoryPage() {
                               </div>
                               {entry.usuario && (
                                 <div className="p-2 rounded-md bg-brand-soft text-brand-soft-foreground">
-                                  <span className="block text-[11px] uppercase tracking-wider">
+                                  <span className="block text-xs">
                                     Colaborador
                                   </span>
                                   <span className="font-medium">
@@ -464,7 +462,7 @@ export default function HistoryPage() {
                               )}
                               {(entry.tipo || entry.marca) && (
                                 <div className="p-2 rounded-md bg-brand-soft text-brand-soft-foreground">
-                                  <span className="block text-[11px] uppercase tracking-wider">
+                                  <span className="block text-xs">
                                     Equipamento
                                   </span>
                                   <span className="font-medium">
@@ -474,7 +472,7 @@ export default function HistoryPage() {
                               )}
                               {entry.revenda && (
                                 <div className="p-2 rounded-md bg-brand-soft text-brand-soft-foreground">
-                                  <span className="block text-[11px] uppercase tracking-wider">
+                                  <span className="block text-xs">
                                     Revenda
                                   </span>
                                   <span>{upper(entry.revenda)}</span>
@@ -496,7 +494,7 @@ export default function HistoryPage() {
                                     type="button"
                                     size="sm"
                                     variant="outline"
-                                    className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                                    className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
                                     loading={downloadingKey === entry.operacao_anexo}
                                     onClick={(e) => {
                                       e.stopPropagation()
@@ -512,7 +510,7 @@ export default function HistoryPage() {
                                     type="button"
                                     size="sm"
                                     variant="outline"
-                                    className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                                    className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
                                     loading={downloadingKey === entry.termo_assinado_anexo}
                                     onClick={(e) => {
                                       e.stopPropagation()
@@ -528,7 +526,7 @@ export default function HistoryPage() {
                                     type="button"
                                     size="sm"
                                     variant="outline"
-                                    className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground ml-auto"
+                                    className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground ml-auto"
                                     onClick={(e) => {
                                       e.stopPropagation()
                                       openReverseConfirm(entry)

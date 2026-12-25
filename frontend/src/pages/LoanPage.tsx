@@ -246,18 +246,11 @@ export default function LoanPage() {
   const isLastStep = currentStep === STEPS.length - 1
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
+    <div className="space-y-6 max-w-6xl">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
-              Operações de Campo
-            </span>
-            <span className="text-muted-foreground">•</span>
-            <span className="text-caption text-foreground font-medium">Fluxo Guiado</span>
-          </div>
-          <h1 className="text-heading-lg font-semibold tracking-tight text-foreground mt-0.5">
+          <h1 className="text-heading-lg text-foreground">
             Empréstimo de Equipamento
           </h1>
           <p className="text-body-sm text-muted-foreground mt-1">
@@ -642,7 +635,7 @@ export default function LoanPage() {
         {/* Coluna lateral de contexto persistente */}
         <div className="rounded border border-border bg-surface p-5 space-y-4">
           <div className="border-b border-border pb-2.5">
-            <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="text-caption font-semibold text-muted-foreground">
               Contexto do Ativo
             </span>
             <p className="text-body-sm font-semibold text-foreground mt-0.5">
@@ -682,7 +675,7 @@ export default function LoanPage() {
           )}
 
           <div className="pt-3 border-t border-border">
-            <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground block mb-2">
+            <span className="text-caption font-semibold text-muted-foreground block mb-2">
               Regras do Fluxo
             </span>
             <ul className="space-y-1.5 text-caption text-muted-foreground leading-relaxed">
@@ -717,7 +710,7 @@ export default function LoanPage() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-body-sm">
-              <thead className="border-b border-border text-caption uppercase tracking-wider text-muted-foreground">
+              <thead className="border-b border-border text-caption text-muted-foreground">
                 <tr>
                   <th className="py-2 px-3 font-semibold">ID</th>
                   <th className="py-2 px-3 font-semibold">Tipo</th>

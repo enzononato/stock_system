@@ -267,7 +267,7 @@ export default function InventarioLeituraPage() {
 
       {outrasLeituras.length > 0 && (
         <section aria-label="Últimas leituras" className="space-y-2">
-          <h2 className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
+          <h2 className="text-caption font-semibold text-muted-foreground">
             Últimas leituras
           </h2>
           <ul className="surface-panel divide-y divide-border">

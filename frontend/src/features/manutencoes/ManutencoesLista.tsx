@@ -15,15 +15,15 @@ interface Props {
 
 // Em telas estreitas cada linha vira um cartão: as células empilham, com o rótulo vindo de `data-label`.
 const celula =
-  'flex items-start justify-between gap-3 px-3 py-1.5 before:shrink-0 before:text-[10px] before:font-semibold before:uppercase before:tracking-wider before:text-muted-foreground before:content-[attr(data-label)] md:table-cell md:py-3 md:before:hidden'
+  'flex items-start justify-between gap-3 px-3 py-1.5 before:shrink-0 before:text-xs before:font-medium before:text-muted-foreground before:content-[attr(data-label)] md:table-cell md:py-3 md:before:hidden'
 
 /** Tabela de manutenções (cartões em telas estreitas). */
 export function ManutencoesLista({ manutencoes, mostrarEquipamento }: Props) {
   return (
-    <div className="rounded-lg border border-border">
+    <div className="rounded-lg border border-border bg-surface md:overflow-x-auto">
       <table className="block w-full text-sm md:table">
         <thead className="hidden md:table-header-group">
-          <tr className="border-b border-border text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
             <th className="px-3 py-2">Abertura</th>
             {mostrarEquipamento && <th className="px-3 py-2">Equipamento</th>}
             <th className="px-3 py-2">Defeito</th>

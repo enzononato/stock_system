@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '@/lib/theme'
@@ -21,6 +21,10 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }))
 
+function TelaQuebrada(): JSX.Element {
+  throw new Error('quebrou')
+}
+
 function renderLayout(caminho = '/stock') {
   return render(
     <ThemeProvider>
@@ -28,6 +32,9 @@ function renderLayout(caminho = '/stock') {
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="/stock" element={<p>conteúdo</p>} />
+            <Route path="/" element={<p>painel</p>} />
+            <Route path="/peripherals" element={<p>periféricos</p>} />
+            <Route path="/quebrada" element={<TelaQuebrada />} />
             <Route path="/register" element={<p>cadastro</p>} />
             <Route path="/register/coletor" element={<p>coletor</p>} />
           </Route>
@@ -43,21 +50,35 @@ describe('AppLayout', () => {
     liberarLogout()
   })
 
-  it('item ativo da navegação usa o destaque verde-limão', () => {
+  it.each(['/stock', '/register', '/register/coletor'])('em %s o menu mostra "Todos os equipamentos" como a tela atual', (caminho) => {
+    renderLayout(caminho)
+    const menu = within(screen.getByRole('navigation', { name: 'Principal' }))
+    expect(menu.getByRole('link', { name: 'Todos os equipamentos' })).toHaveAttribute('aria-current', 'page')
+    expect(menu.getByRole('link', { name: 'Periféricos' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('abre uma área do menu por vez', async () => {
     renderLayout()
-    expect(screen.getAllByRole('link', { name: 'Estoque' })[0]).toHaveClass('bg-lime', 'text-lime-foreground')
+    await userEvent.click(screen.getByRole('button', { name: 'Movimentações' }))
+    expect(screen.getByRole('link', { name: 'Manutenções' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Periféricos' })).not.toBeInTheDocument()
   })
 
-  it('em /register/coletor só "Cadastrar esta máquina" fica ativo, não "Cadastro"', () => {
-    renderLayout('/register/coletor')
-    expect(screen.getAllByRole('link', { name: 'Cadastrar esta máquina' })[0]).toHaveClass('bg-lime')
-    expect(screen.getAllByRole('link', { name: 'Cadastro' })[0]).not.toHaveClass('bg-lime')
+  it('a tela nova abre do começo, não na altura em que a anterior estava', async () => {
+    renderLayout()
+    const rolar = vi.fn()
+    screen.getByRole('main').scrollTo = rolar
+    await userEvent.click(screen.getByRole('link', { name: 'Periféricos' }))
+    expect(rolar).toHaveBeenCalledWith(0, 0)
   })
 
-  it('em /register "Cadastro" fica ativo', () => {
-    renderLayout('/register')
-    expect(screen.getAllByRole('link', { name: 'Cadastro' })[0]).toHaveClass('bg-lime')
-    expect(screen.getAllByRole('link', { name: 'Cadastrar esta máquina' })[0]).not.toHaveClass('bg-lime')
+  it('erro numa tela mostra um aviso e mantém o menu', async () => {
+    const silencio = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderLayout('/quebrada')
+    expect(screen.getByRole('alert')).toHaveTextContent('Esta tela parou de funcionar')
+    await userEvent.click(screen.getByRole('link', { name: /Gestão de TI/ }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    silencio.mockRestore()
   })
 
   it('gaveta abre como diálogo e fecha pelo botão', () => {

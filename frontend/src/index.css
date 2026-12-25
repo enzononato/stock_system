@@ -3,10 +3,10 @@
 @tailwind utilities;
 
 /*
- * Design System — Patrimônio / Revalle
- * Base neutra (branco, preto, cinzas) com azul #0131CD como cor de marca e
- * verde-limão #B9FC01 como destaque. Contraste, tipografia e densidade
- * continuam sendo a identidade visual.
+ * Design System — Gestão de TI / Revalle
+ * Camadas a partir do azul da marca (#0131CD): fundo, painel e destaque em três
+ * tons que se distinguem, com o menu sempre azul. O verde-limão #B9FC01 marca só
+ * "você está aqui". Desenho em docs/superpowers/specs/2026-12-24-novo-visual-design.md.
  *
  * Regras da paleta (base: #0131CD, #FFFFFF, #B9FC01):
  * - O azul é a cor de ação (--primary, --brand). Em texto sobre fundo escuro
@@ -26,14 +26,14 @@
   :root {
     color-scheme: light;
 
-    --canvas: #F5F7FB;
+    --canvas: #F2F5FB;
     --surface: #FFFFFF;
-    --surface-alt: #F0F0ED;
-    --border: #D9D9D4;
-    --border-strong: #BDBDB7;
-    --text-primary: #111111;
-    --text-secondary: #5F5F5A;
-    --text-muted: #85857E;
+    --surface-alt: #E8EDF7;
+    --border: #D3DAE8;
+    --border-strong: #8794AE;
+    --text-primary: #0E1730;
+    --text-secondary: #4B5872;
+    --text-muted: #66738D;
 
     --background: var(--canvas);
     --foreground: var(--text-primary);
@@ -57,11 +57,11 @@
     --input: var(--border);
     --ring: #0131CD;
 
-    --sidebar: var(--surface);
-    --sidebar-foreground: var(--text-primary);
-    --sidebar-accent: var(--surface-alt);
-    --sidebar-accent-foreground: var(--text-primary);
-    --sidebar-border: var(--border);
+    --sidebar: #0A2796;
+    --sidebar-foreground: #FFFFFF;
+    --sidebar-accent: #1E40B8;
+    --sidebar-accent-foreground: #FFFFFF;
+    --sidebar-border: #2347BD;
 
     /* Marca: azul de ação e destaque verde-limão (lime nunca é texto sobre branco) */
     --brand: #0131CD;
@@ -70,13 +70,16 @@
     --brand-soft-foreground: #0131CD;
     --lime: #B9FC01;
     --lime-foreground: #111111;
+    --serie-2: #B36B00;
+    --serie-1: #2A53E0;
+    --sidebar-muted: #C6D2FB;
 
-    --radius-sm: 2px;
-    --radius: 4px;
-    --radius-md: 6px;
-    --radius-lg: 8px;
+    --radius-sm: 4px;
+    --radius: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
 
-    --shadow-overlay: 0 2px 12px rgba(0, 0, 0, 0.08);
+    --shadow-overlay: 0 12px 32px rgba(14, 23, 48, 0.18);
 
     /* Status — cor funcional por tom; texto e fundo com contraste AA */
     --status-available: #1F6F4A;
@@ -89,8 +92,8 @@
     --status-return-bg: #EDE9F4;
     --status-maintenance: #9A4A00;
     --status-maintenance-bg: #FDEBD9;
-    --status-retired: #5F5F5A;
-    --status-retired-bg: #EEEEEA;
+    --status-retired: #4B5872;
+    --status-retired-bg: #E8EDF7;
     --status-danger: #A32B2B;
     --status-danger-bg: #F6E8E8;
     --status-neutral: var(--text-secondary);
@@ -122,7 +125,7 @@
     /* Superfície translúcida (para uso com backdrop-blur) — cards e chips de vidro */
     --login-glass: rgba(255, 255, 255, 0.72);
     /* Borda neutra translúcida — divisores de painel e contornos de card */
-    --login-divider: rgba(217, 217, 212, 0.7);
+    --login-divider: rgba(211, 218, 232, 0.8);
     /* Fundo translúcido de erro — alerta de credencial inválida */
     --login-danger-wash: rgba(163, 43, 43, 0.08);
     /* Borda translúcida de erro — contorno do alerta */
@@ -132,14 +135,14 @@
   .dark {
     color-scheme: dark;
 
-    --canvas: #050505;
-    --surface: #0C0C0C;
-    --surface-alt: #131313;
-    --border: #272727;
-    --border-strong: #3A3A3A;
-    --text-primary: #F2F2F0;
-    --text-secondary: #A4A4A0;
-    --text-muted: #70706C;
+    --canvas: #0D1322;
+    --surface: #161F34;
+    --surface-alt: #202B45;
+    --border: #32405F;
+    --border-strong: #5A6B93;
+    --text-primary: #EEF2FB;
+    --text-secondary: #AEB9D1;
+    --text-muted: #8A98B7;
 
     --background: var(--canvas);
     --foreground: var(--text-primary);
@@ -148,7 +151,7 @@
     --popover: var(--surface);
     --popover-foreground: var(--text-primary);
 
-    --primary: #0131CD;
+    --primary: #2F5BFF;
     --primary-foreground: #FFFFFF;
     --secondary: var(--surface-alt);
     --secondary-foreground: var(--text-primary);
@@ -157,41 +160,44 @@
     --accent: var(--surface-alt);
     --accent-foreground: var(--text-primary);
 
-    --destructive: #E4A0A0;
-    --destructive-foreground: #080808;
+    --destructive: #FFA3A3;
+    --destructive-foreground: #2A0B10;
 
     --input: var(--border);
     --ring: #B9FC01;
 
-    --sidebar: var(--surface);
-    --sidebar-foreground: var(--text-primary);
-    --sidebar-accent: var(--surface-alt);
-    --sidebar-accent-foreground: var(--text-primary);
-    --sidebar-border: var(--border);
+    --sidebar: #0C1C5E;
+    --sidebar-foreground: #FFFFFF;
+    --sidebar-accent: #1B3190;
+    --sidebar-accent-foreground: #FFFFFF;
+    --sidebar-border: #1F3278;
 
-    --shadow-overlay: 0 4px 20px rgba(0, 0, 0, 0.6);
+    --shadow-overlay: 0 16px 40px rgba(3, 7, 18, 0.6);
 
     --brand: #0131CD;
-    --brand-text: #7D97FF;
-    --brand-soft: #0D1B4D;
-    --brand-soft-foreground: #C9D5FF;
+    --brand-text: #93ABFF;
+    --brand-soft: #1F3172;
+    --brand-soft-foreground: #D3DEFF;
     --lime: #B9FC01;
     --lime-foreground: #111111;
+    --serie-2: #C98500;
+    --serie-1: #5B7FFF;
+    --sidebar-muted: #B7C5F5;
 
-    --status-available: #6FBF93;
-    --status-available-bg: #12261C;
-    --status-loaned: #9DB1FF;
-    --status-loaned-bg: #0D1B4D;
-    --status-pending: #D4B468;
-    --status-pending-bg: #2A2212;
-    --status-return: #AE96D9;
-    --status-return-bg: #1E1830;
-    --status-maintenance: #F5A15C;
-    --status-maintenance-bg: #2E1A08;
-    --status-retired: #A4A4A0;
-    --status-retired-bg: #1A1A1A;
-    --status-danger: #E4A0A0;
-    --status-danger-bg: #2B1414;
+    --status-available: #7ED6A5;
+    --status-available-bg: #143528;
+    --status-loaned: #A9BEFF;
+    --status-loaned-bg: #1D2E6B;
+    --status-pending: #E8C468;
+    --status-pending-bg: #3A2F12;
+    --status-return: #C6B0F2;
+    --status-return-bg: #2F2555;
+    --status-maintenance: #FFB070;
+    --status-maintenance-bg: #41260F;
+    --status-retired: #AEB9D1;
+    --status-retired-bg: #28344F;
+    --status-danger: #FFA3A3;
+    --status-danger-bg: #4A1C24;
     --status-neutral: var(--text-secondary);
     --status-neutral-bg: var(--surface-alt);
 
@@ -200,8 +206,8 @@
     --login-wash-soft: rgba(1, 49, 205, 0.16);
     --login-border: rgba(125, 151, 255, 0.24);
     --login-border-strong: rgba(125, 151, 255, 0.50);
-    --login-glass: rgba(12, 12, 12, 0.72);
-    --login-divider: rgba(39, 39, 39, 0.7);
+    --login-glass: rgba(22, 31, 52, 0.72);
+    --login-divider: rgba(50, 64, 95, 0.7);
     --login-danger-wash: rgba(228, 160, 160, 0.12);
     --login-danger-border: rgba(228, 160, 160, 0.32);
   }
@@ -236,8 +242,6 @@
     font-size: 0.75rem;
     line-height: 1rem;
     font-weight: 500;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
   .text-body-sm {
     font-size: 0.8125rem;
@@ -255,18 +259,21 @@
     font-weight: 500;
   }
   .text-heading-sm {
+    font-stretch: 112%;
     font-size: 1.125rem;
     line-height: 1.5rem;
     font-weight: 600;
     letter-spacing: -0.01em;
   }
   .text-heading {
+    font-stretch: 112%;
     font-size: 1.375rem;
     line-height: 1.75rem;
     font-weight: 600;
     letter-spacing: -0.02em;
   }
   .text-heading-lg {
+    font-stretch: 112%;
     font-size: 1.75rem;
     line-height: 2rem;
     font-weight: 600;
@@ -275,7 +282,6 @@
 
   /* Números tabulares para colunas de dados */
   .num {
-    font-family: theme('fontFamily.mono');
     font-variant-numeric: tabular-nums;
   }
 
@@ -288,8 +294,6 @@
   }
   .page-container-reading {
     max-width: 1120px;
-    margin-left: auto;
-    margin-right: auto;
     width: 100%;
   }
 

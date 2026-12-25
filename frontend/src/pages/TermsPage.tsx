@@ -137,18 +137,11 @@ export default function TermsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-7xl">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
-              Governança Jurídica
-            </span>
-            <span className="text-muted-foreground">•</span>
-            <span className="text-caption text-foreground font-medium">Documento Corporativo</span>
-          </div>
-          <h1 className="text-heading-lg font-semibold tracking-tight text-foreground mt-0.5">
+          <h1 className="text-heading-lg text-foreground">
             Termos de Responsabilidade
           </h1>
           <p className="text-body-sm text-muted-foreground mt-1">
@@ -286,7 +279,7 @@ export default function TermsPage() {
             {/* Cabeçalho do documento */}
             <div className="border-b border-border pb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <span className="text-caption font-semibold uppercase tracking-widest text-muted-foreground">
+                <span className="text-caption font-semibold text-muted-foreground">
                   Documento Oficial de Custódia de Ativo
                 </span>
                 <h2 className="text-heading-sm font-bold tracking-tight text-foreground mt-1">
@@ -319,7 +312,7 @@ export default function TermsPage() {
 
             {/* Cláusula 1: partes */}
             <div className="space-y-3">
-              <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground block">
+              <span className="text-caption font-semibold text-muted-foreground block">
                 1. Identificação das Partes
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded border border-border bg-surface-alt p-4 text-body-sm">
@@ -342,7 +335,7 @@ export default function TermsPage() {
 
             {/* Assinatura eletrônica: situação do pedido de assinatura (RevSign ou manual) */}
             <div className="space-y-3">
-              <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground block">
+              <span className="text-caption font-semibold text-muted-foreground block">
                 Assinatura eletrônica
               </span>
               {vigenteQuery.isLoading ? (
@@ -363,7 +356,7 @@ export default function TermsPage() {
 
             {/* Cláusula 2: discriminação do ativo */}
             <div className="space-y-3">
-              <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground block">
+              <span className="text-caption font-semibold text-muted-foreground block">
                 2. Especificação do Equipamento Entregue
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 rounded border border-border bg-surface-alt p-4 text-caption">
@@ -390,7 +383,7 @@ export default function TermsPage() {
 
             {/* Cláusula 3: obrigações */}
             <div className="space-y-3 pt-2">
-              <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground block">
+              <span className="text-caption font-semibold text-muted-foreground block">
                 3. Condições e Obrigações de Guarda
               </span>
               <div className="space-y-2 text-caption text-muted-foreground leading-relaxed border-l-2 border-border pl-4">

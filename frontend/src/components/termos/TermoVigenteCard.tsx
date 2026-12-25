@@ -54,7 +54,7 @@ function salvarBlob(blob: Blob, nome: string) {
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{rotulo}</dt>
+      <dt className="text-xs font-medium text-muted-foreground">{rotulo}</dt>
       <dd className="mt-0.5 break-words text-sm font-medium text-foreground">{children}</dd>
     </div>
   )

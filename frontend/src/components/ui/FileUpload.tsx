@@ -76,7 +76,7 @@ export function FileUpload({
           </div>
           <div className="flex flex-col min-w-0">
             <span className="text-xs font-semibold text-foreground truncate max-w-xs">{file.name}</span>
-            <span className="text-[10px] font-semibold text-muted-foreground">Arquivo Pronto</span>
+            <span className="text-xs font-medium text-muted-foreground">Arquivo Pronto</span>
           </div>
           <button
             onClick={clear}
@@ -93,7 +93,7 @@ export function FileUpload({
           </div>
           <div className="text-center space-y-1">
             <p className="text-xs font-semibold text-foreground">{label}</p>
-            <p className="text-[11px] font-medium text-muted-foreground">{describeAcceptedTypes(accept)}</p>
+            <p className="text-xs font-medium text-muted-foreground">{describeAcceptedTypes(accept)}</p>
           </div>
         </>
       )}

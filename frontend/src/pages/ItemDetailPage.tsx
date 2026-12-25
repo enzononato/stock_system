@@ -62,12 +62,12 @@ export default function ItemDetailPage() {
   const Active = activeTab?.Component
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       {voltar}
 
-      <header className="space-y-1 border-b border-border pb-4">
+      <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="text-caption font-semibold text-muted-foreground">
             {item.tipo}
           </span>
           <StatusPill status={item.status} />

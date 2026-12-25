@@ -25,7 +25,7 @@ export function StatBlock({ label, value, hint, symbol, className }: StatBlockPr
     <div className={cn('flex flex-col gap-0.5', className)}>
       <span className="text-caption text-muted-foreground">{label}</span>
       <div className="flex items-baseline gap-2">
-        <span className="text-heading-lg font-semibold tracking-tight text-foreground num font-mono">{value}</span>
+        <span className="text-heading-lg font-semibold tracking-tight text-foreground num">{value}</span>
         {hint && <span className="text-body-sm text-muted-foreground">{hint}</span>}
         {symbol && <span className="text-body-lg text-muted-foreground font-mono">{symbol}</span>}
       </div>

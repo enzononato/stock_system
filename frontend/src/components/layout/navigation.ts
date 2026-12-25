@@ -1,127 +1,140 @@
-import type { ComponentType } from 'react'
-import { Contact, MapPin, ScrollText, type LucideIcon } from 'lucide-react'
-import { Smartphone } from 'lucide-react'
-import { QrCode } from 'lucide-react'
-import { ClipboardCheck } from 'lucide-react'
-import { AppWindow, Boxes, KeyRound } from 'lucide-react'
-import { Wrench } from 'lucide-react'
-import { MonitorCheck } from 'lucide-react'
-import { UserCog } from 'lucide-react'
-import { Activity, Cctv } from 'lucide-react'
 import {
-  DashboardIcon,
-  EstoqueIcon,
-  PatrimoniosIcon,
-  PerifericosIcon,
-  EmprestimosIcon,
-  DevolucoesIcon,
-  TermosIcon,
-  MovimentacoesIcon,
-  RelatoriosIcon,
-  LixeiraIcon,
-  EmpresasIcon,
-  UsuariosIcon,
-} from '@/components/animated-icons/stock-system-animated-sidebar-icons'
-
-/**
- * Props mínimas que qualquer ícone de navegação precisa aceitar. Os ícones do
- * lucide-react atendem este contrato de sobra (aceitam qualquer atributo SVG);
- * os ícones animados da sidebar (API mais restrita: size/className/
- * strokeWidth/title/aria-hidden) também o atendem. Atenção: os animados
- * renderizam `role="img" aria-label={title}` e IGNORAM `aria-hidden`; quem os
- * usa ao lado de um rótulo (Sidebar, CommandPalette) os envolve num
- * `<span aria-hidden="true">` para o nome acessível não duplicar. `NavIcon` é a união dos
- * dois — não é um cast, é o tipo real de cada ícone usado em `navGroups`.
- */
-export interface NavIconProps {
-  size?: number | string
-  className?: string
-  strokeWidth?: number
-  title?: string
-  'aria-hidden'?: boolean | 'true' | 'false'
-}
-
-export type NavIcon = LucideIcon | ComponentType<NavIconProps>
+  Activity,
+  AppWindow,
+  ArrowLeftRight,
+  BarChart3,
+  Boxes,
+  Building2,
+  Cable,
+  Cctv,
+  ClipboardCheck,
+  Contact,
+  FileBarChart,
+  FileSignature,
+  Globe,
+  HandHelping,
+  History,
+  KeyRound,
+  LayoutDashboard,
+  MapPin,
+  Monitor,
+  MonitorCheck,
+  MousePointer2,
+  PackageX,
+  Plus,
+  QrCode,
+  ScrollText,
+  Settings,
+  Smartphone,
+  Undo2,
+  UserCog,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
 
 export interface NavItem {
   to: string
   label: string
-  icon: NavIcon
+  icon: LucideIcon
   roles?: string[]
+  /** Outros começos de endereço que pertencem a esta tela (ex.: `/items/9` é de Equipamentos). */
+  tambem?: string[]
+  /** Outras palavras que levam a esta tela na busca. */
+  busca?: string
 }
 
 export interface NavGroup {
   title: string
+  icon: LucideIcon
   items: NavItem[]
 }
 
+const TI = ['Gestor', 'Técnico']
+const GESTOR = ['Gestor']
+
 /**
- * Estrutura ÚNICA de navegação do app. Sidebar.tsx e CommandPalette.tsx
- * consomem esta mesma lista — nunca duplicá-la, senão um destino novo (ou uma
- * mudança de papel) precisaria ser editado em dois lugares e um dos dois
- * acabaria ficando desatualizado.
- *
- * Grupos, rótulos, ícones e ordem iguais aos da branch `origin/FT_STC`, a
- * referência visual escolhida pelo dono: todas as telas aparecem no menu.
+ * Estrutura ÚNICA de navegação. Menu, caminho do topo, botão "Novo" e busca (Ctrl+K) leem daqui.
+ * No menu ficam só lugares, separados por área; o que é ação fica em `acoes`.
  */
 export const navGroups: NavGroup[] = [
   {
-    title: 'Principal',
+    title: 'Painel',
+    icon: LayoutDashboard,
+    items: [{ to: '/', label: 'Painel', icon: LayoutDashboard, busca: 'dashboard início resumo' }],
+  },
+  {
+    title: 'Monitoramento',
+    icon: Activity,
     items: [
-      { to: '/', label: 'Dashboard', icon: DashboardIcon },
-      { to: '/monitoramento', label: 'Monitoramento', icon: Activity, roles: ['Gestor', 'Técnico'] },
-      { to: '/cameras', label: 'Câmeras', icon: Cctv, roles: ['Gestor', 'Técnico', 'Portaria'] },
+      { to: '/monitoramento', label: 'Rede e servidores', icon: Activity, roles: TI, busca: 'zabbix problemas falhas links segurança antivírus' },
+      { to: '/sites', label: 'Sites', icon: Globe, roles: TI, busca: 'internet caiu estável página' },
+      { to: '/cameras', label: 'Câmeras', icon: Cctv, roles: [...TI, 'Portaria'] },
     ],
   },
   {
-    title: 'Inventário',
+    title: 'Equipamentos',
+    icon: Monitor,
     items: [
-      { to: '/stock', label: 'Estoque', icon: EstoqueIcon },
-      { to: '/register', label: 'Cadastro', icon: PatrimoniosIcon, roles: ['Gestor', 'Técnico'] },
-      { to: '/register/coletor', label: 'Cadastrar esta máquina', icon: MonitorCheck, roles: ['Gestor', 'Técnico'] },
-      { to: '/history', label: 'Histórico', icon: MovimentacoesIcon, roles: ['Gestor', 'Técnico'] },
-      { to: '/locais', label: 'Locais', icon: MapPin, roles: ['Gestor', 'Técnico'] },
-      { to: '/linhas', label: 'Linhas', icon: Smartphone },
-      { to: '/etiquetas', label: 'Etiquetas', icon: QrCode, roles: ['Gestor', 'Técnico'] },
-      { to: '/inventarios', label: 'Inventários', icon: ClipboardCheck, roles: ['Gestor', 'Técnico'] },
+      { to: '/stock', label: 'Todos os equipamentos', icon: Boxes, tambem: ['/items', '/edit', '/register', '/remove'], busca: 'estoque disponível patrimônio ativos' },
+      { to: '/peripherals', label: 'Periféricos', icon: MousePointer2, roles: TI, tambem: ['/link'], busca: 'mouse teclado monitor' },
+      { to: '/linhas', label: 'Linhas telefônicas', icon: Smartphone, busca: 'telefone celular chip operadora' },
+      { to: '/inventarios', label: 'Inventário físico', icon: ClipboardCheck, roles: TI, busca: 'contagem conferência' },
+      { to: '/etiquetas', label: 'Etiquetas', icon: QrCode, roles: TI, busca: 'qr code imprimir' },
     ],
   },
   {
-    title: 'Operações',
+    title: 'Movimentações',
+    icon: ArrowLeftRight,
     items: [
-      { to: '/loan', label: 'Empréstimos', icon: EmprestimosIcon, roles: ['Gestor', 'Técnico'] },
-      { to: '/return', label: 'Devoluções', icon: DevolucoesIcon, roles: ['Gestor', 'Técnico'] },
-      { to: '/peripherals', label: 'Periféricos', icon: PerifericosIcon, roles: ['Gestor', 'Técnico'] },
-      { to: '/link', label: 'Vincular Periférico', icon: MovimentacoesIcon, roles: ['Gestor', 'Técnico'] },
-      { to: '/manutencoes', label: 'Manutenções', icon: Wrench, roles: ['Gestor', 'Técnico'] },
+      { to: '/loan', label: 'Empréstimos', icon: HandHelping, roles: TI, busca: 'entregar entrega' },
+      { to: '/return', label: 'Devoluções', icon: Undo2, roles: TI, busca: 'receber' },
+      { to: '/manutencoes', label: 'Manutenções', icon: Wrench, roles: TI, busca: 'conserto assistência reparo' },
+      { to: '/terms', label: 'Termos', icon: FileSignature, roles: TI, busca: 'responsabilidade assinatura' },
+      { to: '/history', label: 'Histórico', icon: History, roles: TI, busca: 'estorno operações' },
     ],
   },
   {
-    title: 'Gestão',
+    title: 'Pessoas e acessos',
+    icon: Users,
     items: [
-      { to: '/users', label: 'Usuários', icon: UsuariosIcon, roles: ['Gestor'] },
-      { to: '/unidades', label: 'Unidades', icon: EmpresasIcon, roles: ['Gestor'] },
-      { to: '/colaboradores', label: 'Colaboradores', icon: Contact, roles: ['Gestor', 'Técnico'] },
-      { to: '/terms', label: 'Termos de Resp.', icon: TermosIcon, roles: ['Gestor', 'Técnico'] },
-      { to: '/report', label: 'Relatórios', icon: RelatoriosIcon, roles: ['Gestor', 'Técnico'] },
-      { to: '/charts', label: 'Indicadores', icon: DashboardIcon },
-      { to: '/remove', label: 'Baixa de Ativos', icon: LixeiraIcon, roles: ['Gestor'] },
-      { to: '/auditoria', label: 'Auditoria', icon: ScrollText, roles: ['Gestor'] },
+      { to: '/colaboradores', label: 'Colaboradores', icon: Contact, roles: TI, busca: 'funcionários rh' },
+      { to: '/acessos/eventos', label: 'Admissões e desligamentos', icon: KeyRound, roles: TI, busca: 'eventos acessos mudança de função' },
+      { to: '/acessos/sistemas', label: 'Sistemas', icon: AppWindow, roles: GESTOR, busca: 'catálogo acessos' },
+      { to: '/acessos/pacotes', label: 'Acessos por função', icon: Boxes, roles: GESTOR, busca: 'pacotes cargo' },
     ],
   },
   {
-    title: 'Acessos',
+    title: 'Relatórios',
+    icon: BarChart3,
     items: [
-      { to: '/acessos/eventos', label: 'Eventos', icon: KeyRound, roles: ['Gestor', 'Técnico'] },
-      { to: '/acessos/sistemas', label: 'Sistemas', icon: AppWindow, roles: ['Gestor'] },
-      { to: '/acessos/pacotes', label: 'Pacotes por função', icon: Boxes, roles: ['Gestor'] },
+      { to: '/charts', label: 'Indicadores', icon: BarChart3, busca: 'gráficos' },
+      { to: '/report', label: 'Relatório mensal', icon: FileBarChart, roles: TI },
+      { to: '/auditoria', label: 'Auditoria', icon: ScrollText, roles: GESTOR, busca: 'quem alterou log' },
     ],
   },
   {
-    title: 'Conta',
-    items: [{ to: '/perfil', label: 'Meu perfil', icon: UserCog }],
+    title: 'Configurações',
+    icon: Settings,
+    items: [
+      { to: '/users', label: 'Usuários', icon: UserCog, roles: GESTOR, busca: 'níveis de acesso papel convite' },
+      { to: '/unidades', label: 'Unidades', icon: Building2, roles: GESTOR, busca: 'revendas filiais' },
+      { to: '/locais', label: 'Locais', icon: MapPin, roles: TI, busca: 'salas almoxarifado' },
+    ],
   },
 ]
+
+/** O que se faz (não onde se está): botão "Novo" do topo e busca. */
+export const acoes: NavItem[] = [
+  { to: '/register', label: 'Cadastrar equipamento', icon: Plus, roles: TI, busca: 'novo ativo' },
+  { to: '/register/coletor', label: 'Cadastrar esta máquina', icon: MonitorCheck, roles: TI, busca: 'coletor' },
+  { to: '/loan', label: 'Emprestar equipamento', icon: HandHelping, roles: TI, busca: 'entregar' },
+  { to: '/return', label: 'Receber devolução', icon: Undo2, roles: TI },
+  { to: '/link', label: 'Vincular periférico', icon: Cable, roles: TI },
+  { to: '/remove', label: 'Dar baixa em equipamento', icon: PackageX, roles: GESTOR, busca: 'descarte excluir' },
+]
+
+const PERFIL: NavItem = { to: '/perfil', label: 'Meu perfil', icon: UserCog, busca: 'senha 2fa conta' }
 
 /** Papel do Agente de portaria: só vê as câmeras e o próprio perfil. */
 export const PAPEL_PORTARIA = 'Portaria'
@@ -134,14 +147,41 @@ function isVisible(item: NavItem, role: string | undefined): boolean {
   return !item.roles || (!!role && item.roles.includes(role))
 }
 
-/** Grupos de navegação já filtrados pelo papel do usuário, com grupos vazios removidos — usado pela Sidebar. */
+/** Áreas do menu já filtradas pelo papel do usuário, sem áreas vazias. */
 export function getVisibleNavGroups(role: string | undefined): NavGroup[] {
   return navGroups
     .map((group) => ({ ...group, items: group.items.filter((item) => isVisible(item, role)) }))
     .filter((group) => group.items.length > 0)
 }
 
-/** Todos os itens visíveis para o papel, em lista única — usado pela paleta de comandos (Ctrl+K). */
+export function getVisibleAcoes(role: string | undefined): NavItem[] {
+  return acoes.filter((item) => isVisible(item, role))
+}
+
+/** Telas e ações visíveis para o papel, em lista única (busca do Ctrl+K). */
 export function getVisibleNavItems(role: string | undefined): NavItem[] {
-  return navGroups.flatMap((group) => group.items).filter((item) => isVisible(item, role))
+  return [...navGroups.flatMap((group) => group.items), ...acoes, PERFIL].filter((item) => isVisible(item, role))
+}
+
+const comeca = (caminho: string, inicio: string) => caminho === inicio || caminho.startsWith(`${inicio}/`)
+
+/** Área e tela de um endereço, inclusive das telas de detalhe (`/items/9` → Equipamentos). */
+export function localizarRota(caminho: string): { grupo: NavGroup; item: NavItem } | null {
+  for (const grupo of navGroups) {
+    for (const item of grupo.items) {
+      if (caminho === item.to) return { grupo, item }
+      if (item.to !== '/' && [item.to, ...(item.tambem ?? [])].some((i) => comeca(caminho, i))) return { grupo, item }
+    }
+  }
+  return null
+}
+
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** Busca por rótulo ou palavra parecida, sem exigir acento. */
+export function buscarItens(itens: NavItem[], termo: string): NavItem[] {
+  const alvo = semAcento(termo.trim())
+  if (!alvo) return itens
+  const noRotulo = itens.filter((i) => semAcento(i.label).includes(alvo))
+  return [...noRotulo, ...itens.filter((i) => !noRotulo.includes(i) && semAcento(i.busca ?? '').includes(alvo))]
 }

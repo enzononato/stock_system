@@ -38,7 +38,6 @@ export default function MonitoramentoPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Infraestrutura"
         title="Monitoramento"
         description={data ? `Lido do Zabbix em ${formatDateTime(data.lido_em)}` : 'Situação da rede lida do Zabbix.'}
         actions={

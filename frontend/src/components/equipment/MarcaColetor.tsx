@@ -20,7 +20,7 @@ export function MarcaColetor({ marcados, campo }: { marcados?: CamposMarcados; c
   if (!marcados || !(campo in marcados)) return null
   const antes = marcados[campo]
   return (
-    <span id={idMarcaColetor(campo)} className="flex flex-wrap items-center gap-x-2 text-[11px] leading-tight">
+    <span id={idMarcaColetor(campo)} className="flex flex-wrap items-center gap-x-2 text-xs leading-tight">
       <span className="rounded border border-border bg-brand-soft px-1.5 py-0.5 font-semibold text-brand-soft-foreground">
         do coletor
       </span>

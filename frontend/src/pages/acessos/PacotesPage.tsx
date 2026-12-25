@@ -77,7 +77,6 @@ export default function PacotesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Acessos"
         title="Pacotes por função"
         description="Sistemas padrão de cada cargo: geram as tarefas de criar acesso numa admissão ou mudança de função."
       />

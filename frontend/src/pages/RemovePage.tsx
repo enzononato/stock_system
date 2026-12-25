@@ -165,18 +165,11 @@ export default function RemovePage() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto">
+    <div className="space-y-6 max-w-4xl">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
-              Operação de Baixa
-            </span>
-            <span className="text-muted-foreground">•</span>
-            <span className="text-caption text-foreground font-medium">Decisão Crítica</span>
-          </div>
-          <h1 className="text-heading-lg font-semibold tracking-tight text-foreground mt-0.5">
+          <h1 className="text-heading-lg text-foreground">
             Baixa de Equipamento
           </h1>
           <p className="text-body-sm text-muted-foreground mt-1">
@@ -248,7 +241,7 @@ export default function RemovePage() {
           {selectedItem && (
             <div className="rounded border border-border bg-surface-alt p-4 space-y-3">
               <div className="flex items-center justify-between border-b border-border pb-2">
-                <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="text-caption font-semibold text-muted-foreground">
                   Ficha do Ativo Selecionado
                 </span>
                 <span className="font-mono text-caption text-foreground font-semibold">
@@ -324,7 +317,7 @@ export default function RemovePage() {
                   <Badge
                     variant="danger"
                     showDot
-                    className="font-mono text-[10px] border-border text-foreground"
+                    className="font-mono text-xs border-border text-foreground"
                   >
                     DOCUMENTO OBRIGATÓRIO
                   </Badge>

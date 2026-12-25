@@ -91,8 +91,6 @@ export default function ManutencoesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Operações"
-        eyebrowDetail="Ciclo de vida"
         title="Manutenções"
         description="Ordens de manutenção dos equipamentos, com custo por ordem e por equipamento."
         actions={

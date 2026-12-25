@@ -43,7 +43,7 @@ export function Badge({ children, className, variant = 'default', showDot = fals
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-wider select-none transition-colors duration-micro',
+        'inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 font-mono text-xs font-medium select-none transition-colors duration-micro',
         variantClasses[variant],
         className
       )}

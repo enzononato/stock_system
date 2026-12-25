@@ -146,7 +146,6 @@ export default function StockPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Inventário"
         title="Estoque de Equipamentos"
         description={`${total} ativos registrados`}
         actions={
@@ -274,7 +273,7 @@ export default function StockPage() {
       <div className="rounded-md border border-border bg-surface">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] text-left">
-            <thead className="bg-brand-soft text-brand-soft-foreground uppercase tracking-wider">
+            <thead className="bg-surface-alt text-muted-foreground">
               <tr>
                 {COLUNAS.map((c) => (
                   <SortableHeader
@@ -377,13 +376,12 @@ export default function StockPage() {
                       </span>
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className="num font-mono text-xs text-muted-foreground">
+                      <span className="num text-xs text-muted-foreground">
                         {formatDate(row.date_registered)}
                       </span>
                     </td>
                     <td className="px-4 py-2.5">
-                      {/* Visíveis no toque; só somem até o hover em telas largas. */}
-                      <div className="flex items-center justify-end gap-1 opacity-100 transition-opacity lg:opacity-0 lg:focus-within:opacity-100 lg:group-hover:opacity-100">
+                      <div className="flex items-center justify-end gap-1">
                         <Button
                           variant="ghost"
                           size="sm"

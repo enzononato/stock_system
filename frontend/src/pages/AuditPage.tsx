@@ -88,8 +88,6 @@ export default function AuditPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Gestão"
-        eyebrowDetail="Trilha de auditoria"
         title="Auditoria"
         description="Quem alterou o quê e quando. Os horários são exibidos no fuso do seu navegador."
       />

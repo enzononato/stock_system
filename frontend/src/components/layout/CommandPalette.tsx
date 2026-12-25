@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { cn } from '@/lib/utils'
-import { getVisibleNavItems } from './navigation'
+import { buscarItens, getVisibleNavItems } from './navigation'
 
 interface CommandPaletteProps {
   open: boolean
@@ -28,11 +28,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   const allItems = useMemo(() => getVisibleNavItems(user?.role), [user?.role])
 
-  const results = useMemo(() => {
-    const termo = query.trim().toLowerCase()
-    if (!termo) return allItems
-    return allItems.filter((item) => item.label.toLowerCase().includes(termo))
-  }, [allItems, query])
+  const results = useMemo(() => buscarItens(allItems, query), [allItems, query])
 
   // Atalho global Ctrl+K / ⌘K: alterna a paleta e evita que o navegador abra
   // a própria busca (padrão do Ctrl+K nativo do Chrome/Edge/Firefox).
@@ -94,7 +90,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   if (!open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 p-4 bg-black/50 select-none">
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 p-4 bg-black/60 select-none">
       {/* Overlay — fecha ao clicar fora do painel */}
       <div className="absolute inset-0" aria-hidden="true" onClick={() => onOpenChange(false)} />
 
@@ -111,11 +107,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Buscar uma tela do sistema..."
+            placeholder="Buscar tela ou ação..."
             aria-label="Buscar uma tela do sistema"
             className="flex-1 bg-transparent text-body-sm text-foreground placeholder:text-muted-foreground outline-none"
           />
-          <kbd className="hidden sm:inline-flex text-[10px] font-mono text-muted-foreground border border-border rounded-sm px-1.5 py-0.5 shrink-0">
+          <kbd className="hidden sm:inline-flex text-xs text-muted-foreground border border-border rounded-sm px-1.5 py-0.5 shrink-0">
             Esc
           </kbd>
         </div>
@@ -123,11 +119,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         <ul role="listbox" aria-label="Destinos de navegação" className="max-h-80 overflow-y-auto py-1.5">
           {results.length === 0 && (
             <li className="px-3.5 py-6 text-center text-body-sm text-muted-foreground">
-              Nenhum destino encontrado.
+              Nada encontrado com esse nome.
             </li>
           )}
           {results.map((item, index) => (
-            <li key={item.to}>
+            <li key={item.label}>
               <button
                 type="button"
                 role="option"

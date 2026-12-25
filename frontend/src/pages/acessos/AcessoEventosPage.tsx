@@ -80,7 +80,6 @@ export default function AcessoEventosPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Acessos"
         title="Eventos de acesso"
         description="Admissões, desligamentos e mudanças de função com as tarefas de criar e desativar acessos."
         actions={
