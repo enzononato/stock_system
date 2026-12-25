@@ -32,7 +32,13 @@ beforeEach(() => {
         { cargo: 'Motorista', sistemas: [promax] },
       ])
     ),
-    http.get('/api/acessos/sistemas', () => HttpResponse.json([ad, email, vpn]))
+    http.get('/api/acessos/sistemas', () => HttpResponse.json([ad, email, vpn])),
+    http.get('/api/acessos/funcoes', () =>
+      HttpResponse.json([
+        { cargo: 'Supervisor', pessoas: 1, sem_acesso: [] },
+        { cargo: 'Vendedor', pessoas: 5, sem_acesso: [{ colaborador_id: 7, nome: 'João', faltam: ['AD', 'E-mail'] }] },
+      ])
+    )
   )
 })
 
@@ -79,6 +85,26 @@ describe('PacotesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar pacote' }))
     await waitFor(() => expect(corpo).toEqual({ cargo: 'Vendedor', sistema_ids: [1, 2, 3] }))
     expect(await screen.findByText('Pacote salvo.')).toBeInTheDocument()
+  })
+
+  it('mostra quem ainda não tem os acessos da função', async () => {
+    const user = userEvent.setup()
+    renderPagina()
+    expect(await screen.findByText('Falta acesso para 1 pessoa')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Vendedor.*5 pessoas/ }))
+    expect(screen.getByRole('link', { name: 'João' })).toHaveAttribute('href', '/colaboradores/7?aba=acessos')
+    expect(screen.getByText('Falta AD, E-mail')).toBeInTheDocument()
+  })
+
+  it('copia os sistemas de outro cargo', async () => {
+    const user = userEvent.setup()
+    renderPagina()
+    await user.click(await screen.findByRole('button', { name: /Supervisor/ }))
+    await user.click(screen.getByLabelText('Copiar de outro cargo'))
+    await user.click(await screen.findByRole('option', { name: 'Vendedor' }))
+    expect(screen.getByRole('checkbox', { name: 'AD' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'E-mail' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'VPN' })).not.toBeChecked()
   })
 
   it('avisa dos sistemas desativados que ainda estão no pacote', async () => {

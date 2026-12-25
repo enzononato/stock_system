@@ -20,9 +20,11 @@ vi.mock('@/contexts/AuthContext', () => ({
 }))
 
 const sistemas = [
-  { id: 1, nome: 'AD', descricao: 'Active Directory', ativo: true },
-  { id: 2, nome: 'Promax', descricao: null, ativo: false },
+  { id: 1, nome: 'AD', descricao: 'Active Directory', tipo: 'servico', endereco: null, suporte: null, ativo: true, pessoas: 12, funcoes: 1 },
+  { id: 2, nome: 'Promax', descricao: null, tipo: 'programa', endereco: 'C:\\Promax\\promax.exe', suporte: 'Fornecedor, ramal 10', ativo: false, pessoas: 0, funcoes: 0 },
 ]
+const rh = { id: 5, nome: 'Portal RH', descricao: null, tipo: 'site', endereco: 'https://rh.teste/entrar', suporte: null, ativo: true, pessoas: 3, funcoes: 2 }
+const semLocal = { tipo: null, endereco: null, suporte: null }
 
 function renderPagina() {
   return renderWithClient(
@@ -34,7 +36,10 @@ function renderPagina() {
 }
 
 beforeEach(() => {
-  server.use(http.get('/api/acessos/sistemas', () => HttpResponse.json(sistemas)))
+  server.use(
+    http.get('/api/acessos/sistemas', () => HttpResponse.json(sistemas)),
+    http.get('/api/sites', () => HttpResponse.json([]))
+  )
 })
 
 describe('SistemasPage', () => {
@@ -68,7 +73,7 @@ describe('SistemasPage', () => {
     await user.click(screen.getByRole('button', { name: 'Novo sistema' }))
     await user.type(screen.getByLabelText(/^Nome/), 'GLPI')
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
-    await waitFor(() => expect(corpo).toEqual({ nome: 'GLPI', descricao: null }))
+    await waitFor(() => expect(corpo).toEqual({ nome: 'GLPI', descricao: null, ...semLocal }))
     expect(await screen.findByText('Sistema cadastrado.')).toBeInTheDocument()
   })
 
@@ -85,6 +90,66 @@ describe('SistemasPage', () => {
     await user.type(screen.getByLabelText(/^Nome/), 'ad')
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
     expect(await screen.findByText('Já existe um sistema com esse nome.')).toBeInTheDocument()
+  })
+
+  it('cadastra com o link do site', async () => {
+    let corpo: unknown = null
+    server.use(
+      http.post('/api/acessos/sistemas', async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json(rh, { status: 201 })
+      })
+    )
+    const user = userEvent.setup()
+    renderPagina()
+    await user.click(await screen.findByRole('button', { name: 'Novo sistema' }))
+    await user.type(screen.getByLabelText(/^Nome/), 'Portal RH')
+    await user.click(screen.getByLabelText('Como se usa'))
+    await user.click(await screen.findByRole('option', { name: /site/ }))
+    await user.type(screen.getByLabelText('Link do site'), 'https://rh.teste')
+    await user.type(screen.getByLabelText('Suporte'), 'RH')
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() =>
+      expect(corpo).toEqual({ nome: 'Portal RH', descricao: null, tipo: 'site', endereco: 'https://rh.teste', suporte: 'RH' })
+    )
+  })
+
+  it('abre o site, copia o caminho do programa e mostra o uso', async () => {
+    server.use(
+      http.get('/api/acessos/sistemas', () => HttpResponse.json([...sistemas, rh])),
+      http.get('/api/sites', () => HttpResponse.json([{ id: 1, nome: 'RH', url: 'https://RH.teste/', situacao: 'fora' }]))
+    )
+    const user = userEvent.setup()
+    renderPagina()
+    const link = await screen.findByRole('link', { name: 'Abrir Portal RH' })
+    expect(link).toHaveAttribute('href', 'https://rh.teste/entrar')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(await screen.findByText('Fora do ar')).toBeInTheDocument()
+    const linha = link.closest('tr') as HTMLElement
+    expect(within(linha).getByText('em 2 funções')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Copiar o caminho de Promax' }))
+    expect(await screen.findByText('Caminho copiado.')).toBeInTheDocument()
+    expect(await navigator.clipboard.readText()).toBe('C:\\Promax\\promax.exe')
+
+    await user.type(screen.getByLabelText('Buscar sistema'), 'ramal')
+    expect(screen.getByText('Promax')).toBeInTheDocument()
+    expect(screen.queryByText('AD')).not.toBeInTheDocument()
+  })
+
+  it('passa a acompanhar um site que ainda não está em Sites', async () => {
+    let corpo: unknown = null
+    server.use(
+      http.get('/api/acessos/sistemas', () => HttpResponse.json([rh])),
+      http.post('/api/sites', async ({ request }) => {
+        corpo = await request.json()
+        return HttpResponse.json({}, { status: 201 })
+      })
+    )
+    const user = userEvent.setup()
+    renderPagina()
+    await user.click(await screen.findByRole('button', { name: 'Acompanhar se está no ar' }))
+    await waitFor(() => expect(corpo).toEqual({ nome: 'Portal RH', url: 'https://rh.teste/entrar', ativo: true }))
+    expect(await screen.findByText('Site adicionado ao acompanhamento.')).toBeInTheDocument()
   })
 
   it('desativa um sistema ativo', async () => {
@@ -135,7 +200,7 @@ describe('SistemasPage', () => {
     await user.clear(nome)
     await user.type(nome, 'AD Corp')
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
-    await waitFor(() => expect(corpo).toEqual({ nome: 'AD Corp', descricao: 'Active Directory' }))
+    await waitFor(() => expect(corpo).toEqual({ nome: 'AD Corp', descricao: 'Active Directory', ...semLocal, tipo: 'servico' }))
     expect(await screen.findByText('Sistema atualizado.')).toBeInTheDocument()
   })
 

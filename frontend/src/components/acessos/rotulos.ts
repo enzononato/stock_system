@@ -45,3 +45,10 @@ export function descreverEquipamento(e: {
   const texto = identificador ? (base ? `${base} · ${identificador}` : identificador) : base
   return texto || `Equipamento #${e.id}`
 }
+
+/** Como o sistema é usado. `opcao` aparece no formulário e `rotulo` na lista. */
+export const TIPOS_SISTEMA = {
+  site: { opcao: 'Pelo navegador (site)', rotulo: 'Site' },
+  programa: { opcao: 'Programa instalado', rotulo: 'Programa' },
+  servico: { opcao: 'Serviço interno (rede, pasta, conta)', rotulo: 'Serviço' },
+} as const

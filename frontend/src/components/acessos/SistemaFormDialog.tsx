@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createSistema, updateSistema, type Sistema } from '@/api/acessos'
+import { createSistema, updateSistema, type Sistema, type TipoSistema } from '@/api/acessos'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,8 +12,10 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { toast } from '@/components/ui/toast'
 import { getErrorMessage } from '@/lib/api-error'
+import { TIPOS_SISTEMA } from './rotulos'
 
 interface SistemaFormDialogProps {
   open: boolean
@@ -36,12 +38,19 @@ function FormBody({ sistema, onClose }: { sistema: Sistema | null; onClose: () =
   const queryClient = useQueryClient()
   const [nome, setNome] = useState(sistema?.nome ?? '')
   const [descricao, setDescricao] = useState(sistema?.descricao ?? '')
+  const [tipo, setTipo] = useState<TipoSistema | null>(sistema?.tipo ?? null)
+  const [endereco, setEndereco] = useState(sistema?.endereco ?? '')
+  const [suporte, setSuporte] = useState(sistema?.suporte ?? '')
+  const dados = {
+    nome: nome.trim(),
+    descricao: descricao.trim() || null,
+    tipo,
+    endereco: endereco.trim() || null,
+    suporte: suporte.trim() || null,
+  }
 
   const mutation = useMutation({
-    mutationFn: () =>
-      sistema
-        ? updateSistema(sistema.id, { nome: nome.trim(), descricao: descricao.trim() || null })
-        : createSistema({ nome: nome.trim(), descricao: descricao.trim() || null }),
+    mutationFn: () => (sistema ? updateSistema(sistema.id, dados) : createSistema(dados)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['acessos'] })
       toast(sistema ? 'Sistema atualizado.' : 'Sistema cadastrado.')
@@ -79,6 +88,41 @@ function FormBody({ sistema, onClose }: { sistema: Sistema | null; onClose: () =
           value={descricao}
           onChange={(e) => setDescricao(e.target.value)}
           maxLength={255}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="sistema-tipo">Como se usa</Label>
+        <Select value={tipo ?? undefined} onValueChange={(v) => setTipo(v as TipoSistema)}>
+          <SelectTrigger id="sistema-tipo">
+            <SelectValue placeholder="Escolha" />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(TIPOS_SISTEMA).map(([valor, t]) => (
+              <SelectItem key={valor} value={valor}>
+                {t.opcao}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="sistema-endereco">{tipo === 'site' ? 'Link do site' : 'Onde encontrar'}</Label>
+        <Input
+          id="sistema-endereco"
+          value={endereco}
+          onChange={(e) => setEndereco(e.target.value)}
+          maxLength={500}
+          placeholder={tipo === 'site' ? 'https://sistema.revalle.com.br' : 'Caminho do programa ou do instalador'}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="sistema-suporte">Suporte</Label>
+        <Input
+          id="sistema-suporte"
+          value={suporte}
+          onChange={(e) => setSuporte(e.target.value)}
+          maxLength={150}
+          placeholder="Quem chamar quando der problema"
         />
       </div>
       <DialogFooter>

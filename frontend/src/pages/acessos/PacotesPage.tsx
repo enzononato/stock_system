@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { listPacotes, listSistemas, savePacote, type Pacote, type Sistema } from '@/api/acessos'
+import { listFuncoes, listPacotes, listSistemas, savePacote, type Funcao, type Pacote, type Sistema } from '@/api/acessos'
 import { listCargos } from '@/api/colaboradores'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { toast } from '@/components/ui/toast'
 import { getErrorMessage } from '@/lib/api-error'
@@ -28,6 +30,12 @@ function resumo(pacote: Pacote | undefined): string {
   return n === 1 ? '1 sistema' : `${n} sistemas`
 }
 
+const LIMITE_PESSOAS = 8
+
+function pessoas(n: number): string {
+  return n === 1 ? '1 pessoa' : `${n} pessoas`
+}
+
 /** Pacotes de sistemas por cargo (só Gestor): o que cada função recebe numa admissão. */
 export default function PacotesPage() {
   const [busca, setBusca] = useState('')
@@ -39,6 +47,13 @@ export default function PacotesPage() {
     queryKey: ['acessos', 'sistemas', { include_inactive: false }],
     queryFn: () => listSistemas(),
   })
+
+  // Complemento da lista: se falhar, os pacotes continuam editáveis.
+  const funcoesQuery = useQuery({ queryKey: ['acessos', 'funcoes'], queryFn: listFuncoes })
+  const funcoes = useMemo(
+    () => new Map((funcoesQuery.data ?? []).map((f) => [chave(f.cargo), f])),
+    [funcoesQuery.data]
+  )
 
   const pacotes = pacotesQuery.data
   const linhas = useMemo(() => {
@@ -77,8 +92,8 @@ export default function PacotesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Pacotes por função"
-        description="Sistemas padrão de cada cargo: geram as tarefas de criar acesso numa admissão ou mudança de função."
+        title="Acessos por função"
+        description="O que cada cargo recebe ao entrar na empresa ou mudar de função, e quem ainda não recebeu."
       />
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -94,7 +109,9 @@ export default function PacotesPage() {
             />
           </div>
           <ul className="space-y-1">
-            {visiveis.map((l) => (
+            {visiveis.map((l) => {
+              const funcao = funcoes.get(chave(l.cargo))
+              return (
               <li key={l.cargo}>
                 <button
                   type="button"
@@ -110,21 +127,31 @@ export default function PacotesPage() {
                   <span className="font-medium">{l.cargo}</span>
                   <span className="text-xs text-muted-foreground">
                     {resumo(l.pacote)}
-                    {l.semColaboradores && ' · sem colaboradores com este cargo'}
+                    {l.semColaboradores
+                      ? ', sem colaboradores com este cargo'
+                      : funcao && `, ${pessoas(funcao.pessoas)}`}
                   </span>
+                  {funcao && funcao.sem_acesso.length > 0 && (
+                    <span className="text-xs font-medium text-foreground">
+                      Falta acesso para {pessoas(funcao.sem_acesso.length)}
+                    </span>
+                  )}
                 </button>
               </li>
-            ))}
+              )
+            })}
           </ul>
         </section>
 
-        <section aria-label="Pacote do cargo" className="surface-panel p-4">
+        <section aria-label="Pacote do cargo" className="surface-panel p-4 md:sticky md:top-0 md:max-h-[calc(100dvh-8rem)] md:self-start md:overflow-y-auto">
           {linhaEscolhida ? (
             <PacoteEditor
               key={linhaEscolhida.cargo}
               cargo={linhaEscolhida.cargo}
               pacote={linhaEscolhida.pacote}
               sistemasAtivos={sistemasQuery.data ?? []}
+              funcao={funcoes.get(chave(linhaEscolhida.cargo))}
+              outros={(pacotes ?? []).filter((p) => p.sistemas.length > 0 && chave(p.cargo) !== chave(linhaEscolhida.cargo))}
             />
           ) : (
             <p className="text-sm text-muted-foreground">Selecione um cargo para definir os sistemas padrão.</p>
@@ -139,10 +166,15 @@ function PacoteEditor({
   cargo,
   pacote,
   sistemasAtivos,
+  funcao,
+  outros,
 }: {
   cargo: string
   pacote: Pacote | undefined
   sistemasAtivos: Sistema[]
+  funcao: Funcao | undefined
+  /** Pacotes de outros cargos, para copiar. */
+  outros: Pacote[]
 }) {
   const queryClient = useQueryClient()
   const idsAtivos = new Set(sistemasAtivos.map((s) => s.id))
@@ -172,6 +204,29 @@ function PacoteEditor({
   return (
     <div className="space-y-4">
       <h2 className="text-base font-semibold">{cargo}</h2>
+      {outros.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="copiar-de">Copiar de outro cargo</Label>
+          <Select
+            value=""
+            onValueChange={(origem) => {
+              const ids = outros.find((p) => p.cargo === origem)?.sistemas.map((s) => s.id) ?? []
+              setMarcados(new Set(ids.filter((id) => idsAtivos.has(id))))
+            }}
+          >
+            <SelectTrigger id="copiar-de">
+              <SelectValue placeholder="Escolha o cargo" />
+            </SelectTrigger>
+            <SelectContent>
+              {outros.map((p) => (
+                <SelectItem key={p.cargo} value={p.cargo}>
+                  {p.cargo}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <ul className="space-y-2">
         {sistemasAtivos.map((s) => (
           <li key={s.id} className="flex items-center gap-2">
@@ -195,6 +250,38 @@ function PacoteEditor({
       <Button onClick={() => salvar.mutate()} loading={salvar.isPending}>
         Salvar pacote
       </Button>
+      {funcao && funcao.sem_acesso.length > 0 && <QuemFalta funcao={funcao} />}
+    </div>
+  )
+}
+
+function QuemFalta({ funcao }: { funcao: Funcao }) {
+  const [todos, setTodos] = useState(false)
+  const lista = todos ? funcao.sem_acesso : funcao.sem_acesso.slice(0, LIMITE_PESSOAS)
+  return (
+    <div className="border-t border-border pt-4">
+      <h3 className="text-sm font-semibold">Quem ainda não tem tudo</h3>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        Pela ficha de acessos. Quem já usa o sistema mas não está na ficha também aparece aqui.
+      </p>
+      <ul className="mt-2 divide-y divide-border">
+        {lista.map((p) => (
+          <li key={p.colaborador_id} className="py-2">
+            <Link
+              to={`/colaboradores/${p.colaborador_id}?aba=acessos`}
+              className="text-sm font-medium text-brand-text hover:underline"
+            >
+              {p.nome}
+            </Link>
+            <p className="text-xs text-muted-foreground">Falta {p.faltam.join(', ')}</p>
+          </li>
+        ))}
+      </ul>
+      {!todos && funcao.sem_acesso.length > LIMITE_PESSOAS && (
+        <Button variant="ghost" size="sm" onClick={() => setTodos(true)}>
+          Ver todos ({funcao.sem_acesso.length})
+        </Button>
+      )}
     </div>
   )
 }
