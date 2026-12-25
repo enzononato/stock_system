@@ -151,6 +151,7 @@ Detalhes que importam:
   - Defender desligado com outro antivírus rodando (Bitdefender, Kaspersky, McAfee: `SERVICOS_ANTIVIRUS`) não conta como falha; o problema continua na lista, com a explicação. Antivírus novo na empresa precisa entrar nessa lista. Em 24/12/2026 esse alerta estava desligado no Zabbix; a regra vale se ele for religado.
   - **Ligação com o cadastro:** pelo campo Host do equipamento (sem domínio e sem diferença de caixa) e, sem Host, pelo IP (impressoras, access points). Nome ou IP repetido não vira palpite: fica sem ligação. A aba "Zabbix" do equipamento usa `GET /api/zabbix/itens/{id}`.
   - **Segurança dos PCs** (`services/zabbix_maquinas.py`, `GET /api/zabbix/maquinas`): antivírus, atualizações, BitLocker, Windows e disco, relidos a cada 10 minutos (a leitura de todas as máquinas leva vários segundos). O Zabbix só devolve valores das últimas 24 horas; sem leitura, a tela não afirma nada.
+  - **Conferência** (`GET /api/zabbix/conferencia`): o que está na rede e não no cadastro, o contrário, e a mesma máquina cadastrada duas vezes. Compara só os tipos que têm Host ou IP no cadastro (`TIPOS_CONFERIDOS`: notebook, desktop, impressora, access point).
   - Os níveis de falha (tabela `niveis_falha`, só o Gestor altera) dão nome, cor e orientação às gravidades 0 a 5 do Zabbix.
 
 ### Tarefas agendadas (`app/jobs.py`, `services/scheduler.py`)
