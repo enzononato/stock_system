@@ -12,7 +12,7 @@ export function SeletorPeriodo({ valor, onChange }: { valor: Periodo; onChange: 
           aria-pressed={valor === p.valor}
           onClick={() => onChange(p.valor)}
           className={cn(
-            'rounded px-3 py-1 text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'rounded px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             valor === p.valor ? 'bg-brand-soft font-semibold text-foreground' : 'text-muted-foreground hover:bg-surface-alt'
           )}
         >

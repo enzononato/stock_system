@@ -66,16 +66,29 @@ export function semVazioInicial(dados: Graficos): { dados: Graficos; desde: stri
   }
 }
 
-/** Trechos seguidos em que houve falta de resposta, para pintar o fundo do gráfico. */
-export function trechosSemResposta(serie: (number | null)[] | undefined): { de: number; ate: number }[] {
-  const trechos: { de: number; ate: number }[] = []
+/** Trechos seguidos com falta de resposta e o quanto faltou (0 a 100), para pintar o fundo do gráfico. */
+export function trechosSemResposta(serie: (number | null)[] | undefined): { de: number; ate: number; pct: number }[] {
+  const trechos: { de: number; ate: number; pct: number }[] = []
   serie?.forEach((pct, i) => {
     if (!pct) return
     const ultimo = trechos[trechos.length - 1]
-    if (ultimo && ultimo.ate === i - 1) ultimo.ate = i
-    else trechos.push({ de: i, ate: i })
+    // Perda pequena e queda total não se misturam: cada uma tem a sua força de cor.
+    if (ultimo && ultimo.ate === i - 1 && ultimo.pct >= 50 === pct >= 50) {
+      const pontos = i - ultimo.de
+      ultimo.pct = (ultimo.pct * pontos + pct) / (pontos + 1)
+      ultimo.ate = i
+    } else trechos.push({ de: i, ate: i, pct })
   })
   return trechos
+}
+
+const MAXIMO_DE_DIAS = 8
+
+/** Onde escrever a data nos períodos longos: uma vez por dia, no primeiro ponto dele. */
+export function inicioDosDias(momentos: string[]): number[] {
+  const dias = momentos.flatMap((m, i) => (i > 0 && m.slice(0, 10) !== momentos[i - 1].slice(0, 10) ? [i] : []))
+  const salto = Math.ceil(dias.length / MAXIMO_DE_DIAS)
+  return dias.filter((_, n) => n % salto === 0)
 }
 
 export function rotuloMomento(iso: string, passoMinutos: number, completo = false): string {

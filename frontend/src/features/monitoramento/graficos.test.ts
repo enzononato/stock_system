@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Graficos } from '@/api/zabbix'
-import { formatarMedida, rotuloMomento, semVazioInicial, trechosSemResposta, ultimoValor } from './graficos'
+import { formatarMedida, inicioDosDias, rotuloMomento, semVazioInicial, trechosSemResposta, ultimoValor } from './graficos'
 
 const equipamento = { id: '1', nome: 'SRV', tipo: 'Servidores', local: null, ip: null, situacao: 'no_ar', latencia_ms: null, problemas: 0 } as const
 
@@ -25,8 +25,18 @@ it('não corta por atraso de um ponto nem quando não há leitura nenhuma', () =
 })
 
 it('junta os momentos seguidos sem resposta', () => {
-  expect(trechosSemResposta([0, 10, 100, null, 0, 33])).toEqual([{ de: 1, ate: 2 }, { de: 5, ate: 5 }])
+  expect(trechosSemResposta([0, 60, 100, null, 0, 33])).toEqual([{ de: 1, ate: 2, pct: 80 }, { de: 5, ate: 5, pct: 33 }])
+  // Perda pequena ao lado de queda total fica num trecho próprio.
+  expect(trechosSemResposta([2, 100])).toEqual([{ de: 0, ate: 0, pct: 2 }, { de: 1, ate: 1, pct: 100 }])
   expect(trechosSemResposta(undefined)).toEqual([])
+})
+
+it('escreve a data uma vez por dia e pula dias quando não cabem', () => {
+  const horas = (dias: number, porDia: number) =>
+    Array.from({ length: dias * porDia }, (_, i) => `2026-11-${String(1 + Math.floor(i / porDia)).padStart(2, '0')}T00:00:00-03:00`)
+  expect(inicioDosDias(horas(3, 4))).toEqual([4, 8])
+  expect(inicioDosDias(horas(30, 1)).length).toBeLessThanOrEqual(8)
+  expect(inicioDosDias([])).toEqual([])
 })
 
 it('mostra valores e momentos em português', () => {

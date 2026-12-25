@@ -56,7 +56,7 @@ export function AbaGraficos() {
                 aria-pressed={rede === o.valor}
                 onClick={() => setRede(o.valor)}
                 className={cn(
-                  'rounded px-2.5 py-1 text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'rounded px-2.5 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   rede === o.valor ? 'bg-brand-soft font-semibold' : 'text-muted-foreground hover:bg-surface-alt'
                 )}
               >

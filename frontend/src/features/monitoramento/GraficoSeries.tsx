@@ -1,8 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Medida } from '@/api/zabbix'
 import { corDoToken, useTheme } from '@/lib/theme'
-import { formatarMedida, rotuloMomento, trechosSemResposta, ultimoValor, type Serie } from './graficos'
+import { formatarMedida, inicioDosDias, rotuloMomento, trechosSemResposta, ultimoValor, type Serie } from './graficos'
 
 interface Props {
   /** De quem é o gráfico, para o leitor de tela. */
@@ -21,6 +21,8 @@ interface Props {
 export function GraficoSeries({ nome, momentos, passoMinutos, medidas, series, maximo, sincronia }: Props) {
   // Assina o tema para redesenhar com as cores certas quando ele muda.
   useTheme()
+  // Os gráficos sincronizados mostram a linha do instante; a caixa com os valores, só o que está sob o mouse.
+  const [comMouse, setComMouse] = useState(false)
   const presentes = series.filter((s) => medidas[s.medida])
   const falhas = medidas.sem_resposta_pct
   const pontos = useMemo(
@@ -41,17 +43,19 @@ export function GraficoSeries({ nome, momentos, passoMinutos, medidas, series, m
       role="img"
       aria-label={`${nome}: ${resumo || 'sem leitura'}${quedas.length ? `, ${quedas.length} trecho(s) com falta de resposta` : ''}`}
       className="h-36 w-full"
+      onMouseEnter={() => setComMouse(true)}
+      onMouseLeave={() => setComMouse(false)}
     >
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={pontos} syncId={sincronia} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={corDoToken('--border')} vertical={false} />
-          {quedas.map(({ de, ate }) => (
+          {quedas.map(({ de, ate, pct }) => (
             <ReferenceArea
               key={de}
               x1={de - 0.5}
               x2={ate + 0.5}
               fill={corDoToken('--status-danger')}
-              fillOpacity={0.22}
+              fillOpacity={0.08 + (0.24 * pct) / 100}
               ifOverflow="hidden"
             />
           ))}
@@ -60,19 +64,28 @@ export function GraficoSeries({ nome, momentos, passoMinutos, medidas, series, m
             type="number"
             domain={[0, Math.max(1, momentos.length - 1)]}
             tickFormatter={(i: number) => (momentos[i] ? rotuloMomento(momentos[i], passoMinutos) : '')}
+            ticks={passoMinutos >= 60 ? inicioDosDias(momentos) : undefined}
             tick={eixo}
             axisLine={false}
             tickLine={false}
-            minTickGap={36}
+            minTickGap={passoMinutos >= 60 ? 4 : 36}
             allowDecimals={false}
           />
-          <YAxis domain={[0, maximo ?? 'auto']} width={34} tickCount={3} tick={eixo} axisLine={false} tickLine={false} />
+          <YAxis
+            domain={[0, maximo ?? 'auto']}
+            width={34}
+            tickCount={3}
+            tickFormatter={(v: number) => v.toLocaleString('pt-BR')}
+            tick={eixo}
+            axisLine={false}
+            tickLine={false}
+          />
           <Tooltip
             isAnimationActive={false}
             cursor={{ stroke: corDoToken('--text-secondary'), strokeWidth: 1 }}
             content={({ active, payload }) => {
               const i = payload?.[0]?.payload?.i as number | undefined
-              if (!active || i === undefined) return null
+              if (!active || !comMouse || i === undefined) return null
               return (
                 <div className="rounded-md border border-border bg-surface px-3 py-2 text-xs shadow-md">
                   <p className="mb-1 text-muted-foreground">{rotuloMomento(momentos[i], passoMinutos, true)}</p>
