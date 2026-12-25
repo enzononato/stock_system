@@ -27,7 +27,32 @@ export interface Colaborador {
   superior_id?: number | null
   superior_nome?: string | null
   origem: 'rh' | 'manual'
+  /** Datas do RH, `AAAA-MM-DD`, sem hora. */
+  admissao?: string | null
+  demissao?: string | null
   sincronizado_em?: string | null
+}
+
+export type OrigemHistorico = 'rh' | 'equipamento' | 'termo' | 'acesso' | 'evento' | 'linha' | 'chamado'
+
+export interface EventoColaborador {
+  ocorrido_em: string
+  origem: OrigemHistorico
+  tipo: string
+  titulo: string
+  descricao: string | null
+  usuario: string | null
+  /** Id da tela que a origem abre: equipamento, evento de acesso ou chamado. */
+  referencia_id: number | null
+}
+
+export interface HistoricoColaborador {
+  colaborador_id: number
+  /** O que está com a pessoa agora. */
+  resumo: { equipamentos: number; acessos: number; linhas: number; chamados: number }
+  /** Do mais recente ao mais antigo. */
+  eventos: EventoColaborador[]
+  fontes_com_erro: string[]
 }
 
 export interface ListColaboradoresParams {
@@ -86,6 +111,12 @@ export async function listColaboradores(
 export async function getColaborador(id: number): Promise<Colaborador> {
   const res = await api.get(`/colaboradores/${id}`)
   return res.data as Colaborador
+}
+
+/** `GET /api/colaboradores/{id}/historico` — RH, equipamentos, termos, acessos, linhas e chamados. */
+export async function getHistoricoColaborador(id: number): Promise<HistoricoColaborador> {
+  const res = await api.get(`/colaboradores/${id}/historico`)
+  return res.data as HistoricoColaborador
 }
 
 export async function getColaboradorPorCpf(cpf: string): Promise<Colaborador> {

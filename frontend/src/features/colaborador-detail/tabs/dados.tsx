@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Colaborador } from '@/api/colaboradores'
-import { formatTelefone, upper } from '@/lib/format'
+import { formatDia, formatTelefone, tempoDeCasa, upper } from '@/lib/format'
 import { formatDateTime } from '@/lib/utils'
 import type { ColaboradorDetailTab } from '../types'
 
@@ -25,6 +25,9 @@ function DadosTab({ colaborador: c }: { colaborador: Colaborador }) {
 
   const linhas: { label: string; value: ReactNode }[] = [
     { label: 'Matrícula', value: c.matricula || VAZIO },
+    { label: 'Admissão', value: formatDia(c.admissao) || VAZIO },
+    ...(c.demissao ? [{ label: 'Desligamento', value: formatDia(c.demissao) }] : []),
+    { label: 'Tempo de casa', value: tempoDeCasa(c.admissao, c.demissao) || VAZIO },
     { label: 'E-mail', value: c.email || VAZIO },
     { label: 'Telefone', value: formatTelefone(c.telefone) || VAZIO },
     { label: 'Superior imediato', value: superior },

@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { ArrowLeft } from 'lucide-react'
-import { getColaborador, type Colaborador } from '@/api/colaboradores'
+import { getColaborador, getHistoricoColaborador, type Colaborador } from '@/api/colaboradores'
 import { DetailTabs } from '@/components/ui/DetailTabs'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { StatusPill } from '@/components/ui/StatusPill'
@@ -19,6 +19,14 @@ const SITUACOES: Record<Colaborador['situacao'], { label: string; tone: StatusTo
   desligado: { label: 'Desligado', tone: 'retired' },
 }
 
+/** O que está com a pessoa agora; cada número abre a aba dele. */
+const AGORA = [
+  { aba: 'equipamentos', campo: 'equipamentos', rotulo: 'Equipamentos com a pessoa' },
+  { aba: 'acessos', campo: 'acessos', rotulo: 'Acessos ativos' },
+  { aba: 'linhas', campo: 'linhas', rotulo: 'Linhas telefônicas' },
+  { aba: 'chamados', campo: 'chamados', rotulo: 'Chamados em aberto' },
+] as const
+
 export default function ColaboradorDetailPage() {
   const { id } = useParams<{ id: string }>()
   const colaboradorId = Number(id)
@@ -33,6 +41,13 @@ export default function ColaboradorDetailPage() {
     queryFn: () => getColaborador(colaboradorId),
     enabled: Number.isFinite(colaboradorId),
     retry: (count, err) => !(isAxiosError(err) && err.response?.status === 404) && count < 1,
+  })
+
+  const podeVerHistorico = tabs.some((t) => t.id === 'historico')
+  const { data: historico } = useQuery({
+    queryKey: ['colaborador-historico', colaboradorId],
+    queryFn: () => getHistoricoColaborador(colaboradorId),
+    enabled: podeVerHistorico && !!colaborador,
   })
 
   const voltar = (
@@ -87,6 +102,23 @@ export default function ColaboradorDetailPage() {
           {colaborador.setor && <span>{colaborador.setor}</span>}
         </p>
       </header>
+
+      {historico && (
+        <ul aria-label="Com esta pessoa agora" className="surface-panel grid grid-cols-2 sm:grid-cols-4">
+          {AGORA.map(({ aba, campo, rotulo }) => (
+            <li key={aba}>
+              <button
+                type="button"
+                onClick={() => selectTab(aba)}
+                className="flex w-full flex-col rounded-lg px-5 py-3.5 text-left hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="num text-heading-sm font-semibold">{historico.resumo[campo]}</span>
+                <span className="text-body-sm text-muted-foreground">{rotulo}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <DetailTabs tabs={tabs} activeId={activeTab?.id} onSelect={selectTab} label="Seções do colaborador">
         {Active && <Active colaborador={colaborador} />}

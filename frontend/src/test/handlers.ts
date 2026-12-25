@@ -24,4 +24,14 @@ export const handlers = [
   http.get('/api/items', () => HttpResponse.json({ items: [], total: 0 })),
 
   http.get('/api/history', () => HttpResponse.json({ items: [], total: 0 })),
+
+  // A ficha do colaborador sempre lê o histórico, para o resumo do topo.
+  http.get('/api/colaboradores/:id/historico', ({ params }) =>
+    HttpResponse.json({
+      colaborador_id: Number(params.id),
+      resumo: { equipamentos: 0, acessos: 0, linhas: 0, chamados: 0 },
+      eventos: [],
+      fontes_com_erro: [],
+    })
+  ),
 ]
