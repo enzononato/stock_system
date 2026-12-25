@@ -225,3 +225,56 @@ def test_dois_cadastros_com_o_mesmo_host_nao_escolhe_um(client_gestor, zabbix, i
     item(host="JZ-1500")
     maquinas = {m["equipamento"]["nome"]: m for m in client_gestor.get("/api/zabbix/maquinas").json()["maquinas"]}
     assert maquinas["JZ-1500"]["item"] is None
+
+
+# ── Conferência do inventário ────────────────────────────────────────────────
+
+def _conferencia(cliente):
+    resp = cliente.get("/api/zabbix/conferencia")
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def test_conferencia_mostra_o_que_falta_dos_dois_lados(client_tecnico, zabbix, item):
+    item(host="jz-1500.revalle.local")
+    item(tipo="Impressora", host=None, ip="10.99.0.130")
+    perdido = item(host="JZ-0001", revenda="Revalle Juazeiro")
+    sem_nome = item(tipo="Desktop", host=" ")
+    impressora = item(tipo="Impressora", host=None, ip=None)
+
+    dados = _conferencia(client_tecnico)
+    assert dados["conferidos"] == 2
+    # Câmeras não são cadastradas no Patrimônio: não entram como falta.
+    assert [e["nome"] for e in dados["sem_cadastro"]] == ["JZ-1200", "JZ-9999"]
+    assert {i["id"]: i["motivo"] for i in dados["fora_do_zabbix"]} == {
+        perdido: "nao_encontrado", sem_nome: "sem_identificacao", impressora: "sem_identificacao",
+    }
+    achado = next(i for i in dados["fora_do_zabbix"] if i["id"] == perdido)
+    assert (achado["host"], achado["revenda"], achado["status"]) == ("JZ-0001", "Revalle Juazeiro", "Disponível")
+    assert dados["repetidos"] == []
+
+
+def test_conferencia_ignora_baixados_e_tipos_que_o_zabbix_nao_acompanha(client_tecnico, zabbix, item):
+    item(host="JZ-0001", is_active=0)
+    item(tipo="Celular")
+    item(tipo="Switch")
+    dados = _conferencia(client_tecnico)
+    assert dados["fora_do_zabbix"] == []
+    assert dados["conferidos"] == 0
+
+
+def test_conferencia_aponta_cadastro_repetido(client_gestor, zabbix, item):
+    ids = [item(host="JZ-1500"), item(host="jz-1500 ")]
+    dados = _conferencia(client_gestor)
+    assert [(r["equipamento"]["nome"], [i["id"] for i in r["itens"]]) for r in dados["repetidos"]] == [("JZ-1500", ids)]
+    assert "JZ-1500" not in [e["nome"] for e in dados["sem_cadastro"]]
+    assert dados["conferidos"] == 0
+
+
+def test_conferencia_ip_repetido_no_zabbix_nao_vira_palpite(client_gestor, zabbix, item):
+    ident = item(tipo="Impressora", host=None, ip="10.99.0.99")
+    assert [(i["id"], i["motivo"]) for i in _conferencia(client_gestor)["fora_do_zabbix"]] == [(ident, "ambiguo")]
+
+
+def test_conferencia_so_para_a_ti(client_aprendiz, zabbix):
+    assert client_aprendiz.get("/api/zabbix/conferencia").status_code == 403

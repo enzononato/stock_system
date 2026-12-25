@@ -25,3 +25,17 @@ def itens_por_host() -> dict[str, dict]:
             {"id": linha["id"], "colaborador": linha["colaborador"] or None, "revenda": linha["revenda"]}
         )
     return {host: itens[0] for host, itens in achados.items() if host and len(itens) == 1}
+
+
+def itens_para_conferir(tipos: list[str]) -> list[dict]:
+    """Equipamentos ativos desses tipos, com o que a conferência compara e mostra."""
+    marcas = ", ".join(["%s"] * len(tipos))
+    with get_cursor(commit=False) as cur:
+        cur.execute(
+            "SELECT i.id, i.tipo, i.brand, i.model, i.host, i.ip, i.revenda, i.status, "
+            "COALESCE(c.nome, i.assigned_to) AS colaborador "
+            "FROM items i LEFT JOIN colaboradores c ON c.id = i.colaborador_id "
+            f"WHERE i.is_active = 1 AND i.tipo IN ({marcas}) ORDER BY i.id",
+            tuple(tipos),
+        )
+        return list(cur.fetchall())

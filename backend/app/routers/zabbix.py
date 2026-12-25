@@ -2,6 +2,7 @@
 
 - GET  /api/zabbix/resumo       problemas abertos e equipamentos monitorados (Gestor e Técnico)
 - GET  /api/zabbix/maquinas     computadores: antivírus, atualizações, disco e cadastro (Gestor e Técnico)
+- GET  /api/zabbix/conferencia  diferenças entre o Zabbix e o cadastro (Gestor e Técnico)
 - GET  /api/zabbix/itens/{id}   o que o Zabbix sabe de um equipamento do Patrimônio (Gestor e Técnico)
 - GET  /api/zabbix/niveis       níveis de falha (Gestor e Técnico)
 - POST /api/zabbix/niveis, PUT e DELETE /api/zabbix/niveis/{id}  cadastro dos níveis (Gestor)
@@ -14,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.db.inventory_manager_db import InventoryDBManager
 from app.db.nivel_falha_db import NivelFalhaDBManager, NivelRepetido
-from app.db.zabbix_vinculo_db import itens_por_host, nome_curto
+from app.db.zabbix_vinculo_db import itens_para_conferir, itens_por_host, nome_curto
 from app.dependencies import (
     CurrentUser,
     get_audit_context,
@@ -22,7 +23,7 @@ from app.dependencies import (
     gestor_only,
     gestor_or_tecnico,
 )
-from app.schemas.zabbix import FichaZabbix, Maquinas, NivelFalha, NivelFalhaResponse, ResumoZabbix
+from app.schemas.zabbix import Conferencia, FichaZabbix, Maquinas, NivelFalha, NivelFalhaResponse, ResumoZabbix
 from app.services import zabbix, zabbix_maquinas
 from app.services.audit import AuditContext
 
@@ -86,6 +87,13 @@ def listar_maquinas(_: CurrentUser = Depends(gestor_or_tecnico)):
             for e in equipamentos if e["id"] in leituras
         ]
     }
+
+
+@router.get("/conferencia", response_model=Conferencia)
+def conferir_inventario(_: CurrentUser = Depends(gestor_or_tecnico)):
+    with _erros_do_zabbix():
+        equipamentos = zabbix.resumo()["equipamentos"]
+    return zabbix_maquinas.conferir(itens_para_conferir(list(zabbix_maquinas.TIPOS_CONFERIDOS)), equipamentos)
 
 
 @router.get("/itens/{item_id}", response_model=FichaZabbix)

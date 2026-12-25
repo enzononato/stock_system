@@ -111,6 +111,36 @@ class Maquinas(BaseModel):
     maquinas: list[Maquina]
 
 
+class ItemConferido(BaseModel):
+    id: int
+    tipo: str
+    brand: Optional[str]
+    model: Optional[str]
+    host: Optional[str]
+    ip: Optional[str]
+    revenda: Optional[str]
+    status: str
+    colaborador: Optional[str]
+
+
+class ItemForaDoZabbix(ItemConferido):
+    # ambiguo = o Zabbix tem mais de um equipamento com esse nome ou IP.
+    motivo: Literal["sem_identificacao", "nao_encontrado", "ambiguo"]
+
+
+class CadastroRepetido(BaseModel):
+    equipamento: EquipamentoMonitorado
+    itens: list[ItemConferido]
+
+
+class Conferencia(BaseModel):
+    # Equipamentos com exatamente um cadastro.
+    conferidos: int
+    sem_cadastro: list[EquipamentoMonitorado]
+    fora_do_zabbix: list[ItemForaDoZabbix]
+    repetidos: list[CadastroRepetido]
+
+
 class FichaZabbix(BaseModel):
     """O que o Zabbix sabe de um equipamento do Patrimônio. Tudo vazio = não localizado."""
 

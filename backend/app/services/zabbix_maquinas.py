@@ -26,6 +26,14 @@ DIAS_SEM_ATUALIZACAO = 60
 DISCO_CHEIO_PCT = 90
 PRIMEIRO_BUILD_WINDOWS_11 = 22000
 
+# Tipo no Patrimônio → grupo no Zabbix. Só os tipos cujo cadastro tem Host ou IP para comparar.
+TIPOS_CONFERIDOS = {
+    "Notebook": "PCs",
+    "Desktop": "PCs",
+    "Impressora": "Impressoras",
+    "Access Point": "APs",
+}
+
 CHAVES = {
     "system.sw.os": "so",
     "vm.memory.size[total]": "memoria",
@@ -145,13 +153,55 @@ def maquina(hostid: str) -> Optional[dict]:
         return None
 
 
-def localizar(item: dict, equipamentos: list[dict]) -> tuple[Optional[str], Optional[dict]]:
-    """Equipamento do Zabbix que corresponde ao cadastro: pelo host e, sem ele, pelo IP.
-    Mais de um candidato não vira palpite: devolve nenhum."""
+def _chaves(item: dict) -> set[tuple[str, str]]:
+    """Como o cadastro se identifica no Zabbix: pelo host e, sem ele, pelo IP."""
     host = nome_curto(item.get("host"))
     if host:
-        achados = [e for e in equipamentos if nome_curto(e["nome"]) == host]
-        return ("host", achados[0]) if len(achados) == 1 else (None, None)
-    enderecos = {e for e in (item.get("ip"), item.get("ip_snmp")) if e and e.strip()}
-    achados = [e for e in equipamentos if e["ip"] in {e.strip() for e in enderecos}]
-    return ("ip", achados[0]) if len(achados) == 1 else (None, None)
+        return {("host", host)}
+    return {("ip", e.strip()) for e in (item.get("ip"), item.get("ip_snmp")) if e and e.strip()}
+
+
+def _indexar(equipamentos: list[dict]) -> dict[tuple[str, str], list[dict]]:
+    indice: dict[tuple[str, str], list[dict]] = {}
+    for e in equipamentos:
+        indice.setdefault(("host", nome_curto(e["nome"])), []).append(e)
+        if e["ip"]:
+            indice.setdefault(("ip", e["ip"]), []).append(e)
+    return indice
+
+
+def _candidatos(item: dict, indice: dict[tuple[str, str], list[dict]]) -> list[tuple[str, dict]]:
+    achados = {e["id"]: (chave[0], e) for chave in _chaves(item) for e in indice.get(chave, [])}
+    return list(achados.values())
+
+
+def localizar(item: dict, equipamentos: list[dict]) -> tuple[Optional[str], Optional[dict]]:
+    """Equipamento do Zabbix que corresponde ao cadastro.
+    Mais de um candidato não vira palpite: devolve nenhum."""
+    achados = _candidatos(item, _indexar(equipamentos))
+    return achados[0] if len(achados) == 1 else (None, None)
+
+
+def conferir(itens: list[dict], equipamentos: list[dict]) -> dict:
+    """Diferenças entre o cadastro e o Zabbix. `itens` já vem só com os tipos de `TIPOS_CONFERIDOS`."""
+    indice = _indexar(equipamentos)
+    ligados: dict[str, list[dict]] = {}
+    fora = []
+    for item in itens:
+        achados = _candidatos(item, indice)
+        if len(achados) == 1:
+            ligados.setdefault(achados[0][1]["id"], []).append(item)
+            continue
+        motivo = "ambiguo" if achados else "nao_encontrado" if _chaves(item) else "sem_identificacao"
+        fora.append({**item, "motivo": motivo})
+    return {
+        "conferidos": sum(len(i) == 1 for i in ligados.values()),
+        "sem_cadastro": [
+            e for e in equipamentos if e["tipo"] in TIPOS_CONFERIDOS.values() and e["id"] not in ligados
+        ],
+        "fora_do_zabbix": fora,
+        "repetidos": [
+            {"equipamento": e, "itens": ligados[e["id"]]}
+            for e in equipamentos if len(ligados.get(e["id"], [])) > 1
+        ],
+    }
