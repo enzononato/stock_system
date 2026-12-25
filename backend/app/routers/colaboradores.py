@@ -78,7 +78,7 @@ def listar_colaboradores(
         # Jovem Aprendiz vê só o necessário para identificar a pessoa: CPF
         # mascarado e nenhum dado de contato.
         itens = [
-            {**i, "cpf": mascarar_cpf(i.get("cpf")), "email": None, "telefone": None}
+            {**i, "cpf": mascarar_cpf(i.get("cpf")), "email": None, "telefone": None, "admissao": None, "demissao": None}
             for i in itens
         ]
     return {"items": itens, "total": total}

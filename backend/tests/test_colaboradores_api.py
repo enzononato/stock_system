@@ -287,6 +287,11 @@ def test_data_em_ms_vira_dia_de_brasilia(apis):
     assert ler(apis)[0].demissao == date(2026, 12, 20)
 
 
+def test_admissao_vai_junto(apis):
+    apis.ativos = [pagina([func(1, "Ana", CPF_A, admissao=date(2020, 3, 2))])]
+    assert ler(apis)[0].admissao == date(2020, 3, 2)
+
+
 def test_cargo_filial_e_setor_por_id_e_cpf(apis):
     apis.ativos = [
         pagina(

@@ -40,6 +40,7 @@ managers em `app/db/`; as migrações partem delas.
 | 1200-1299 | Monitoramento (níveis de falha do Zabbix) |
 | 1300-1399 | Sites acompanhados e histórico de visitas |
 | 1400-1499 | Sistemas (tipo, endereço e suporte) |
+| 1500-1599 | Colaboradores: datas do RH |
 
 ## Como roda
 
