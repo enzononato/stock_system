@@ -114,6 +114,7 @@ describe('App com /e/:id', () => {
       </ThemeProvider>
     )
 
-    await waitFor(() => expect(chamado).toBe(true))
+    // A tela do equipamento é baixada só quando aberta: com a máquina carregada, passa dos 5 s de costume.
+    await waitFor(() => expect(chamado).toBe(true), { timeout: 15_000 })
   })
 })

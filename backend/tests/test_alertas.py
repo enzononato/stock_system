@@ -400,7 +400,16 @@ def test_alteracoes_ficam_na_auditoria(client_gestor):
 
 # ---------- agendamento ----------
 
-def test_diz_quando_conferiu_pela_ultima_vez(client_gestor, executar_sql):
+@pytest.fixture
+def nunca_conferido(executar_sql):
+    """`scheduler_execucoes` não é zerada entre os testes: a linha do job sai antes e depois."""
+    apagar = "DELETE FROM scheduler_execucoes WHERE nome = 'avaliar_alertas'"
+    executar_sql(apagar)
+    yield
+    executar_sql(apagar)
+
+
+def test_diz_quando_conferiu_pela_ultima_vez(client_gestor, executar_sql, nunca_conferido):
     assert client_gestor.get("/api/alertas").json() == {"alertas": [], "conferido_em": None}
     executar_sql("INSERT INTO scheduler_execucoes (nome, ultima_execucao, ultimo_status) VALUES ('avaliar_alertas', '2026-12-20 13:00:00', 'ok')")
     # O agendador grava em UTC; a tela recebe com o fuso.
