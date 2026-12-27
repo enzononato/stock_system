@@ -2,7 +2,8 @@
 
 - GET  /api/zabbix/resumo       problemas abertos e equipamentos monitorados (Gestor e Técnico)
 - GET  /api/zabbix/links        links de internet nas últimas 24 horas (Gestor e Técnico)
-- GET  /api/zabbix/links/{id}/historico  latência, perda e disponibilidade de um link (Gestor e Técnico)
+- GET  /api/zabbix/links/quedas  quando cada link caiu e por quanto tempo (Gestor e Técnico)
+- GET  /api/zabbix/links/{id}/historico  latência, perda, disponibilidade e quedas de um link (Gestor e Técnico)
 - PUT  /api/zabbix/links/{id}   operadora, contato e endereço de um link (Gestor e Técnico)
 - GET  /api/zabbix/servidores   processador, memória e discos dos servidores (Gestor e Técnico)
 - GET  /api/zabbix/maquinas     computadores: antivírus, atualizações, disco e cadastro (Gestor e Técnico)
@@ -31,6 +32,7 @@ from app.dependencies import (
     gestor_only,
     gestor_or_tecnico,
 )
+from app.schemas.sites import QuedaDe
 from app.schemas.zabbix import (
     Conferencia,
     DadosOperadora,
@@ -107,6 +109,12 @@ def listar_links(_: CurrentUser = Depends(gestor_or_tecnico)):
     # Fora do cache: a operadora trocada aparece na próxima leitura da tela.
     operadoras = LinkInternetDBManager().todos()
     return [{**link, **operadoras.get(link["equipamento"]["id"], {})} for link in lidos]
+
+
+@router.get("/links/quedas", response_model=list[QuedaDe])
+def quedas_dos_links(dias: int = Query(7, ge=1, le=30), _: CurrentUser = Depends(gestor_or_tecnico)):
+    with _erros_do_zabbix():
+        return zabbix_links.quedas(dias)
 
 
 @router.get("/links/{link_id}/historico", response_model=HistoricoLink)

@@ -1,7 +1,8 @@
 """Visita os sites acompanhados e diz se estão no ar.
 
 Uma visita é um GET que só olha o código da resposta: o conteúdo não é baixado nem guardado.
-A visita sai deste servidor, então "fora" quer dizer "daqui não abre".
+A visita sai deste servidor, então "fora" quer dizer "daqui não abre". Quando é o proxy da rede
+que barra a visita, nada é gravado como falha: o site ganha um aviso.
 """
 from __future__ import annotations
 
@@ -15,9 +16,11 @@ from typing import Optional
 
 import httpx
 
+from app.core.config import settings
 from app.core.tempo import FUSO_BRASILIA
 from app.db.site_db import SiteDBManager
 from app.schemas.sites import endereco_proibido
+from app.services import quedas as _quedas
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +34,15 @@ PONTO = timedelta(minutes=30)
 RECENTE = timedelta(minutes=30)
 # Sem visita há mais tempo que isto, a tela não afirma nada.
 VALIDADE = timedelta(minutes=5)
+# período: (janela, passo) em segundos.
+HORA = 3600
+PERIODOS = {
+    "1h": (HORA, 60), "6h": (6 * HORA, 300), "24h": (24 * HORA, 900),
+    "3d": (72 * HORA, HORA), "7d": (168 * HORA, HORA), "30d": (720 * HORA, 6 * HORA),
+}
+AVISO_SENHA = "O proxy da rede pediu usuário e senha para abrir este endereço"
+AVISO_BARRADO = "O proxy da rede não deixou abrir este endereço"
+AVISO_PROXY_FORA = "O proxy da rede não respondeu"
 # O site respondeu, só pediu login ou não aceita visita simples: está no ar.
 RESPOSTAS_COM_LOGIN = {401, 403, 405, 429}
 
@@ -61,6 +73,21 @@ def _conferir_destino(pedido: httpx.Request) -> None:
         raise EnderecoProibido()
 
 
+def _certificado(erro: Exception) -> bool:
+    texto = f"{erro} {erro.__cause__ or ''}".lower()
+    return isinstance(erro.__cause__, ssl.SSLError) or "certificate" in texto or "ssl" in texto
+
+
+def _aviso(erro: Exception, proxy: Optional[str]) -> Optional[str]:
+    """O que impediu a visita antes de ela chegar ao site; `None` = a falha é do site."""
+    if isinstance(erro, httpx.ProxyError):
+        # Os outros códigos (502, 503, 504) dizem que o proxy tentou e o site não respondeu.
+        return {"407": AVISO_SENHA, "403": AVISO_BARRADO}.get(str(erro)[:3])
+    if proxy and isinstance(erro, (httpx.ConnectError, httpx.ConnectTimeout)) and not _certificado(erro):
+        return AVISO_PROXY_FORA
+    return None
+
+
 def _motivo(erro: Exception) -> str:
     if isinstance(erro, EnderecoProibido):
         return "O endereço aponta para o próprio servidor"
@@ -68,9 +95,9 @@ def _motivo(erro: Exception) -> str:
         return f"Não respondeu em {TIMEOUT_SEGUNDOS} segundos"
     if isinstance(erro, httpx.TooManyRedirects):
         return "Redireciona sem parar"
-    texto = f"{erro} {erro.__cause__ or ''}".lower()
-    if isinstance(erro.__cause__, ssl.SSLError) or "certificate" in texto or "ssl" in texto:
+    if _certificado(erro):
         return "Certificado de segurança inválido"
+    texto = f"{erro} {erro.__cause__ or ''}".lower()
     if "name or service" in texto or "getaddrinfo" in texto or "name resolution" in texto or "no address" in texto:
         return "Endereço não encontrado"
     if "refused" in texto:
@@ -79,6 +106,9 @@ def _motivo(erro: Exception) -> str:
 
 
 def visitar(url: str) -> dict:
+    """Com `aviso`, a visita não chegou ao site e o resto não vale."""
+    proxy = settings.SITES_PROXY.strip() or None
+    sem_resposta = {"ok": False, "http_status": None, "tempo_ms": None, "erro": None, "aviso": None}
     inicio = time.monotonic()
     try:
         with httpx.Client(
@@ -86,18 +116,23 @@ def visitar(url: str) -> dict:
             follow_redirects=True,
             max_redirects=5,
             transport=_transporte,
+            proxy=proxy,
             event_hooks={"request": [_conferir_destino]},
             headers={"User-Agent": "Mozilla/5.0 (compatible; MonitorDeSites/1.0)"},
         ) as cliente, cliente.stream("GET", url) as resposta:
             codigo = resposta.status_code
     except (httpx.HTTPError, httpx.InvalidURL, EnderecoProibido) as erro:
-        return {"ok": False, "http_status": None, "tempo_ms": None, "erro": _motivo(erro)}
+        aviso = _aviso(erro, proxy)
+        return {**sem_resposta, "aviso": aviso, "erro": None if aviso else _motivo(erro)}
+    if codigo == httpx.codes.PROXY_AUTHENTICATION_REQUIRED:
+        return {**sem_resposta, "aviso": AVISO_SENHA}
     ok = codigo < 400 or codigo in RESPOSTAS_COM_LOGIN
     return {
         "ok": ok,
         "http_status": codigo,
         "tempo_ms": round((time.monotonic() - inicio) * 1000),
         "erro": None if ok else f"O site respondeu com o erro {codigo}",
+        "aviso": None,
     }
 
 
@@ -154,22 +189,96 @@ def _serie(visitas: list[dict], agora: datetime) -> list[dict]:
     ]
 
 
-def resumo(db: SiteDBManager) -> list[dict]:
-    agora = agora_utc()
+def _com_visitas(db: SiteDBManager, agora: datetime, janela: timedelta) -> list[tuple[dict, list[dict]]]:
+    """Cada site com a situação de agora e as visitas da janela."""
     por_site: dict[int, list[dict]] = {}
-    for v in db.visitas_desde(agora - JANELA):
+    for v in db.visitas_desde(agora - janela):
         por_site.setdefault(v["site_id"], []).append(v)
     lista = []
     for s in db.listar():
         visitas = por_site.get(s["id"], [])
         ultima = visitas[-1] if visitas else {}
-        certas = sum(bool(v["ok"]) for v in visitas)
-        lista.append({
+        lista.append(({
             **s,
             "situacao": situacao(visitas, agora) if s["ativo"] else "pausado",
             "verificado_em": _iso(ultima["verificado_em"]) if ultima else None,
             **{k: ultima.get(k) for k in ("http_status", "tempo_ms", "erro")},
-            "disponibilidade_pct": round(100 * certas / len(visitas), 2) if visitas else None,
-            "serie": _serie(visitas, agora),
-        })
+        }, visitas))
     return lista
+
+
+def situacoes(db: SiteDBManager) -> list[dict]:
+    """Só a situação de agora, sem as 24 horas: é o que os alertas conferem a cada minuto."""
+    return [site for site, _ in _com_visitas(db, agora_utc(), RECENTE)]
+
+
+def resumo(db: SiteDBManager) -> list[dict]:
+    agora = agora_utc()
+    return [
+        {
+            **site,
+            "disponibilidade_pct": _porcentagem(sum(bool(v["ok"]) for v in visitas), len(visitas)),
+            "serie": _serie(visitas, agora),
+        }
+        for site, visitas in _com_visitas(db, agora, JANELA)
+    ]
+
+
+def _porcentagem(certas: int, visitas: int) -> Optional[float]:
+    return round(100 * certas / visitas, 2) if visitas else None
+
+
+def _segundos(momento: datetime) -> float:
+    return momento.replace(tzinfo=timezone.utc).timestamp()
+
+
+def quedas(db: SiteDBManager, dias: int) -> list[dict]:
+    """As quedas de todos os sites, a mais recente primeiro."""
+    agora = agora_utc()
+    por_site: dict[int, list[dict]] = {}
+    for v in db.falhas_desde(agora - timedelta(days=dias)):
+        por_site.setdefault(v["site_id"], []).append(v)
+    achadas = [
+        {"id": str(s["id"]), "nome": s["nome"], **q}
+        for s in db.listar() for q in _achar(por_site.get(s["id"], []), agora)
+    ]
+    return sorted(achadas, key=lambda q: q["inicio"], reverse=True)
+
+
+def _achar(visitas: list[dict], agora: datetime) -> list[dict]:
+    return _quedas.achar(
+        ((_segundos(v["verificado_em"]), bool(v["ok"]), v["erro"]) for v in visitas), _segundos(agora)
+    )
+
+
+def historico(db: SiteDBManager, site_id: int, periodo: str) -> dict:
+    """Um site num período. O último ponto é o que está em andamento."""
+    agora = agora_utc()
+    janela, passo = PERIODOS[periodo]
+    fim = (int(_segundos(agora)) // passo + 1) * passo
+    inicio = datetime.fromtimestamp(fim - janela, timezone.utc).replace(tzinfo=None)
+    pontos = {p["ponto"]: p for p in db.pontos(site_id, inicio, passo)}
+    visitas = sum(p["visitas"] for p in pontos.values())
+    respostas = sum(p["respostas"] for p in pontos.values())
+    primeira = min((p["primeira"] for p in pontos.values()), default=None)
+    vazio = {"visitas": 0, "falhas": 0, "media": None, "maior": None}
+    return {
+        "passo_minutos": passo // 60,
+        "disponibilidade_pct": _porcentagem(visitas - sum(p["falhas"] for p in pontos.values()), visitas),
+        "media_ms": round(sum(p["soma"] or 0 for p in pontos.values()) / respostas, 1) if respostas else None,
+        "menor_ms": min((p["menor"] for p in pontos.values() if p["menor"] is not None), default=None),
+        "maior_ms": max((p["maior"] for p in pontos.values() if p["maior"] is not None), default=None),
+        # Uma ou duas visitas a menos no começo são atraso, não falta de histórico.
+        "leituras_desde": (
+            _iso(primeira) if primeira and primeira > inicio + timedelta(seconds=max(2 * passo, 300)) else None
+        ),
+        "serie": [
+            {
+                "inicio": _iso(inicio + timedelta(seconds=i * passo)),
+                "tempo_ms": None if p["media"] is None else round(p["media"]),
+                "pico_ms": p["maior"], "visitas": p["visitas"], "falhas": p["falhas"],
+            }
+            for i in range(janela // passo) for p in [pontos.get(i, vazio)]
+        ],
+        "quedas": _achar(db.falhas_desde(inicio, site_id), agora),
+    }

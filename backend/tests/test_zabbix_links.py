@@ -163,6 +163,23 @@ def test_historico_so_de_link_e_so_para_a_ti(client_gestor, client_aprendiz, zab
     assert client_aprendiz.get("/api/zabbix/links/1/historico").status_code == 403
 
 
+def _pings(zabbix, foras, ate=200):
+    zabbix["historico"][3] = [("10", 60 * m, 0 if m in foras else 1) for m in range(ate, 0, -1)]
+
+
+def test_quedas_do_link_no_historico_e_de_todos(client_tecnico, client_aprendiz, zabbix):
+    # Cinco minutos fora, uma falha sozinha (não é queda) e dois minutos que ainda não acabaram.
+    _pings(zabbix, {100, 99, 98, 97, 96, 50, 2, 1})
+    [agora, antes] = client_tecnico.get("/api/zabbix/links/1/historico").json()["quedas"]
+    assert (agora["minutos"], agora["fim"]) == (2, None)
+    assert (antes["minutos"], antes["inicio"], antes["fim"]) == (
+        5, _hora(zabbix["agora"] - 6000), _hora(zabbix["agora"] - 5700),
+    )
+    todas = client_tecnico.get("/api/zabbix/links/quedas").json()
+    assert [(q["id"], q["nome"], q["minutos"]) for q in todas] == [("1", "Internet Juazeiro", 2), ("1", "Internet Juazeiro", 5)]
+    assert client_aprendiz.get("/api/zabbix/links/quedas").status_code == 403
+
+
 # ---------- dados da operadora ----------
 
 def test_tecnico_guarda_a_operadora_do_link(client_tecnico, zabbix):

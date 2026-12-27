@@ -72,11 +72,50 @@ class PontoSite(BaseModel):
     falhas: int
 
 
+class Queda(BaseModel):
+    """Duas ou mais leituras seguidas sem resposta."""
+
+    inicio: str
+    # `None` = ainda está fora.
+    fim: Optional[str]
+    minutos: int
+    motivo: Optional[str]
+
+
+class QuedaDe(Queda):
+    """Queda numa lista com vários sites ou links."""
+
+    id: str
+    nome: str
+
+
+class PontoHistorico(PontoSite):
+    tempo_ms: Optional[float]
+    # A resposta mais lenta do trecho.
+    pico_ms: Optional[float]
+
+
+class Historico(BaseModel):
+    """Um site ou link num período. `None` = sem leitura."""
+
+    passo_minutos: int
+    disponibilidade_pct: Optional[float]
+    media_ms: Optional[float]
+    menor_ms: Optional[float]
+    maior_ms: Optional[float]
+    # Quando as leituras começaram, se foi dentro do período.
+    leituras_desde: Optional[str]
+    serie: list[PontoHistorico]
+    quedas: list[Queda]
+
+
 class Site(BaseModel):
     id: int
     nome: str
     url: str
     ativo: bool
+    # Por que a última visita não chegou ao site. Não é falha dele.
+    aviso: Optional[str]
     situacao: SituacaoSite
     verificado_em: Optional[str]
     http_status: Optional[int]

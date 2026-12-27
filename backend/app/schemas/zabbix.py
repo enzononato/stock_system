@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.sites import PontoSite, endereco_http
+from app.schemas.sites import Historico, PontoHistorico, endereco_http
 
 # Tons de `StatusPill` no frontend.
 Tom = Literal["danger", "maintenance", "pending", "loaned", "available", "neutral"]
@@ -71,14 +71,6 @@ class Problema(BaseModel):
     equipamento: EquipamentoRef
 
 
-class PontoLink(PontoSite):
-    """Um trecho de ping: 15 minutos nas últimas 24 horas, de 1 minuto a 1 hora no histórico."""
-
-    tempo_ms: Optional[float]
-    # A leitura mais lenta do trecho.
-    pico_ms: Optional[float]
-
-
 class DadosOperadora(BaseModel):
     """O que o Zabbix não sabe do link. Em branco = sem informação."""
 
@@ -114,24 +106,13 @@ class Link(BaseModel):
     disponibilidade_pct: Optional[float]
     # Quando caiu ou voltou pela última vez; `None` = o Zabbix nunca viu mudar.
     desde: Optional[str]
-    serie: list[PontoLink]
+    serie: list[PontoHistorico]
 
 
-class HistoricoLink(BaseModel):
-    """Um link num período. `None` = sem leitura."""
-
+class HistoricoLink(Historico):
     equipamento: EquipamentoMonitorado
-    passo_minutos: int
-    # Minutos em que respondeu a pelo menos um dos testes.
-    disponibilidade_pct: Optional[float]
     # Testes que ficaram sem resposta.
     perda_pct: Optional[float]
-    media_ms: Optional[float]
-    menor_ms: Optional[float]
-    maior_ms: Optional[float]
-    # Quando as leituras começaram, se foi dentro do período.
-    leituras_desde: Optional[str]
-    serie: list[PontoLink]
 
 
 class Disco(BaseModel):

@@ -118,6 +118,10 @@ class Settings(BaseSettings):
     GO2RTC_USUARIO: str = "patrimonio"
     GO2RTC_SENHA: str = ""
 
+    # Proxy por onde saem as visitas aos sites acompanhados. Vazio = saída direta.
+    # Com usuário e senha (http://usuario:senha@proxy:3128), é segredo.
+    SITES_PROXY: str = ""
+
     # Zabbix (somente leitura): endereço que abre no navegador e token de API.
     # Vazio = monitoramento desligado (a API responde 503 com uma mensagem clara).
     ZABBIX_URL: str = ""

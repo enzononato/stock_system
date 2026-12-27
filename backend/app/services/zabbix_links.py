@@ -8,10 +8,12 @@ from __future__ import annotations
 import time
 from typing import Optional
 
+from app.services import quedas as _quedas
 from app.services import zabbix
 from app.services.zabbix_graficos import HORA, NOMES_QUEDA, guardado
 
 CACHE_SEGUNDOS = 60
+CACHE_QUEDAS_SEGUNDOS = 300
 # período: (janela, passo) em segundos.
 PERIODOS = {
     "1h": (HORA, 60), "6h": (6 * HORA, 300), "24h": (24 * HORA, 900),
@@ -20,8 +22,8 @@ PERIODOS = {
 PING, LATENCIA, PERDA = "icmpping", "icmppingsec", "icmppingloss"
 # history 3 = inteiro (respondeu ou não); 0 = decimal (tempo e perda).
 TIPOS = {PING: 3, LATENCIA: 0, PERDA: 0}
-# 7 dias de ping a cada minuto dão 10 mil valores por medida.
-LIMITE_VALORES = 200_000
+# 7 dias de ping a cada minuto dão 10 mil valores por link e medida.
+LIMITE_VALORES = 1_000_000
 
 
 def _ms(segundos: Optional[float]) -> Optional[float]:
@@ -140,6 +142,27 @@ def links() -> list[dict]:
     return resultado
 
 
+def _achar_quedas(lidas: dict[tuple[str, str], list], hostid: str) -> list[dict]:
+    pings = sorted(lidas.get((hostid, PING), []))
+    return _quedas.achar(((clock, valor >= 1, "Sem resposta ao ping") for clock, valor in pings), time.time())
+
+
+def quedas(dias: int) -> list[dict]:
+    """As quedas de todos os links, a mais recente primeiro."""
+    nomes = {e["id"]: e["nome"] for e in _links()}
+
+    def ler() -> dict[str, list[dict]]:
+        if not nomes:
+            return {}
+        with zabbix.abrir_cliente() as cliente:
+            lidas = _leituras(cliente, list(nomes), (PING,), int(time.time()) - 24 * HORA * dias)
+        return {i: _achar_quedas(lidas, i) for i in nomes}
+
+    lidas = guardado(("quedas dos links", dias), CACHE_QUEDAS_SEGUNDOS, ler)
+    achadas = [{"id": i, "nome": nome, **q} for i, nome in nomes.items() for q in lidas.get(i, [])]
+    return sorted(achadas, key=lambda q: q["inicio"], reverse=True)
+
+
 def historico(link_id: str, periodo: str) -> Optional[dict]:
     """Um link num período; `None` = não é um link do Zabbix."""
     link = localizar(link_id)
@@ -150,6 +173,10 @@ def historico(link_id: str, periodo: str) -> Optional[dict]:
         inicio, passo, total = _janela(periodo)
         with zabbix.abrir_cliente() as cliente:
             lidas = _leituras(cliente, [link_id], (PING, LATENCIA, PERDA), inicio)
-        return {"passo_minutos": passo // 60, **_resumir(lidas, link_id, inicio, passo, total)}
+        return {
+            "passo_minutos": passo // 60,
+            **_resumir(lidas, link_id, inicio, passo, total),
+            "quedas": _achar_quedas(lidas, link_id),
+        }
 
     return {"equipamento": link, **guardado(("link", link_id, periodo), CACHE_SEGUNDOS, ler)}

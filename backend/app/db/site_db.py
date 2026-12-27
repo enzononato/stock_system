@@ -8,7 +8,7 @@ from app.db.database_mysql import get_cursor
 from app.services import audit
 from app.services.audit import AuditContext
 
-_CAMPOS = "id, nome, url, ativo"
+_CAMPOS = "id, nome, url, ativo, aviso"
 
 
 class SiteRepetido(Exception):
@@ -49,6 +49,7 @@ class SiteDBManager:
                 # Outro endereço é outro site: as visitas antigas não falam dele.
                 if antes["url"] != dados["url"]:
                     cur.execute("DELETE FROM site_verificacoes WHERE site_id = %s", (site_id,))
+                    cur.execute("UPDATE sites SET aviso = NULL WHERE id = %s", (site_id,))
                 audit.record(ctx, "site", site_id, "editar", antes=antes, depois=dados, cur=cur)
                 return True
         except pymysql.err.IntegrityError as erro:
@@ -64,9 +65,16 @@ class SiteDBManager:
             return True
 
     def gravar_visitas(self, visitas: list[dict]) -> None:
-        """Ignora a visita de site apagado enquanto ela acontecia."""
+        """Ignora a visita de site apagado enquanto ela acontecia. A que a rede barrou só deixa o aviso."""
         with get_cursor() as cur:
             for v in visitas:
+                cur.execute(
+                    "UPDATE sites SET aviso = %(aviso)s WHERE id = %(site_id)s AND url = %(url)s "
+                    "AND NOT aviso <=> %(aviso)s",
+                    v,
+                )
+                if v["aviso"]:
+                    continue
                 cur.execute(
                     "INSERT INTO site_verificacoes (site_id, verificado_em, ok, http_status, tempo_ms, erro) "
                     "SELECT id, %(verificado_em)s, %(ok)s, %(http_status)s, %(tempo_ms)s, %(erro)s "
@@ -85,5 +93,33 @@ class SiteDBManager:
                 "SELECT site_id, verificado_em, ok, http_status, tempo_ms, erro "
                 "FROM site_verificacoes WHERE verificado_em >= %s ORDER BY verificado_em, id",
                 (inicio,),
+            )
+            return list(cur.fetchall())
+
+    def falhas_desde(self, inicio: datetime, site_id: Optional[int] = None) -> list[dict]:
+        """As falhas e a primeira visita depois de cada sequência delas: o que basta para achar as quedas."""
+        so_dele = "AND site_id = %(site_id)s" if site_id else ""
+        with get_cursor(commit=False) as cur:
+            cur.execute(
+                "SELECT site_id, verificado_em, ok, erro FROM ("
+                "SELECT id, site_id, verificado_em, ok, erro, "
+                "LAG(ok) OVER (PARTITION BY site_id ORDER BY verificado_em, id) AS anterior "
+                f"FROM site_verificacoes WHERE verificado_em >= %(inicio)s {so_dele}"
+                ") v WHERE ok = 0 OR anterior = 0 ORDER BY verificado_em, id",
+                {"inicio": inicio, "site_id": site_id},
+            )
+            return list(cur.fetchall())
+
+    def pontos(self, site_id: int, inicio: datetime, passo: int) -> list[dict]:
+        """Visitas somadas a cada `passo` segundos; só os trechos com visita."""
+        with get_cursor(commit=False) as cur:
+            cur.execute(
+                "SELECT TIMESTAMPDIFF(SECOND, %(inicio)s, verificado_em) DIV %(passo)s AS ponto, "
+                "COUNT(*) AS visitas, CAST(SUM(ok = 0) AS SIGNED) AS falhas, "
+                "COUNT(IF(ok, tempo_ms, NULL)) AS respostas, CAST(SUM(IF(ok, tempo_ms, NULL)) AS SIGNED) AS soma, "
+                "CAST(AVG(IF(ok, tempo_ms, NULL)) AS DOUBLE) AS media, MIN(IF(ok, tempo_ms, NULL)) AS menor, "
+                "MAX(IF(ok, tempo_ms, NULL)) AS maior, MIN(verificado_em) AS primeira "
+                "FROM site_verificacoes WHERE site_id = %(site_id)s AND verificado_em >= %(inicio)s GROUP BY ponto",
+                {"site_id": site_id, "inicio": inicio, "passo": passo},
             )
             return list(cur.fetchall())

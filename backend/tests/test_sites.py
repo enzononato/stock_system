@@ -23,6 +23,7 @@ def rede(monkeypatch):
         return httpx.Response(r)
 
     monkeypatch.setattr(sites, "_transporte", httpx.MockTransport(responder))
+    monkeypatch.setattr(sites.settings, "SITES_PROXY", "")
     return respostas
 
 
@@ -151,3 +152,110 @@ def test_tarefa_agendada_a_cada_minuto():
         assert scheduler.jobs_registrados()["visitar_sites"].a_cada_segundos == 60
     finally:
         scheduler.limpar_jobs()
+
+
+# ---------- a rede que não deixa visitar ----------
+
+def test_visita_que_a_rede_barrou_nao_e_queda_do_site(client_gestor, rede):
+    from app.services import sites
+
+    ident = _criar(client_gestor)
+    sites.visitar_todos()
+    rede["portal.teste"] = httpx.ProxyError("407 Proxy Authentication Required")
+    sites.visitar_todos()
+    site = _site(client_gestor, ident)
+    assert site["aviso"] == "O proxy da rede pediu usuário e senha para abrir este endereço"
+    # A visita que não saiu não conta: nem falha, nem tempo no ar.
+    assert (site["situacao"], site["disponibilidade_pct"], sum(p["visitas"] for p in site["serie"])) == ("no_ar", 100.0, 1)
+    rede["portal.teste"] = 407
+    sites.visitar_todos()
+    assert _site(client_gestor, ident)["aviso"].startswith("O proxy da rede pediu")
+    rede["portal.teste"] = httpx.ProxyError("403 Forbidden")
+    sites.visitar_todos()
+    assert _site(client_gestor, ident)["aviso"] == "O proxy da rede não deixou abrir este endereço"
+    rede["portal.teste"] = 200
+    sites.visitar_todos()
+    assert _site(client_gestor, ident)["aviso"] is None
+
+
+def test_visita_usa_o_proxy_configurado(monkeypatch):
+    from app.services import sites
+
+    usados = []
+
+    class Cliente(httpx.Client):
+        def __init__(self, **kw):
+            usados.append(kw.pop("proxy"))
+            super().__init__(**{**kw, "transport": httpx.MockTransport(lambda _: httpx.Response(200))})
+
+    monkeypatch.setattr(sites.httpx, "Client", Cliente)
+    monkeypatch.setattr(sites, "endereco_proibido", lambda _: False)
+    for proxy in ("", " http://proxy.teste:3128 "):
+        monkeypatch.setattr(sites.settings, "SITES_PROXY", proxy)
+        assert sites.visitar("https://portal.teste")["ok"] is True
+    assert usados == [None, "http://proxy.teste:3128"]
+
+
+def test_proxy_fora_do_ar_nao_derruba_todos_os_sites():
+    from app.services.sites import _aviso
+
+    recusou = httpx.ConnectError("[Errno 111] Connection refused")
+    assert _aviso(recusou, "http://proxy.teste:3128") == "O proxy da rede não respondeu"
+    # Sem proxy no caminho, quem recusou foi o site; certificado vencido e erro 503 também são dele.
+    assert _aviso(recusou, None) is None
+    assert _aviso(httpx.ConnectError("certificate verify failed"), "http://proxy.teste:3128") is None
+    assert _aviso(httpx.ProxyError("503 Service Unavailable"), "http://proxy.teste:3128") is None
+
+
+# ---------- histórico e quedas ----------
+
+def test_historico_do_site(client_gestor, client_aprendiz, executar_sql):
+    ident = _criar(client_gestor)
+    # Fora do ar entre 60 e 57 minutos atrás; uma falha sozinha aos 30.
+    for m in range(100, 0, -1):
+        _visita(executar_sql, ident, m, ok=m not in (60, 59, 58, 30), ms=400 if m == 10 else 100)
+    resp = client_gestor.get(f"/api/sites/{ident}/historico", params={"periodo": "24h"})
+    assert resp.status_code == 200, resp.text
+    h = resp.json()
+    assert (h["passo_minutos"], len(h["serie"])) == (15, 96)
+    assert (h["disponibilidade_pct"], h["menor_ms"], h["maior_ms"], h["media_ms"]) == (96.0, 100, 400, 103.1)
+    assert (sum(p["visitas"] for p in h["serie"]), sum(p["falhas"] for p in h["serie"])) == (100, 4)
+    assert max(p["pico_ms"] or 0 for p in h["serie"]) == 400
+    assert h["leituras_desde"] is not None
+    # Uma falha sozinha é instabilidade, não queda.
+    [q] = h["quedas"]
+    assert (q["minutos"], q["fim"] is not None) == (3, True)
+    assert client_gestor.get("/api/sites/999/historico").status_code == 404
+    assert client_gestor.get(f"/api/sites/{ident}/historico", params={"periodo": "1ano"}).status_code == 422
+    assert client_aprendiz.get(f"/api/sites/{ident}/historico").status_code == 403
+
+
+@pytest.mark.parametrize("periodo, passo, pontos", [
+    ("1h", 1, 60), ("6h", 5, 72), ("24h", 15, 96), ("3d", 60, 72), ("7d", 60, 168), ("30d", 360, 120),
+])
+def test_periodos_do_historico_do_site(client_gestor, executar_sql, periodo, passo, pontos):
+    ident = _criar(client_gestor)
+    _visita(executar_sql, ident, 1)
+    h = client_gestor.get(f"/api/sites/{ident}/historico", params={"periodo": periodo}).json()
+    assert (h["passo_minutos"], len(h["serie"]), sum(p["visitas"] for p in h["serie"])) == (passo, pontos, 1)
+
+
+def test_ultimas_quedas_de_todos_os_sites(client_gestor, client_tecnico, client_aprendiz, executar_sql):
+    portal, vendas = _criar(client_gestor), _criar(client_gestor, "Vendas", "https://vendas.teste")
+    for m in range(200, 0, -1):
+        _visita(executar_sql, portal, m, ok=not 100 <= m < 110)
+        _visita(executar_sql, vendas, m, ok=m > 5)
+    quedas = client_tecnico.get("/api/sites/quedas").json()
+    # A mais recente primeiro; a que ainda não acabou vem sem fim.
+    assert [(q["id"], q["nome"], q["minutos"], q["fim"] is None) for q in quedas] == [
+        (str(vendas), "Vendas", 5, True), (str(portal), "Portal", 10, False),
+    ]
+    assert client_aprendiz.get("/api/sites/quedas").status_code == 403
+
+
+def test_sistema_desligado_no_meio_da_queda_nao_estica_o_tempo(client_gestor, executar_sql):
+    ident = _criar(client_gestor)
+    for m, ok in [(503, True), (502, False), (501, False), (500, False), (2, True), (1, True)]:
+        _visita(executar_sql, ident, m, ok)
+    [q] = client_gestor.get("/api/sites/quedas").json()
+    assert (q["minutos"], q["fim"] is None) == (3, False)
