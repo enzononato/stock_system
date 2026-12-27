@@ -1,4 +1,4 @@
-"""Alertas: compara o que o Zabbix diz agora com os limites cadastrados pela TI.
+"""Alertas: compara o que o Zabbix e as visitas aos sites dizem agora com os limites cadastrados pela TI.
 
 A cada minuto (job `avaliar_alertas`):
 - passou do limite: a contagem começa; completou o tempo pedido, vira alerta;
@@ -21,9 +21,10 @@ from app.core.config import settings
 from app.core.tempo import agora_local
 from app.db.alerta_db import AlertaDBManager
 from app.db.chamado_db import ChamadoDBManager
+from app.db.site_db import SiteDBManager
 from app.schemas.alertas import SEM_VALOR
 from app.schemas.chamados import STATUS_ABERTOS
-from app.services import mail, zabbix, zabbix_servidores
+from app.services import mail, sites, zabbix, zabbix_servidores
 from app.services.audit import AuditContext
 
 logger = logging.getLogger(__name__)
@@ -35,12 +36,14 @@ BURACO_MAXIMO = timedelta(minutes=5)
 MINIMO_POR_UNIDADE = 3
 # Computador é desligado por rotina; máquina virtual cai junto com o servidor dela.
 FORA_DA_CONTA_DE_ENERGIA = ("PCs", "Links", "Maquinas virtuais", "Zabbix servers")
+# Conferidas pelo próprio sistema: continuam valendo com o Zabbix fora do ar.
+MEDIDAS_DE_SITE = ("site_fora", "site_lento")
 ASSINATURA = "Gestão de TI Revalle"
 
 NOMES = {
     "processador": "Processador", "memoria": "Memória", "disco": "Disco", "servidor_fora": "Servidor fora do ar",
     "link_fora": "Internet fora do ar", "link_lento": "Internet lenta", "energia": "Falta de energia",
-    "zabbix_fora": "Zabbix sem resposta",
+    "zabbix_fora": "Zabbix sem resposta", "site_fora": "Site fora do ar", "site_lento": "Site lento",
 }
 _TITULOS = {
     **NOMES, "processador": "Processador no limite", "memoria": "Memória no limite", "disco": "Disco quase cheio",
@@ -96,14 +99,29 @@ def _das_unidades(equipamentos: list[dict]) -> list[Leitura]:
     return leituras
 
 
-def _ler() -> tuple[list[Leitura], bool]:
-    """As leituras de agora e se o Zabbix respondeu."""
+def _dos_sites() -> list[Leitura]:
+    """Site pausado fica de fora, e o alerta dele encerra."""
+    leituras = []
+    for s in sites.situacoes(SiteDBManager()):
+        if s["situacao"] == "pausado":
+            continue
+        quem = (str(s["id"]), s["nome"], None)
+        fora = {"fora": 1, "sem_dados": None}.get(s["situacao"], 0)
+        leituras.append(Leitura("site_fora", *quem, fora, s["erro"] and f"{s['erro']}."))
+        leituras.append(Leitura("site_lento", *quem, None if s["situacao"] == "sem_dados" else s["tempo_ms"]))
+    return leituras
+
+
+def _do_zabbix() -> tuple[list[Leitura], bool]:
+    """As leituras de agora e se o Zabbix respondeu. Sem Zabbix configurado, não há o que conferir."""
+    if not zabbix.configurado():
+        return [], True
     monitoramento = Leitura("zabbix_fora", "", "Monitoramento (Zabbix)", None, 0)
     try:
         equipamentos = zabbix.resumo()["equipamentos"]
         servidores = zabbix_servidores.servidores()
     except (zabbix.ZabbixIndisponivel, zabbix.ZabbixRecusou):
-        detalhe = "Pode ser falta de energia ou de internet onde ele fica. Enquanto isso, os outros alertas não são conferidos."
+        detalhe = "Pode ser falta de energia ou de internet onde ele fica. Enquanto isso, só os sites são conferidos."
         return [monitoramento._replace(valor=1, detalhe=detalhe)], False
 
     leituras = [monitoramento, *_das_unidades(equipamentos)]
@@ -161,7 +179,7 @@ def _registrar(db: AlertaDBManager, leitura: Leitura, limite: dict, aberto: Opti
 
 
 def _encerrar(db: AlertaDBManager, aberto: dict, agora: datetime, *, voltou: bool) -> None:
-    """`voltou=False`: o limite foi desligado ou o equipamento saiu do Zabbix. Encerra sem aviso."""
+    """`voltou=False`: o limite foi desligado, ou o equipamento ou site saiu da conferência. Encerra sem aviso."""
     if aberto["ativo_em"] is None:
         db.descartar(aberto["id"])
         return
@@ -173,7 +191,8 @@ def _encerrar(db: AlertaDBManager, aberto: dict, agora: datetime, *, voltou: boo
 def avaliar() -> None:
     db, agora = AlertaDBManager(), agora_local()
     limites = {(limite["medida"], limite["alvo_id"]): limite for limite in db.limites()}
-    leituras, zabbix_respondeu = _ler()
+    leituras, zabbix_respondeu = _do_zabbix()
+    leituras += _dos_sites()
     abertos = {(a["medida"], a["alvo_id"]): a for a in db.em_aberto()}
     for leitura in leituras:
         limite = _limite_de(limites, leitura)
@@ -187,8 +206,8 @@ def avaliar() -> None:
             _registrar(db, leitura, limite, aberto, agora)
         elif aberto:
             _encerrar(db, aberto, agora, voltou=True)
-    if zabbix_respondeu:
-        for sobrou in abertos.values():
+    for sobrou in abertos.values():
+        if zabbix_respondeu or sobrou["medida"] in MEDIDAS_DE_SITE:
             _encerrar(db, sobrou, agora, voltou=False)
     _abrir_chamados(db, limites, agora)
     _avisar_por_email(db, limites, agora)
@@ -207,6 +226,8 @@ def descrever(alerta: dict) -> str:
         return f"{nome} em {valor}% (limite {limite}%)."
     if medida == "link_lento":
         return f"Internet lenta: {valor} ms para responder (limite {limite} ms)."
+    if medida == "site_lento":
+        return f"Site lento: {valor} ms para abrir (limite {limite} ms)."
     return " ".join(filter(None, [f"{_TITULOS[medida]}.", alerta["detalhe"]]))
 
 

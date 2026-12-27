@@ -7,14 +7,15 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.schemas.validators import validar_email
 
 Medida = Literal[
-    "processador", "memoria", "disco", "servidor_fora", "link_fora", "link_lento", "energia", "zabbix_fora"
+    "processador", "memoria", "disco", "servidor_fora", "link_fora", "link_lento", "energia", "zabbix_fora",
+    "site_fora", "site_lento",
 ]
 Gravidade = Literal["atencao", "critico"]
 
 # Medidas em que basta acontecer: não há número para comparar.
-SEM_VALOR = ("servidor_fora", "link_fora", "zabbix_fora")
+SEM_VALOR = ("servidor_fora", "link_fora", "zabbix_fora", "site_fora")
 MAXIMO_EMAILS = 20
-_MAXIMO = {"link_lento": 10_000}
+_MAXIMO = {"link_lento": 10_000, "site_lento": 10_000}
 
 
 class Limite(BaseModel):
@@ -25,7 +26,7 @@ class Limite(BaseModel):
     medida: Medida
     alvo_id: Optional[str] = Field(None, max_length=100)
     alvo_nome: Optional[str] = Field(None, max_length=150)
-    # Porcentagem ou, na internet lenta, milissegundos.
+    # Porcentagem ou, na internet e no site lentos, milissegundos.
     valor: Optional[int] = None
     duracao_min: int = Field(ge=0, le=1440)
     gravidade: Gravidade

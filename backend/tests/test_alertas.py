@@ -28,6 +28,8 @@ class Mundo:
             **{f"p{n}": _equip(f"p{n}", f"PC-{n}", "PCs", "SENHOR-DO-BONFIM", "fora") for n in range(9)},
         }
         self.falha = None
+        self.com_zabbix = True
+        self.sites = []
 
     def resumo(self):
         if self.falha:
@@ -53,6 +55,8 @@ def mundo(monkeypatch):
     from app.services import alertas, mail
 
     m = Mundo()
+    monkeypatch.setattr(alertas.zabbix, "configurado", lambda: m.com_zabbix)
+    monkeypatch.setattr(alertas.sites, "situacoes", lambda _db: m.sites)
     monkeypatch.setattr(alertas.zabbix, "resumo", m.resumo)
     monkeypatch.setattr(alertas.zabbix_servidores, "servidores", m.servidores)
     monkeypatch.setattr(alertas, "agora_local", lambda: m.agora)
@@ -202,6 +206,54 @@ def test_link_fora_e_link_lento(client_gestor, mundo):
     mundo.rodar(vezes=3)
     # O crítico vem primeiro.
     assert [(a["medida"], a["valor"]) for a in _alertas(client_gestor)] == [("link_fora", None), ("link_lento", 180)]
+
+
+def _site(ident, nome, situacao="no_ar", tempo=200, erro=None):
+    return {"id": ident, "nome": nome, "situacao": situacao, "tempo_ms": tempo, "erro": erro}
+
+
+def test_site_fora_do_ar_e_site_lento(client_gestor, mundo):
+    _limite(client_gestor, medida="site_fora", valor=None, duracao_min=2)
+    _limite(client_gestor, medida="site_lento", valor=3000, duracao_min=0, gravidade="atencao")
+    mundo.sites = [_site(1, "Portal", "fora", None, "Conexão recusada"), _site(2, "Banco", "instavel", 4200), _site(3, "ERP")]
+    mundo.rodar(vezes=3)
+    assert [(a["alvo_nome"], a["texto"]) for a in _alertas(client_gestor)] == [
+        ("Portal", "Site fora do ar. Conexão recusada."),
+        ("Banco", "Site lento: 4200 ms para abrir (limite 3000 ms)."),
+    ]
+    mundo.sites = [_site(1, "Portal"), _site(2, "Banco")]
+    mundo.rodar()
+    assert _alertas(client_gestor) == []
+
+
+def test_site_sem_leitura_mantem_e_pausado_encerra(client_gestor, mundo):
+    _limite(client_gestor, medida="site_fora", valor=None, duracao_min=0)
+    mundo.sites = [_site(1, "Portal", "fora", None)]
+    mundo.rodar()
+    mundo.sites = [_site(1, "Portal", "sem_dados", None)]
+    mundo.rodar()
+    assert len(_alertas(client_gestor)) == 1
+    mundo.sites = [_site(1, "Portal", "pausado", None)]
+    mundo.rodar()
+    assert _alertas(client_gestor) == []
+
+
+def test_sites_sao_conferidos_sem_o_zabbix(client_gestor, mundo):
+    from app.services import zabbix
+
+    _limite(client_gestor, medida="site_fora", valor=None, duracao_min=0)
+    mundo.sites = [_site(1, "Portal", "fora", None)]
+    mundo.falha = zabbix.ZabbixIndisponivel("fora")
+    mundo.rodar()
+    assert [a["alvo_nome"] for a in _alertas(client_gestor)] == ["Portal"]
+    # Site removido encerra mesmo com o Zabbix fora; sem Zabbix nenhum, nada quebra.
+    mundo.sites = []
+    mundo.rodar()
+    assert _alertas(client_gestor) == []
+    mundo.com_zabbix = False
+    mundo.sites = [_site(2, "Banco", "fora", None)]
+    mundo.rodar()
+    assert [a["alvo_nome"] for a in _alertas(client_gestor)] == ["Banco"]
 
 
 def test_servidor_fora(client_gestor, mundo):
@@ -416,17 +468,15 @@ def test_diz_quando_conferiu_pela_ultima_vez(client_gestor, executar_sql, nunca_
     assert client_gestor.get("/api/alertas").json()["conferido_em"] == "2026-12-20T13:00:00Z"
 
 
-def test_job_so_com_o_zabbix_configurado(monkeypatch):
+def test_job_roda_mesmo_sem_o_zabbix(monkeypatch):
+    """Os sites são conferidos pelo próprio sistema."""
     from app import jobs
-    from app.services import scheduler, zabbix
+    from app.services import scheduler
 
     try:
-        for url, esperado in (("", False), ("http://zabbix-teste", True)):
-            monkeypatch.setattr(zabbix.settings, "ZABBIX_URL", url)
-            monkeypatch.setattr(zabbix.settings, "ZABBIX_TOKEN", "token")
-            scheduler.limpar_jobs()
-            jobs.registrar_jobs()
-            assert ("avaliar_alertas" in scheduler.jobs_registrados()) is esperado
+        scheduler.limpar_jobs()
+        jobs.registrar_jobs()
+        assert "avaliar_alertas" in scheduler.jobs_registrados()
     finally:
         scheduler.limpar_jobs()
 
