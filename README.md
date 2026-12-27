@@ -169,7 +169,8 @@ segredo vai para o repositório: senhas, tokens e chaves só existem no `.env` d
 | `COLABORADORES_DESLIGAMENTO_DIAS` | Janela, em dias, dos desligamentos que abrem evento automático (padrão `30`). |
 | `COLETOR_RATE_LIMIT` | Limite por IP das rotas públicas do coletor de dados da máquina (padrão `30/minute`). |
 | `COLETOR_VALIDADE_MINUTOS` | Minutos de validade do código do coletor (padrão `15`); cada código aceita um único envio. |
-| `SCHEDULER_ENABLED` | `False` desliga o agendador de tarefas (sincronização, envio agendado de termos, consulta ao RevSign). |
+| `SCHEDULER_ENABLED` | `False` desliga o agendador de tarefas (sincronização, envio agendado de termos, consulta ao RevSign, alertas). |
+| `SCHEDULER_JOBS_DESLIGADOS` | Nomes de tarefas que não devem rodar neste servidor, separados por vírgula (ex.: `visitar_sites`). Vazio = todas rodam. |
 | `TOTP_ENCRYPTION_KEY` | Chave Fernet que cifra o segredo do 2FA no banco. Gere com `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. **Vazia = 2FA desligado.** Trocar a chave invalida os autenticadores já cadastrados. Com a chave definida, todo Gestor é levado a cadastrar o 2FA no primeiro login. |
 | `LOGIN_EMAIL_DOMINIO` | Domínio dos e-mails aceitos no login (padrão `revalle.com.br`). Só entra quem tem e-mail `@` desse domínio; contas antigas confirmam o e-mail no próximo login. |
 | `REVSIGN_ENABLED` | Padrão `False`: a integração com o RevSign fica desligada, e os termos seguem o fluxo manual (baixar, assinar, anexar o PDF). Com `True`, o termo é convertido em PDF e enviado ao RevSign; se faltar CPF válido ou e-mail do colaborador, ou se a conversão ou o envio falharem, o termo cai em assinatura manual com o motivo na tela. |
@@ -335,6 +336,7 @@ Documentação interativa (Swagger): `http://localhost:8000/api/docs`
 | Chamados | `/api/chamados` (Gestor e Técnico) |
 | Histórico do colaborador | `/api/colaboradores/{id}/historico` (Gestor e Técnico) |
 | Zabbix (rede, links, servidores, gráficos, quedas, segurança dos PCs) | `/api/zabbix/*` (Gestor e Técnico; só leitura) |
+| Alertas da rede, limites e e-mails avisados | `/api/alertas/*` (Gestor e Técnico; só o Gestor altera) |
 | Sistemas e acessos por função | `/api/acessos/*` |
 | Exportações Excel/PDF | `/api/exportacoes/*` (`estoque`, `historico`, `manutencoes`, `linhas`, `termos-pendentes`; `relatorio-mensal` só Gestor) |
 
