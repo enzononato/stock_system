@@ -1,11 +1,15 @@
-import type { Periodo } from '@/api/zabbix'
 import { cn } from '@/lib/utils'
-import { PERIODOS } from './graficos'
 
-export function SeletorPeriodo({ valor, onChange }: { valor: Periodo; onChange: (periodo: Periodo) => void }) {
+interface SeletorPeriodoProps<T extends string> {
+  opcoes: { valor: T; rotulo: string }[]
+  valor: T
+  onChange: (periodo: T) => void
+}
+
+export function SeletorPeriodo<T extends string>({ opcoes, valor, onChange }: SeletorPeriodoProps<T>) {
   return (
     <div role="group" aria-label="Período" className="inline-flex flex-wrap gap-1 rounded-md border border-border bg-surface p-1">
-      {PERIODOS.map((p) => (
+      {opcoes.map((p) => (
         <button
           key={p.valor}
           type="button"

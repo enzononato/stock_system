@@ -59,9 +59,10 @@ it('mostra os servidores, os links com a falta de resposta e quem mais caiu', as
   expect(await screen.findByRole('img', { name: 'SRV-ERP: Processador 30%, Memória 52,5%' })).toBeInTheDocument()
   expect(screen.getByText('Sem leitura neste período: SRV-PARADO.')).toBeInTheDocument()
   const links = within(screen.getByRole('region', { name: 'Links de internet' }))
-  expect(await links.findByRole('img', { name: 'Internet Bonfim: Resposta 4 ms, 1 trecho(s) com falta de resposta' })).toBeInTheDocument()
+  expect(await links.findByRole('img', { name: 'Internet Bonfim: Latência 4 ms, 1 trecho(s) com falta de resposta' })).toBeInTheDocument()
   expect(links.getByRole('listitem')).toHaveTextContent('66,67% no ar')
   expect(links.getByRole('listitem')).toHaveTextContent('15 min sem resposta')
+  expect(links.getByRole('button', { name: 'Histórico de Internet Bonfim' })).toBeInTheDocument()
   // Os links vêm antes dos servidores.
   expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')).slice(0, 2)).toEqual(['Links de internet', 'Servidores e máquinas virtuais'])
   const lista = within(await screen.findByRole('list', { name: 'Quem mais caiu' }))

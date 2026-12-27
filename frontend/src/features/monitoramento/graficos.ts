@@ -1,4 +1,4 @@
-import type { Graficos, Medida, Periodo } from '@/api/zabbix'
+import type { Graficos, Medida, Periodo, PeriodoLink } from '@/api/zabbix'
 
 export const PERIODOS: { valor: Periodo; rotulo: string }[] = [
   { valor: '1h', rotulo: '1 hora' },
@@ -6,6 +6,13 @@ export const PERIODOS: { valor: Periodo; rotulo: string }[] = [
   { valor: '24h', rotulo: '24 horas' },
   { valor: '7d', rotulo: '7 dias' },
   { valor: '30d', rotulo: '30 dias' },
+]
+export const PERIODOS_LINK: { valor: PeriodoLink; rotulo: string }[] = [
+  { valor: '1h', rotulo: '1 hora' },
+  { valor: '6h', rotulo: '6 horas' },
+  { valor: '24h', rotulo: '24 horas' },
+  { valor: '3d', rotulo: '3 dias' },
+  { valor: '7d', rotulo: '7 dias' },
 ]
 
 export interface Serie {
@@ -23,7 +30,11 @@ export const TRAFEGO: Serie[] = [
   { medida: 'entrada_mbps', nome: 'Recebido', cor: '--serie-1' },
   { medida: 'saida_mbps', nome: 'Enviado', cor: '--serie-2' },
 ]
-export const RESPOSTA: Serie[] = [{ medida: 'resposta_ms', nome: 'Resposta', cor: '--serie-1' }]
+export const RESPOSTA: Serie[] = [{ medida: 'resposta_ms', nome: 'Latência', cor: '--serie-1' }]
+export const LATENCIA: Serie[] = [
+  { medida: 'resposta_ms', nome: 'Média', cor: '--serie-1' },
+  { medida: 'pico_ms', nome: 'Pico', cor: '--serie-2' },
+]
 
 const UNIDADE: Record<Medida, string> = {
   cpu_pct: '%',
@@ -31,6 +42,7 @@ const UNIDADE: Record<Medida, string> = {
   entrada_mbps: ' Mb/s',
   saida_mbps: ' Mb/s',
   resposta_ms: ' ms',
+  pico_ms: ' ms',
   sem_resposta_pct: '%',
 }
 

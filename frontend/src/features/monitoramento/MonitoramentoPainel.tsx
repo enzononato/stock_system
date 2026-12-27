@@ -11,7 +11,8 @@ import { Atencao } from '@/features/painel/Atencao'
 import { montarAtencao } from '@/features/painel/montarAtencao'
 import { SitesResumo } from '@/features/sites/SitesResumo'
 import { CHAVE_SITES } from '@/features/sites/sites'
-import { LinksDoDia } from './GradeLinks'
+import { LinksDoDia } from './CartoesLinks'
+import { CHAVE_LINKS } from './links'
 import { MaisQuedas } from './MaisQuedas'
 import { SituacaoPorTipo } from './SituacaoPorTipo'
 import { CHAVE_RESUMO, INTERVALO_LEITURA } from './monitoramento'
@@ -23,7 +24,7 @@ export function MonitoramentoPainel({ alertas }: { alertas?: AlertasPainel }) {
   const navigate = useNavigate()
   const comum = { refetchInterval: INTERVALO_LEITURA, retry: false } as const
   const zabbix = useQuery({ queryKey: CHAVE_RESUMO, queryFn: getResumoZabbix, ...comum })
-  const links = useQuery({ queryKey: ['zabbix', 'links'], queryFn: listarLinks, enabled: zabbix.isSuccess, ...comum, refetchInterval: 5 * 60_000 })
+  const links = useQuery({ queryKey: CHAVE_LINKS, queryFn: listarLinks, enabled: zabbix.isSuccess, ...comum, refetchInterval: 60_000 })
   const servidores = useQuery({ queryKey: ['zabbix', 'servidores'], queryFn: listarServidores, enabled: zabbix.isSuccess, ...comum })
   const sites = useQuery({ queryKey: CHAVE_SITES, queryFn: listarSites, ...comum })
 
@@ -53,8 +54,8 @@ export function MonitoramentoPainel({ alertas }: { alertas?: AlertasPainel }) {
       {zabbix.isSuccess && (
         <Quadro
           titulo="Links de internet"
-          descricao="Tempo de resposta nas últimas 24 horas."
-          acao={<Link to="/monitoramento?aba=graficos" className={classeLink}>Ver outros períodos</Link>}
+          descricao="Últimas 24 horas. Barra mais alta, resposta mais lenta."
+          acao={<Link to="/monitoramento?aba=graficos" className={classeLink}>Ver os gráficos</Link>}
         >
           <LinksDoDia />
         </Quadro>

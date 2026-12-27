@@ -3,12 +3,12 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getGraficosDoItem, type Periodo } from '@/api/zabbix'
 import { GraficoSeries, Legenda } from './GraficoSeries'
 import { SeletorPeriodo } from './SeletorPeriodo'
-import { RESPOSTA, TRAFEGO, USO, semVazioInicial } from './graficos'
+import { PERIODOS, RESPOSTA, TRAFEGO, USO, semVazioInicial } from './graficos'
 
 const BLOCOS = [
   { titulo: 'Processador e memória', series: USO, maximo: 100 },
   { titulo: 'Tráfego de rede (Mb/s)', series: TRAFEGO },
-  { titulo: 'Tempo de resposta (ms)', series: RESPOSTA },
+  { titulo: 'Latência (ms)', series: RESPOSTA },
 ]
 
 /** Gráficos de um equipamento do cadastro. Só aparece o que o Zabbix mede nele. */
@@ -29,7 +29,7 @@ export function GraficosDoItem({ itemId }: { itemId: number }) {
     <section aria-label="Gráficos" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-heading-sm text-foreground">Ao longo do tempo</h3>
-        <SeletorPeriodo valor={periodo} onChange={setPeriodo} />
+        <SeletorPeriodo opcoes={PERIODOS} valor={periodo} onChange={setPeriodo} />
       </div>
       {!lido || blocos.length === 0 ? (
         <p className="text-sm text-muted-foreground">

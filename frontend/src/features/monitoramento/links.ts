@@ -1,12 +1,15 @@
-import type { EquipamentoMonitorado, Graficos, LinkInternet } from '@/api/zabbix'
+import type { EquipamentoMonitorado, Graficos, LinkInternet, Medida } from '@/api/zabbix'
 
-/** Um link de internet ao longo do tempo, venha do quadro do dia ou dos gráficos por período. */
+/** Leitura de todos os links; o histórico de cada um pendura o id nesta chave. */
+export const CHAVE_LINKS = ['zabbix', 'links'] as const
+
+/** Um link de internet ao longo do tempo. */
 export interface DadosLink {
   equipamento: EquipamentoMonitorado
   /** Começo de cada ponto, do mais antigo ao mais recente. */
   momentos: string[]
   passoMinutos: number
-  /** Tempo de resposta em ms; `null` = sem resposta ou sem leitura. */
+  /** Latência em ms; `null` = sem resposta ou sem leitura. */
   resposta: (number | null)[]
   /** Quanto faltou de resposta, de 0 a 100; `null` = sem leitura. */
   falha: (number | null)[]
@@ -17,17 +20,6 @@ export interface DadosLink {
 export function nomeDoLink(nome: string): { lugar: string; detalhe: string | null } {
   const partes = /^Internet\s+(?:-\s+)?(.+?)\s+-\s+(.+)$/i.exec(nome)
   return partes ? { lugar: partes[1].replace(/-/g, ' '), detalhe: partes[2] } : { lugar: nome, detalhe: null }
-}
-
-export function doDia({ equipamento, disponibilidade_pct, serie }: LinkInternet): DadosLink {
-  return {
-    equipamento,
-    momentos: serie.map((p) => p.inicio),
-    passoMinutos: 15,
-    resposta: serie.map((p) => p.tempo_ms),
-    falha: serie.map((p) => (p.visitas ? (100 * p.falhas) / p.visitas : null)),
-    noArPct: disponibilidade_pct,
-  }
 }
 
 function media(valores: (number | null)[]): number | null {
@@ -65,9 +57,45 @@ export function resumoLink({ resposta, falha, passoMinutos }: Pick<DadosLink, 'r
 }
 
 /** Primeiro o que está fora do ar, depois o que mais caiu. */
-export function ordenarLinks(links: DadosLink[]): DadosLink[] {
-  const fora = (l: DadosLink) => Number(l.equipamento.situacao === 'fora')
-  return [...links].sort((a, b) => fora(b) - fora(a) || (a.noArPct ?? 101) - (b.noArPct ?? 101))
+export function ordenarLinks<T extends { equipamento: EquipamentoMonitorado }>(links: T[], noArPct: (link: T) => number | null): T[] {
+  const fora = (l: T) => Number(l.equipamento.situacao === 'fora')
+  return [...links].sort((a, b) => fora(b) - fora(a) || (noArPct(a) ?? 101) - (noArPct(b) ?? 101))
+}
+
+/** Todos os links juntos: a média entre eles e o mais lento em cada instante. */
+export function latenciaGeral(links: Pick<LinkInternet, 'serie'>[]): {
+  momentos: string[]
+  medidas: Partial<Record<Medida, (number | null)[]>>
+} {
+  const momentos = (links.find((l) => l.serie.length)?.serie ?? []).map((p) => p.inicio)
+  const noPonto = (i: number, campo: 'tempo_ms' | 'pico_ms') =>
+    links.map((l) => l.serie[i]?.[campo] ?? null).filter((v): v is number => v !== null)
+  return {
+    momentos,
+    medidas: {
+      resposta_ms: momentos.map((_, i) => media(noPonto(i, 'tempo_ms'))),
+      pico_ms: momentos.map((_, i) => (noPonto(i, 'pico_ms').length ? Math.max(...noPonto(i, 'pico_ms')) : null)),
+    },
+  }
+}
+
+/** Verde até meia hora fora por semana, laranja até oito horas, vermelho daí em diante. */
+export function corDaDisponibilidade(pct: number | null): string | undefined {
+  if (pct === null) return undefined
+  if (pct >= 99.7) return 'var(--status-available)'
+  return pct >= 95 ? 'var(--status-maintenance)' : 'var(--status-danger)'
+}
+
+/** Telefone, e-mail ou site viram link; outro texto (ou endereço que não seja http) fica só escrito. */
+export function linkDoContato(contato: string | null): string | null {
+  if (!contato) return null
+  if (/^https?:\/\/\S+$/i.test(contato)) return contato
+  if (/^[^\s@:/]+@[^\s@:/]+\.[^\s@:/]+$/.test(contato)) return `mailto:${contato}`
+  return /^\+?[\d\s().-]{8,}$/.test(contato) ? `tel:${contato.replace(/[^\d+]/g, '')}` : null
+}
+
+export function enderecoDoLink({ endereco, equipamento }: Pick<LinkInternet, 'endereco' | 'equipamento'>): string | null {
+  return endereco ?? (equipamento.ip ? `http://${equipamento.ip}` : null)
 }
 
 /** Num link que responde em 8 ms, a linha de 150 ms achataria o gráfico: ela só entra quando a resposta chega perto. */

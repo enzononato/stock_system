@@ -38,15 +38,15 @@ export function AbaGraficos() {
 
   return (
     <div className="space-y-4">
-      <SeletorPeriodo valor={periodo} onChange={mudarPeriodo} />
+      <SeletorPeriodo opcoes={PERIODOS} valor={periodo} onChange={mudarPeriodo} />
 
       <QuadroDoGrupo
         titulo="Links de internet"
-        descricao="Tempo de resposta. O fundo vermelho marca quando faltou resposta."
+        descricao="Latência. O fundo vermelho marca quando faltou resposta."
         grupo="links"
         periodo={periodo}
       >
-        {(dados) => <GradeLinks links={doPeriodo(dados)} grande />}
+        {(dados) => <GradeLinks links={doPeriodo(dados)} />}
       </QuadroDoGrupo>
 
       <QuadroDoGrupo

@@ -137,11 +137,43 @@ export async function getResumoZabbix(): Promise<ResumoZabbix> {
   return data
 }
 
+export interface PontoLink extends PontoHistorico {
+  /** A leitura mais lenta do trecho. */
+  pico_ms: number | null
+}
+
+/** O que o Zabbix não sabe do link; `null` = sem informação. */
+export interface DadosOperadora {
+  operadora: string | null
+  contato: string | null
+  /** Tela do roteador. */
+  endereco: string | null
+}
+
 /** Últimas 24 horas de um link de internet. */
-export interface LinkInternet {
+export interface LinkInternet extends DadosOperadora {
   equipamento: EquipamentoMonitorado
+  /** `null` = o Zabbix não testa o ping deste link. */
   disponibilidade_pct: number | null
-  serie: PontoHistorico[]
+  /** Quando caiu ou voltou pela última vez; `null` = o Zabbix nunca viu mudar. */
+  desde: string | null
+  serie: PontoLink[]
+}
+
+export type PeriodoLink = '1h' | '6h' | '24h' | '3d' | '7d'
+
+export interface HistoricoLink {
+  equipamento: EquipamentoMonitorado
+  passo_minutos: number
+  disponibilidade_pct: number | null
+  /** Testes que ficaram sem resposta. */
+  perda_pct: number | null
+  media_ms: number | null
+  menor_ms: number | null
+  maior_ms: number | null
+  /** Quando as leituras começaram, se foi dentro do período. */
+  leituras_desde: string | null
+  serie: PontoLink[]
 }
 
 /** Uso agora de um servidor; `null` = sem leitura recente. */
@@ -154,7 +186,7 @@ export interface Servidor {
 }
 
 export type Periodo = '1h' | '6h' | '24h' | '7d' | '30d'
-export type Medida = 'cpu_pct' | 'memoria_pct' | 'entrada_mbps' | 'saida_mbps' | 'resposta_ms' | 'sem_resposta_pct'
+export type Medida = 'cpu_pct' | 'memoria_pct' | 'entrada_mbps' | 'saida_mbps' | 'resposta_ms' | 'pico_ms' | 'sem_resposta_pct'
 
 export interface MedidasEquipamento {
   equipamento: EquipamentoMonitorado
@@ -193,6 +225,15 @@ export async function getQuedas(dias: number): Promise<Quedas> {
 export async function listarLinks(): Promise<LinkInternet[]> {
   const { data } = await api.get<LinkInternet[]>('/zabbix/links')
   return data
+}
+
+export async function getHistoricoLink(id: string, periodo: PeriodoLink): Promise<HistoricoLink> {
+  const { data } = await api.get<HistoricoLink>(`/zabbix/links/${id}/historico`, { params: { periodo } })
+  return data
+}
+
+export async function salvarOperadora(id: string, dados: DadosOperadora): Promise<void> {
+  await api.put(`/zabbix/links/${id}`, dados)
 }
 
 export async function listarServidores(): Promise<Servidor[]> {

@@ -13,6 +13,8 @@ const problema = (id: string, nome: string, tipo: string, severidade = 3): Probl
   equipamento: { id, nome: id, tipo, local: null },
 })
 
+const SEM_DADOS = { desde: null, operadora: null, contato: null, endereco: null, serie: [] }
+
 describe('montarAtencao', () => {
   it('o alerta dos limites vem primeiro e não se repete como "fora do ar" nem como disco cheio', () => {
     const ativo = (parcial: Partial<AlertaRede>): AlertaRede => ({
@@ -45,8 +47,8 @@ describe('montarAtencao', () => {
         ],
       },
       links: [
-        { equipamento: eq({ id: '5', nome: 'Internet A', tipo: 'Links', situacao: 'no_ar' }), disponibilidade_pct: 38.94, serie: [] },
-        { equipamento: eq({ id: '6', nome: 'Internet B', tipo: 'Links', situacao: 'no_ar' }), disponibilidade_pct: 100, serie: [] },
+        { equipamento: eq({ id: '5', nome: 'Internet A', tipo: 'Links', situacao: 'no_ar' }), disponibilidade_pct: 38.94, ...SEM_DADOS },
+        { equipamento: eq({ id: '6', nome: 'Internet B', tipo: 'Links', situacao: 'no_ar' }), disponibilidade_pct: 100, ...SEM_DADOS },
       ],
       servidores: [
         { equipamento: eq({ id: '7', nome: 'SRV', tipo: 'Servidores', situacao: 'no_ar' }), cpu_pct: 1, memoria_pct: 1, discos: [{ nome: 'C:', usado_pct: 91 }, { nome: 'D:', usado_pct: 50 }] },
