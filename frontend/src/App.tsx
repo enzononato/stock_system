@@ -1,52 +1,57 @@
+import { Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import AppLayout from '@/components/layout/AppLayout'
 import { RestrictedAccess } from '@/components/layout/RestrictedAccess'
 import { PaginaNaoEncontrada } from '@/components/layout/PaginaNaoEncontrada'
 import LoginPage from '@/pages/LoginPage'
-import EsqueciSenhaPage from '@/pages/EsqueciSenhaPage'
-import RedefinirSenhaPage from '@/pages/RedefinirSenhaPage'
-import PerfilPage from '@/pages/PerfilPage'
-import DashboardPage from '@/pages/DashboardPage'
-import StockPage from '@/pages/StockPage'
-import ItemDetailPage from '@/pages/ItemDetailPage'
-import RegisterItemPage from '@/pages/RegisterItemPage'
-import PeripheralsPage from '@/pages/PeripheralsPage'
-import LinkPeripheralPage from '@/pages/LinkPeripheralPage'
-import LoanPage from '@/pages/LoanPage'
-import ReturnPage from '@/pages/ReturnPage'
-import RemovePage from '@/pages/RemovePage'
-import HistoryPage from '@/pages/HistoryPage'
-import ReportPage from '@/pages/ReportPage'
-import ChartsPage from '@/pages/ChartsPage'
-import TermsPage from '@/pages/TermsPage'
-import UsersPage from '@/pages/UsersPage'
-import UnidadesPage from '@/pages/UnidadesPage'
-import ColaboradoresPage from '@/pages/ColaboradoresPage'
-import ColaboradorDetailPage from '@/pages/ColaboradorDetailPage'
-import AuditPage from '@/pages/AuditPage'
-import LocaisPage from '@/pages/LocaisPage'
-import LinhasPage from '@/pages/LinhasPage'
-import LinhasRelatorioPage from '@/pages/LinhasRelatorioPage'
-import EtiquetasPage from '@/pages/EtiquetasPage'
 import EtiquetaRedirectPage from '@/pages/EtiquetaRedirectPage'
-import InventariosPage from '@/pages/InventariosPage'
-import InventarioLeituraPage from '@/pages/InventarioLeituraPage'
-import InventarioRelatorioPage from '@/pages/InventarioRelatorioPage'
-import ColetorPage from '@/features/coletor/ColetorPage'
-import ColetorConcluidoPage from '@/features/coletor/ColetorConcluidoPage'
 import { PosLoginRedirect } from '@/features/etiquetas/PosLoginRedirect'
-import SistemasPage from '@/pages/acessos/SistemasPage'
-import PacotesPage from '@/pages/acessos/PacotesPage'
-import AcessoEventosPage from '@/pages/acessos/AcessoEventosPage'
-import AcessoEventoDetailPage from '@/pages/acessos/AcessoEventoDetailPage'
-import ManutencoesPage from '@/pages/ManutencoesPage'
-import CamerasPage from '@/pages/CamerasPage'
-import MonitoramentoPage from '@/pages/MonitoramentoPage'
-import SitesPage from '@/pages/SitesPage'
-import ChamadosPage from '@/pages/ChamadosPage'
-import ChamadoDetailPage from '@/pages/ChamadoDetailPage'
+import { LoadingState } from '@/components/ui/StateBlocks'
 import { ToastContainer } from '@/components/ui/toast'
+import { telaSobDemanda } from '@/lib/telaSobDemanda'
+
+// Cada tela vira um arquivo à parte, baixado quando a pessoa a abre. O login fica junto por ser o começo.
+const EsqueciSenhaPage = telaSobDemanda(() => import('@/pages/EsqueciSenhaPage'))
+const RedefinirSenhaPage = telaSobDemanda(() => import('@/pages/RedefinirSenhaPage'))
+const PerfilPage = telaSobDemanda(() => import('@/pages/PerfilPage'))
+const DashboardPage = telaSobDemanda(() => import('@/pages/DashboardPage'))
+const StockPage = telaSobDemanda(() => import('@/pages/StockPage'))
+const ItemDetailPage = telaSobDemanda(() => import('@/pages/ItemDetailPage'))
+const RegisterItemPage = telaSobDemanda(() => import('@/pages/RegisterItemPage'))
+const PeripheralsPage = telaSobDemanda(() => import('@/pages/PeripheralsPage'))
+const LinkPeripheralPage = telaSobDemanda(() => import('@/pages/LinkPeripheralPage'))
+const LoanPage = telaSobDemanda(() => import('@/pages/LoanPage'))
+const ReturnPage = telaSobDemanda(() => import('@/pages/ReturnPage'))
+const RemovePage = telaSobDemanda(() => import('@/pages/RemovePage'))
+const HistoryPage = telaSobDemanda(() => import('@/pages/HistoryPage'))
+const ReportPage = telaSobDemanda(() => import('@/pages/ReportPage'))
+const ChartsPage = telaSobDemanda(() => import('@/pages/ChartsPage'))
+const TermsPage = telaSobDemanda(() => import('@/pages/TermsPage'))
+const UsersPage = telaSobDemanda(() => import('@/pages/UsersPage'))
+const UnidadesPage = telaSobDemanda(() => import('@/pages/UnidadesPage'))
+const ColaboradoresPage = telaSobDemanda(() => import('@/pages/ColaboradoresPage'))
+const ColaboradorDetailPage = telaSobDemanda(() => import('@/pages/ColaboradorDetailPage'))
+const AuditPage = telaSobDemanda(() => import('@/pages/AuditPage'))
+const LocaisPage = telaSobDemanda(() => import('@/pages/LocaisPage'))
+const LinhasPage = telaSobDemanda(() => import('@/pages/LinhasPage'))
+const LinhasRelatorioPage = telaSobDemanda(() => import('@/pages/LinhasRelatorioPage'))
+const EtiquetasPage = telaSobDemanda(() => import('@/pages/EtiquetasPage'))
+const InventariosPage = telaSobDemanda(() => import('@/pages/InventariosPage'))
+const InventarioLeituraPage = telaSobDemanda(() => import('@/pages/InventarioLeituraPage'))
+const InventarioRelatorioPage = telaSobDemanda(() => import('@/pages/InventarioRelatorioPage'))
+const ColetorPage = telaSobDemanda(() => import('@/features/coletor/ColetorPage'))
+const ColetorConcluidoPage = telaSobDemanda(() => import('@/features/coletor/ColetorConcluidoPage'))
+const SistemasPage = telaSobDemanda(() => import('@/pages/acessos/SistemasPage'))
+const PacotesPage = telaSobDemanda(() => import('@/pages/acessos/PacotesPage'))
+const AcessoEventosPage = telaSobDemanda(() => import('@/pages/acessos/AcessoEventosPage'))
+const AcessoEventoDetailPage = telaSobDemanda(() => import('@/pages/acessos/AcessoEventoDetailPage'))
+const ManutencoesPage = telaSobDemanda(() => import('@/pages/ManutencoesPage'))
+const CamerasPage = telaSobDemanda(() => import('@/pages/CamerasPage'))
+const MonitoramentoPage = telaSobDemanda(() => import('@/pages/MonitoramentoPage'))
+const SitesPage = telaSobDemanda(() => import('@/pages/SitesPage'))
+const ChamadosPage = telaSobDemanda(() => import('@/pages/ChamadosPage'))
+const ChamadoDetailPage = telaSobDemanda(() => import('@/pages/ChamadoDetailPage'))
 
 /**
  * Guard de papel. Antes redirecionava silenciosamente para "/" quando o
@@ -66,6 +71,7 @@ function RequireRole({ roles, children }: { roles: string[]; children: React.Rea
 export default function App() {
   return (
     <>
+      <Suspense fallback={<LoadingState />}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/e/:id" element={<EtiquetaRedirectPage />} />
@@ -359,6 +365,7 @@ export default function App() {
           <Route path="*" element={<PaginaNaoEncontrada />} />
         </Route>
       </Routes>
+      </Suspense>
 
       <PosLoginRedirect />
       <ToastContainer />

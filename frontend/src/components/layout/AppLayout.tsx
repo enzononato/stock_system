@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import Sidebar from './Sidebar'
@@ -8,6 +8,7 @@ import { PAPEL_PORTARIA, ROTAS_PORTARIA } from './navigation'
 import { AvisoDeFalha } from './AvisoDeFalha'
 import { FalhaDeTela } from './FalhaDeTela'
 import { Button } from '@/components/ui/button'
+import { LoadingState } from '@/components/ui/StateBlocks'
 import { Loader2, X } from 'lucide-react'
 
 export default function AppLayout() {
@@ -135,7 +136,9 @@ export default function AppLayout() {
           <div className="page-container-dense">
             <AvisoDeFalha />
             <FalhaDeTela key={location.pathname}>
-              <Outlet />
+              <Suspense fallback={<LoadingState />}>
+                <Outlet />
+              </Suspense>
             </FalhaDeTela>
           </div>
         </main>
