@@ -709,7 +709,7 @@ export default function LoanPage() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-body-sm">
               <thead className="border-b border-border text-caption text-muted-foreground">
                 <tr>

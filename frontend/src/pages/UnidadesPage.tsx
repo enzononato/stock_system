@@ -623,7 +623,7 @@ export default function UnidadesPage() {
           </div>
 
           <div className="rounded-md border border-border bg-surface">
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[720px] text-left text-body-sm">
                 <thead className="bg-surface-alt text-muted-foreground">
                   <tr>

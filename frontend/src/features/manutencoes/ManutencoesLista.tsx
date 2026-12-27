@@ -20,7 +20,7 @@ const celula =
 /** Tabela de manutenções (cartões em telas estreitas). */
 export function ManutencoesLista({ manutencoes, mostrarEquipamento }: Props) {
   return (
-    <div className="rounded-lg border border-border bg-surface md:overflow-x-auto">
+    <div className="relative rounded-lg border border-border bg-surface md:overflow-x-auto">
       <table className="block w-full text-sm md:table">
         <thead className="hidden md:table-header-group">
           <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">

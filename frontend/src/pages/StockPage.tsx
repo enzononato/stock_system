@@ -274,7 +274,7 @@ export default function StockPage() {
 
       {/* Tabela */}
       <div className="rounded-md border border-border bg-surface">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[960px] text-left">
             <thead className="bg-surface-alt text-muted-foreground">
               <tr>

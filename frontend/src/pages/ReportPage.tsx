@@ -363,7 +363,7 @@ export default function ReportPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full text-left text-body-sm min-w-[900px]">
                 <thead className="bg-surface-alt text-muted-foreground text-caption">
                   <tr>

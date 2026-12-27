@@ -432,7 +432,7 @@ export default function ChartsPage() {
             description="Tente selecionar outro mês ou ano no filtro acima."
           />
         ) : (
-          <div className="min-w-0 overflow-x-auto">
+          <div className="relative min-w-0 overflow-x-auto">
             <div className="min-w-[540px]">
               <ResponsiveContainer width="100%" height={320}>
                 <AreaChart data={loansChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -515,7 +515,7 @@ export default function ChartsPage() {
           ) : regVazio ? (
             <EmptyState title="Nenhum cadastro neste período." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <div className="min-w-[300px]">
                 <ResponsiveContainer width="100%" height={230}>
                   <AreaChart data={regChartData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>

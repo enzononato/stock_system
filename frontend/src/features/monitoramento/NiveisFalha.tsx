@@ -64,7 +64,7 @@ export function NiveisFalha({ podeEditar }: { podeEditar: boolean }) {
       {niveis.length === 0 ? (
         <EmptyState title="Nenhum nível cadastrado" description="Sem níveis, os problemas aparecem como “Sem nível”." />
       ) : (
-        <div className="surface-panel overflow-x-auto">
+        <div className="relative surface-panel overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b border-border bg-surface-alt">
               <tr>

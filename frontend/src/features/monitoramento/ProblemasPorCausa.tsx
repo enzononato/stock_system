@@ -68,7 +68,7 @@ function Grupo({ grupo }: { grupo: GrupoDeCausa }) {
         <StatusPill status={grupo.nivel.nome} tone={grupo.nivel.tom} className="hidden shrink-0 sm:inline-flex" />
       </button>
       {aberto && (
-        <div className="mb-3 ml-7 overflow-x-auto">
+        <div className="relative mb-3 ml-7 overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="sr-only">
               <tr>

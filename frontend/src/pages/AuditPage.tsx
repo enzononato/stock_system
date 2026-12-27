@@ -161,7 +161,7 @@ export default function AuditPage() {
         />
       ) : (
         <div className="surface-panel overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-surface-alt">
                 <tr>

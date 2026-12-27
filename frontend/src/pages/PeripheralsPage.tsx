@@ -408,7 +408,7 @@ export default function PeripheralsPage() {
             </Select>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-body-sm">
               <thead className="bg-surface-alt text-muted-foreground text-caption">
                 <tr>

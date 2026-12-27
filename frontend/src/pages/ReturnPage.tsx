@@ -484,7 +484,7 @@ export default function ReturnPage() {
             <StatusPill status="Pendente Devolução" />
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-body-sm">
               <thead className="border-b border-border text-caption text-muted-foreground">
                 <tr>
@@ -566,7 +566,7 @@ export default function ReturnPage() {
             Nenhum equipamento em campo encontrado para os critérios de busca.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-body-sm">
               <thead className="border-b border-border text-caption text-muted-foreground">
                 <tr>

@@ -11,7 +11,7 @@ interface TermosListaProps {
 
 export function TermosLista({ termos, mostrarItem = false }: TermosListaProps) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="relative overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-sm">
         <thead className="bg-surface-alt text-left text-xs font-medium text-muted-foreground">
           <tr>

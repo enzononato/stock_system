@@ -275,7 +275,7 @@ export default function EtiquetasPage() {
         <EmptyState title="Nenhum equipamento encontrado" description="Ajuste os filtros para listar equipamentos." />
       ) : (
         <div className="surface-panel overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-surface-alt">
                 <tr>
