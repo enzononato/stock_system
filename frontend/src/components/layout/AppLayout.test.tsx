@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/server'
 import { renderWithClient } from '@/test/render'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '@/lib/theme'
@@ -49,6 +51,16 @@ function renderLayout(caminho = '/stock') {
 describe('AppLayout', () => {
   afterEach(() => {
     liberarLogout()
+  })
+
+  it('o sininho conta os alertas de agora e leva até eles', async () => {
+    server.use(
+      http.get('/api/alertas', () =>
+        HttpResponse.json({ alertas: [{ id: 1, gravidade: 'critico' }, { id: 2, gravidade: 'atencao' }], conferido_em: null })
+      )
+    )
+    renderLayout()
+    expect(await screen.findByRole('link', { name: '2 alertas agora' })).toHaveAttribute('href', '/monitoramento?aba=alertas')
   })
 
   it.each(['/stock', '/register', '/register/coletor'])('em %s o menu mostra "Estoque e em uso" como a tela atual', (caminho) => {

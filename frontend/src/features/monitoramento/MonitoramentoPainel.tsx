@@ -6,6 +6,7 @@ import { getResumoZabbix, listarLinks, listarServidores } from '@/api/zabbix'
 import { Quadro } from '@/components/ui/Quadro'
 import { ErrorState } from '@/components/ui/StateBlocks'
 import { ChamadosPainel } from '@/features/chamados/ChamadosPainel'
+import { useAlertas } from '@/features/alertas/alertas'
 import { Atencao } from '@/features/painel/Atencao'
 import { montarAtencao } from '@/features/painel/montarAtencao'
 import { SitesResumo } from '@/features/sites/SitesResumo'
@@ -26,12 +27,15 @@ export function MonitoramentoPainel({ alertas }: { alertas?: AlertasPainel }) {
   const servidores = useQuery({ queryKey: ['zabbix', 'servidores'], queryFn: listarServidores, enabled: zabbix.isSuccess, ...comum })
   const sites = useQuery({ queryKey: CHAVE_SITES, queryFn: listarSites, ...comum })
 
+  const ativos = useAlertas()
+
   const itens = montarAtencao({
     zabbix: zabbix.data,
     links: links.data,
     servidores: servidores.data,
     sites: sites.data,
     alertas: alertas?.alertas,
+    ativos: ativos.data?.alertas,
   })
 
   return (

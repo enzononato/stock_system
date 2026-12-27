@@ -1,6 +1,8 @@
+import type { AlertaRede } from '@/api/alertas'
 import type { Alerta } from '@/api/painel'
 import type { LinkInternet, ResumoZabbix, Servidor } from '@/api/zabbix'
 import type { Site } from '@/api/sites'
+import { ENDERECO_ALERTAS, GRAVIDADES_ALERTA } from '@/features/alertas/alertas'
 import { foraDoAr, nomeTipo } from '@/features/monitoramento/monitoramento'
 import { agruparPorCausa } from '@/features/monitoramento/problemas'
 import { ROTULO_TIPO_ALERTA } from './alertas'
@@ -20,6 +22,8 @@ interface Fontes {
   servidores?: Servidor[]
   sites?: Site[]
   alertas?: Alerta[]
+  /** O que passou dos limites cadastrados. */
+  ativos?: AlertaRede[]
 }
 
 /** Abaixo disto o link caiu por mais de 15 minutos no dia. */
@@ -32,11 +36,21 @@ const CAUSAS = 4
 const rede = (tipo: string) => `/monitoramento?aba=equipamentos&tipo=${encodeURIComponent(tipo)}`
 
 /** O que a TI precisa olhar agora, de todas as áreas: primeiro o que parou, depois o que vai parar. */
-export function montarAtencao({ zabbix, links = [], servidores = [], sites = [], alertas = [] }: Fontes): ItemAtencao[] {
+export function montarAtencao({ zabbix, links = [], servidores = [], sites = [], alertas = [], ativos = [] }: Fontes): ItemAtencao[] {
+  const passouDoLimite = ativos.map((a): ItemAtencao => ({
+    chave: `limite-${a.id}`,
+    texto: a.alvo_nome,
+    detalhe: a.texto,
+    link: ENDERECO_ALERTAS,
+    tom: GRAVIDADES_ALERTA[a.gravidade].tom === 'danger' ? 'danger' : 'maintenance',
+  }))
+  const jaAvisado = (id: string, ...medidas: AlertaRede['medida'][]) =>
+    ativos.some((a) => a.alvo_id === id && medidas.includes(a.medida))
   const parou: ItemAtencao[] = []
   const vaiParar: ItemAtencao[] = []
 
   for (const { equipamento: e } of zabbix ? foraDoAr(zabbix) : []) {
+    if (jaAvisado(e.id, 'link_fora', 'servidor_fora')) continue
     parou.push({
       chave: `fora-${e.id}`,
       texto: `${e.nome} está fora do ar`,
@@ -66,6 +80,7 @@ export function montarAtencao({ zabbix, links = [], servidores = [], sites = [],
     })
   }
   for (const s of servidores) {
+    if (jaAvisado(s.equipamento.id, 'disco')) continue
     for (const d of s.discos.filter((x) => x.usado_pct >= DISCO_CHEIO_PCT)) {
       vaiParar.push({
         chave: `disco-${s.equipamento.id}-${d.nome}`,
@@ -92,5 +107,5 @@ export function montarAtencao({ zabbix, links = [], servidores = [], sites = [],
       tom: 'maintenance',
     })
   }
-  return [...parou, ...vaiParar]
+  return [...passouDoLimite, ...parou, ...vaiParar]
 }

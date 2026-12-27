@@ -25,6 +25,10 @@ export const handlers = [
 
   http.get('/api/history', () => HttpResponse.json({ items: [], total: 0 })),
 
+  // O sininho do topo aparece em toda tela da TI; os limites entram nos medidores e gráficos.
+  http.get('/api/alertas', () => HttpResponse.json({ alertas: [], conferido_em: new Date().toISOString() })),
+  http.get('/api/alertas/limites', () => HttpResponse.json([])),
+
   // A ficha do colaborador sempre lê o histórico, para o resumo do topo.
   http.get('/api/colaboradores/:id/historico', ({ params }) =>
     HttpResponse.json({

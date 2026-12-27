@@ -96,6 +96,24 @@ describe('MonitoramentoPage', () => {
     expect(within(screen.getByRole('region', { name: 'O que resolver primeiro' })).getByText('Não responde na rede')).toBeInTheDocument()
   })
 
+  it('os servidores levam aos limites, e o que passou do limite fica marcado', async () => {
+    server.use(
+      http.get('/api/alertas/limites', () =>
+        HttpResponse.json([
+          { id: 1, medida: 'memoria', alvo_id: null, alvo_nome: null, valor: 75, duracao_min: 10, gravidade: 'atencao', ativo: true, avisar_email: true, abrir_chamado: false },
+        ])
+      ),
+      http.get('/api/alertas/historico', () => HttpResponse.json({ items: [], total: 0 })),
+      http.get('/api/alertas/destinatarios', () => HttpResponse.json({ emails: [] }))
+    )
+    montar('/monitoramento')
+    const servidores = within(await screen.findByRole('region', { name: 'Servidores e máquinas virtuais' }))
+    expect(await servidores.findByTitle('Memória: 80%, acima do limite de 75%')).toBeInTheDocument()
+    await userEvent.click(servidores.getByRole('button', { name: 'Limites e alertas' }))
+    expect(screen.getByRole('tab', { name: 'Alertas' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByText('75% ou mais por 10 minutos')).toBeInTheDocument()
+  })
+
   it('uma célula do mapa abre os equipamentos daquele tipo e unidade', async () => {
     montar('/monitoramento')
     await userEvent.click(await screen.findByRole('button', { name: 'Firewalls em JUAZEIRO: 0 de 1 no ar' }))

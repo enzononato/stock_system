@@ -134,7 +134,7 @@ def test_disco_usa_o_mais_cheio(client_gestor, mundo):
     mundo.uso["1"] = (1, 1, [{"nome": "D:", "usado_pct": 92}, {"nome": "C:", "usado_pct": 88}])
     mundo.rodar()
     [a] = _alertas(client_gestor)
-    assert (a["valor"], a["detalhe"]) == (92, "Disco D:")
+    assert (a["valor"], a["detalhe"], a["texto"]) == (92, "Disco D:", "Disco D: em 92% (limite 85%).")
 
 
 def test_sem_leitura_mantem_o_alerta_e_nao_cria_outro(client_gestor, mundo):
@@ -228,7 +228,7 @@ def test_unidade_que_apaga_de_uma_vez(client_gestor, mundo, link, frase):
     mundo.rodar()
     [a] = _alertas(client_gestor)
     assert (a["alvo_nome"], a["valor"], a["limite"]) == ("SENHOR-DO-BONFIM", 75, 60)
-    assert a["detalhe"] == f"3 de 4 equipamentos pararam de responder. {frase}"
+    assert a["texto"] == f"Possível falta de energia. 3 de 4 equipamentos pararam de responder. {frase}"
 
 
 def test_unidade_pequena_nao_prova_falta_de_energia(client_gestor, mundo):

@@ -72,6 +72,8 @@ class Alerta(BaseModel):
     pior_valor: Optional[int]
     limite: Optional[int]
     detalhe: Optional[str]
+    # O que aconteceu, numa frase pronta para a tela.
+    texto: str
     desde: datetime
     encerrado_em: Optional[datetime]
     chamado_id: Optional[int]

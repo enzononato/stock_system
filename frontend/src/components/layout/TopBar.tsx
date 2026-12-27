@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { SinoAlertas } from '@/features/alertas/SinoAlertas'
 import { useTheme } from '@/lib/theme'
 import { getVisibleAcoes, localizarRota } from './navigation'
 
@@ -106,6 +107,8 @@ export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBar
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+
+          <SinoAlertas />
 
           <Button
             variant="ghost"

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { EquipamentoMonitorado, Problema } from '@/api/zabbix'
 import type { Site } from '@/api/sites'
 import type { Alerta } from '@/api/painel'
+import type { AlertaRede } from '@/api/alertas'
 import { montarAtencao } from './montarAtencao'
 
 const eq = (parcial: Partial<EquipamentoMonitorado>): EquipamentoMonitorado => ({
@@ -13,6 +14,24 @@ const problema = (id: string, nome: string, tipo: string, severidade = 3): Probl
 })
 
 describe('montarAtencao', () => {
+  it('o alerta dos limites vem primeiro e não se repete como "fora do ar" nem como disco cheio', () => {
+    const ativo = (parcial: Partial<AlertaRede>): AlertaRede => ({
+      id: 1, medida: 'servidor_fora', alvo_id: '1', alvo_nome: 'SRV', local: null, gravidade: 'critico', valor: null, pior_valor: null,
+      limite: null, detalhe: null, texto: 'Servidor fora do ar.', desde: '', encerrado_em: null, chamado_id: null, ...parcial,
+    })
+    const itens = montarAtencao({
+      zabbix: { lido_em: '', problemas: [], equipamentos: [eq({ nome: 'SRV', tipo: 'Servidores' }), eq({ id: '2' })] },
+      servidores: [{ equipamento: eq({ id: '7', nome: 'ERP', situacao: 'no_ar' }), cpu_pct: 1, memoria_pct: 1, discos: [{ nome: 'C:', usado_pct: 95 }] }],
+      ativos: [ativo({}), ativo({ id: 2, medida: 'disco', alvo_id: '7', alvo_nome: 'ERP', gravidade: 'atencao', texto: 'Disco C: em 95% (limite 90%).' })],
+    })
+    expect(itens.map((i) => [i.texto, i.detalhe, i.tom])).toEqual([
+      ['SRV', 'Servidor fora do ar.', 'danger'],
+      ['ERP', 'Disco C: em 95% (limite 90%).', 'maintenance'],
+      ['Catraca está fora do ar', 'Catracas, PETROLINA', 'danger'],
+    ])
+    expect(itens[0].link).toBe('/monitoramento?aba=alertas')
+  })
+
   it('junta rede, sites, links, servidores, alertas e computadores, com o que parou primeiro', () => {
     const itens = montarAtencao({
       zabbix: {

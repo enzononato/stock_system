@@ -11,10 +11,11 @@ interface VisaoGeralProps {
   dados: ResumoZabbix
   onSelect: (tipo: string, local: string | null) => void
   onVerProblemas: () => void
+  onVerLimites: () => void
 }
 
 /** Tudo da rede numa tela: o que caiu, onde, como estão os links e os servidores, e o que resolver. */
-export function VisaoGeral({ dados, onSelect, onVerProblemas }: VisaoGeralProps) {
+export function VisaoGeral({ dados, onSelect, onVerProblemas, onVerLimites }: VisaoGeralProps) {
   return (
     <div className="grid gap-4 xl:grid-cols-12">
       <Quadro titulo="Mapa da rede" descricao="Quantos estão no ar em cada unidade. Clique para ver quais." className="xl:col-span-8">
@@ -26,7 +27,16 @@ export function VisaoGeral({ dados, onSelect, onVerProblemas }: VisaoGeralProps)
       <Quadro titulo="Links de internet" descricao="Últimas 24 horas. Barra mais alta, resposta mais lenta." className="xl:col-span-6">
         <LinksUltimoDia />
       </Quadro>
-      <Quadro titulo="Servidores e máquinas virtuais" descricao="Uso agora, do mais apertado ao mais folgado." className="xl:col-span-6">
+      <Quadro
+        titulo="Servidores e máquinas virtuais"
+        descricao="Uso agora, do mais apertado ao mais folgado. O traço marca o limite."
+        className="xl:col-span-6"
+        acao={
+          <Button type="button" variant="outline" size="sm" onClick={onVerLimites}>
+            Limites e alertas
+          </Button>
+        }
+      >
         <UsoServidores />
       </Quadro>
       <Quadro

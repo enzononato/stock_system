@@ -33,9 +33,13 @@ def _repetido(limite: Limite) -> HTTPException:
     )
 
 
+def _com_texto(lista: list[dict]) -> list[dict]:
+    return [{**alerta, "texto": alertas.descrever(alerta)} for alerta in lista]
+
+
 @router.get("", response_model=AlertasAbertos)
 def listar_ativos(db: AlertaDBManager = Depends(get_alerta_db)):
-    return {"alertas": db.ativos(), "conferido_em": db.conferido_em()}
+    return {"alertas": _com_texto(db.ativos()), "conferido_em": db.conferido_em()}
 
 
 @router.get("/historico", response_model=Paginated[Alerta])
@@ -45,7 +49,7 @@ def listar_historico(
     db: AlertaDBManager = Depends(get_alerta_db),
 ):
     itens, total = db.historico(limit, offset)
-    return {"items": itens, "total": total}
+    return {"items": _com_texto(itens), "total": total}
 
 
 @router.get("/limites", response_model=list[LimiteResponse])
