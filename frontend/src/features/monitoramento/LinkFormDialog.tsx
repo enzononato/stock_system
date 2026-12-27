@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { salvarOperadora, type LinkInternet } from '@/api/zabbix'
+import { salvarOperadora, tirarLinkDaLista, type LinkInternet } from '@/api/zabbix'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -43,6 +43,18 @@ function Formulario({ link, onClose }: { link: LinkInternet; onClose: () => void
     onError: (erro) => toast(getErrorMessage(erro, 'Não foi possível salvar os dados do link.'), 'error'),
   })
 
+  const tirar = useMutation({
+    mutationFn: () => tirarLinkDaLista(id),
+    onSuccess: () => {
+      // Sai também do mapa, dos gráficos, das quedas e dos alertas.
+      void queryClient.invalidateQueries({ queryKey: ['zabbix'] })
+      void queryClient.invalidateQueries({ queryKey: ['alertas'] })
+      toast('Link fora da lista. Para trazer de volta, abra Sites e links.')
+      onClose()
+    },
+    onError: (erro) => toast(getErrorMessage(erro, 'Não foi possível tirar o link da lista.'), 'error'),
+  })
+
   return (
     <form
       noValidate
@@ -79,6 +91,14 @@ function Formulario({ link, onClose }: { link: LinkInternet; onClose: () => void
         <p id="link-endereco-ajuda" className="text-xs text-muted-foreground">
           É o que o botão Abrir usa.{ip && ` Em branco, ele abre http://${ip}.`}
         </p>
+      </div>
+      <div className="space-y-2 border-t border-border pt-4">
+        <p className="text-body-sm text-muted-foreground">
+          Não quer acompanhar este link aqui? Ele sai das telas e dos alertas, mas continua no Zabbix.
+        </p>
+        <Button type="button" variant="outline" size="sm" loading={tirar.isPending} onClick={() => tirar.mutate()}>
+          Tirar da lista
+        </Button>
       </div>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>

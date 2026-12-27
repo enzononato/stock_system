@@ -1,4 +1,4 @@
-"""Operadora, contato e endereço dos links de internet (tabela `links_internet`, migração 1800)."""
+"""O que o Zabbix não sabe dos links: operadora, contato e endereço (migração 1800) e quais a TI tirou da lista (1801)."""
 from app.db.database_mysql import get_cursor
 from app.services import audit
 from app.services.audit import AuditContext
@@ -31,3 +31,23 @@ class LinkInternetDBManager:
             else:
                 cur.execute("DELETE FROM links_internet WHERE link_id = %s", (link_id,))
             audit.record(ctx, "link_internet", link_id, "editar", antes=dict(antes), depois=dados, cur=cur)
+
+    def fora_da_lista(self) -> list[dict]:
+        with get_cursor(commit=False) as cur:
+            cur.execute("SELECT link_id AS id, nome FROM links_fora_da_lista ORDER BY nome")
+            return list(cur.fetchall())
+
+    def tirar_da_lista(self, ctx: AuditContext, link_id: str, nome: str) -> None:
+        with get_cursor() as cur:
+            if cur.execute(
+                "INSERT IGNORE INTO links_fora_da_lista (link_id, nome, tirado_por) VALUES (%s, %s, %s)",
+                (link_id, nome[:150], ctx.username or "sistema"),
+            ):
+                audit.record(ctx, "link_internet", link_id, "tirar_da_lista", depois={"nome": nome}, cur=cur)
+
+    def devolver_a_lista(self, ctx: AuditContext, link_id: str) -> bool:
+        with get_cursor() as cur:
+            if not cur.execute("DELETE FROM links_fora_da_lista WHERE link_id = %s", (link_id,)):
+                return False
+            audit.record(ctx, "link_internet", link_id, "devolver_a_lista", cur=cur)
+            return True

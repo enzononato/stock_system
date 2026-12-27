@@ -130,7 +130,9 @@ def localizar(link_id: str) -> Optional[dict]:
 
 def links() -> list[dict]:
     equipamentos = _links()
-    lidos = guardado(("links do dia",), CACHE_SEGUNDOS, lambda: _ler_dia([e["id"] for e in equipamentos]))
+    # Os ids fazem parte da chave: o link que volta à lista aparece na hora.
+    ids = [e["id"] for e in equipamentos]
+    lidos = guardado(("links do dia", *ids), CACHE_SEGUNDOS, lambda: _ler_dia(ids))
     resultado = []
     # A situação de agora vem do resumo, que é relido antes das 24 horas.
     for e in equipamentos:
@@ -158,7 +160,7 @@ def quedas(dias: int) -> list[dict]:
             lidas = _leituras(cliente, list(nomes), (PING,), int(time.time()) - 24 * HORA * dias)
         return {i: _achar_quedas(lidas, i) for i in nomes}
 
-    lidas = guardado(("quedas dos links", dias), CACHE_QUEDAS_SEGUNDOS, ler)
+    lidas = guardado(("quedas dos links", dias, *nomes), CACHE_QUEDAS_SEGUNDOS, ler)
     achadas = [{"id": i, "nome": nome, **q} for i, nome in nomes.items() for q in lidas.get(i, [])]
     return sorted(achadas, key=lambda q: q["inicio"], reverse=True)
 

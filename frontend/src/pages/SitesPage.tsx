@@ -12,6 +12,7 @@ import { EmptyState, ErrorState } from '@/components/ui/StateBlocks'
 import { ENDERECO_ALERTAS } from '@/features/alertas/alertas'
 import { GradeCartoesLinks } from '@/features/monitoramento/CartoesLinks'
 import { CHAVE_LINKS, ordenarLinks, situacaoDoLink } from '@/features/monitoramento/links'
+import { LinksForaDaLista } from '@/features/monitoramento/LinksForaDaLista'
 import { QuedasRecentes } from '@/features/monitoramento/QuedasRecentes'
 import { CartoesSites } from '@/features/sites/CartoesSites'
 import { SiteFormDialog } from '@/features/sites/SiteFormDialog'
@@ -131,6 +132,7 @@ export default function SitesPage() {
             ) : (
               <GradeCartoesLinks links={linksVisiveis} className={GRADE} />
             )}
+            <LinksForaDaLista />
           </Quadro>
         </div>
         <Quadro titulo="Quedas" descricao={`Últimos ${DIAS_DE_QUEDAS} dias, a mais recente primeiro.`}>

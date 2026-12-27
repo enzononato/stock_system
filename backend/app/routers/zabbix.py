@@ -4,6 +4,8 @@
 - GET  /api/zabbix/links        links de internet nas últimas 24 horas (Gestor e Técnico)
 - GET  /api/zabbix/links/quedas  quando cada link caiu e por quanto tempo (Gestor e Técnico)
 - GET  /api/zabbix/links/{id}/historico  latência, perda, disponibilidade e quedas de um link (Gestor e Técnico)
+- GET  /api/zabbix/links/fora-da-lista  links que a TI não quer ver aqui (Gestor e Técnico)
+- PUT e DELETE /api/zabbix/links/{id}/fora-da-lista  tira da lista e traz de volta (Gestor e Técnico)
 - PUT  /api/zabbix/links/{id}   operadora, contato e endereço de um link (Gestor e Técnico)
 - GET  /api/zabbix/servidores   processador, memória e discos dos servidores (Gestor e Técnico)
 - GET  /api/zabbix/maquinas     computadores: antivírus, atualizações, disco e cadastro (Gestor e Técnico)
@@ -40,6 +42,7 @@ from app.schemas.zabbix import (
     Graficos,
     HistoricoLink,
     Link,
+    LinkForaDaLista,
     Maquinas,
     NivelFalha,
     NivelFalhaResponse,
@@ -143,6 +146,34 @@ def guardar_operadora(
         raise HTTPException(status.HTTP_404_NOT_FOUND, MSG_LINK_NAO_ENCONTRADO)
     LinkInternetDBManager().definir(ctx, link_id, body.model_dump())
     return body
+
+
+@router.get("/links/fora-da-lista", response_model=list[LinkForaDaLista])
+def links_fora_da_lista(_: CurrentUser = Depends(gestor_or_tecnico)):
+    return LinkInternetDBManager().fora_da_lista()
+
+
+@router.put("/links/{link_id}/fora-da-lista", status_code=status.HTTP_204_NO_CONTENT)
+def tirar_da_lista(
+    link_id: str,
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    with _erros_do_zabbix():
+        link = zabbix_links.localizar(link_id)
+    if link is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MSG_LINK_NAO_ENCONTRADO)
+    LinkInternetDBManager().tirar_da_lista(ctx, link_id, link["nome"])
+
+
+@router.delete("/links/{link_id}/fora-da-lista", status_code=status.HTTP_204_NO_CONTENT)
+def devolver_a_lista(
+    link_id: str,
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    if not LinkInternetDBManager().devolver_a_lista(ctx, link_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Este link já está na lista.")
 
 
 @router.get("/servidores", response_model=list[Servidor])

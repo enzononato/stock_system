@@ -37,16 +37,16 @@ def test_leitura_recente_volta_na_hora_e_uma_so_releitura_roda_por_tras(monkeypa
         return {"lido_em": "nova"}
 
     monkeypatch.setattr(servico, "_ler", _ler)
-    assert [servico.resumo()["lido_em"] for _ in range(5)] == ["antiga"] * 5
+    assert [servico.leitura()["lido_em"] for _ in range(5)] == ["antiga"] * 5
     liberar.set()
-    _esperar(lambda: servico.resumo()["lido_em"] == "nova")
+    _esperar(lambda: servico.leitura()["lido_em"] == "nova")
     assert len(leituras) == 1
 
 
 def test_leitura_velha_demais_espera_a_nova(monkeypatch, guardado):
     guardado(servico.CACHE_VELHO_SEGUNDOS + 1)
     monkeypatch.setattr(servico, "_ler", lambda: {"lido_em": "nova"})
-    assert servico.resumo()["lido_em"] == "nova"
+    assert servico.leitura()["lido_em"] == "nova"
 
 
 def test_falha_na_releitura_aparece_na_proxima_vez(monkeypatch, guardado):
@@ -56,10 +56,10 @@ def test_falha_na_releitura_aparece_na_proxima_vez(monkeypatch, guardado):
         raise servico.ZabbixIndisponivel("fora")
 
     monkeypatch.setattr(servico, "_ler", _ler)
-    assert servico.resumo()["lido_em"] == "antiga"
+    assert servico.leitura()["lido_em"] == "antiga"
     _esperar(lambda: isinstance(servico._cache[1], Exception))
     with pytest.raises(servico.ZabbixIndisponivel):
-        servico.resumo()
+        servico.leitura()
     # A trava foi solta: depois da falha, dá para reler.
     assert servico._relendo.acquire(timeout=5)
     servico._relendo.release()

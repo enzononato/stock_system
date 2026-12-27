@@ -215,3 +215,29 @@ def test_dados_invalidos_da_operadora(client_tecnico, zabbix, dados):
 def test_operadora_so_de_link_e_so_para_a_ti(client_gestor, client_aprendiz, zabbix):
     assert client_gestor.put("/api/zabbix/links/3", json={"operadora": "Vivo"}).status_code == 404
     assert client_aprendiz.put("/api/zabbix/links/1", json={"operadora": "Vivo"}).status_code == 403
+
+
+# ---------- fora da lista ----------
+
+def test_tirar_um_link_da_lista_e_trazer_de_volta(client_tecnico, client_aprendiz, zabbix):
+    def ids():
+        return [link["equipamento"]["id"] for link in client_tecnico.get("/api/zabbix/links").json()]
+
+    assert ids() == ["1", "2"]
+    assert client_tecnico.put("/api/zabbix/links/2/fora-da-lista").status_code == 204
+    assert ids() == ["1"]
+    # Some também do mapa, das quedas, do histórico e dos alertas, que leem o mesmo resumo.
+    assert "2" not in [e["id"] for e in client_tecnico.get("/api/zabbix/resumo").json()["equipamentos"]]
+    assert client_tecnico.get("/api/zabbix/links/2/historico").status_code == 404
+    assert client_tecnico.get("/api/zabbix/links/fora-da-lista").json() == [{"id": "2", "nome": "Internet nova"}]
+
+    assert client_tecnico.delete("/api/zabbix/links/2/fora-da-lista").status_code == 204
+    assert ids() == ["1", "2"]
+    assert client_tecnico.delete("/api/zabbix/links/2/fora-da-lista").status_code == 404
+    acoes = [r["acao"] for r in _ler_sql("SELECT acao FROM audit_log WHERE entidade = 'link_internet' ORDER BY id")]
+    assert acoes == ["tirar_da_lista", "devolver_a_lista"]
+
+    # Só link sai da lista: servidor e access point não.
+    assert client_tecnico.put("/api/zabbix/links/3/fora-da-lista").status_code == 404
+    assert client_aprendiz.put("/api/zabbix/links/1/fora-da-lista").status_code == 403
+    assert client_aprendiz.get("/api/zabbix/links/fora-da-lista").status_code == 403

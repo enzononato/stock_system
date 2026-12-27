@@ -17,6 +17,7 @@ import httpx
 
 from app.core.config import settings
 from app.core.tempo import FUSO_BRASILIA
+from app.db.link_internet_db import LinkInternetDBManager
 
 logger = logging.getLogger(__name__)
 
@@ -298,7 +299,20 @@ def _reler_por_tras() -> None:
 
 
 def resumo() -> dict:
-    """Problemas e equipamentos, reaproveitados entre todas as telas abertas.
+    """Problemas e equipamentos, sem os links que a TI tirou da lista."""
+    dados = leitura()
+    fora = {link["id"] for link in LinkInternetDBManager().fora_da_lista()}
+    if not fora:
+        return dados
+    return {
+        **dados,
+        "equipamentos": [e for e in dados["equipamentos"] if e["id"] not in fora],
+        "problemas": [p for p in dados["problemas"] if p["equipamento"]["id"] not in fora],
+    }
+
+
+def leitura() -> dict:
+    """Tudo o que o Zabbix diz agora, reaproveitado entre todas as telas abertas.
 
     Até 30 s a leitura vale como está. Daí até 2 minutos ela ainda é entregue na hora, e uma nova
     é feita por trás (ler tudo leva alguns segundos). Mais velha que isso, a tela espera a nova.

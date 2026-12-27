@@ -109,6 +109,11 @@ class Link(BaseModel):
     serie: list[PontoHistorico]
 
 
+class LinkForaDaLista(BaseModel):
+    id: str
+    nome: str
+
+
 class HistoricoLink(Historico):
     equipamento: EquipamentoMonitorado
     # Testes que ficaram sem resposta.

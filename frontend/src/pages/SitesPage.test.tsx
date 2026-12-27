@@ -39,6 +39,7 @@ const queda = (parcial: object) => ({ inicio: '2026-12-22T14:33:00-03:00', fim: 
 let sites: Site[]
 let respostaLinks: () => Response
 let historicos: string[]
+let foraDaLista: { id: string; nome: string }[]
 let enviados: { metodo: string; corpo: unknown }[]
 
 function montar(rota = '/sites') {
@@ -60,6 +61,7 @@ beforeEach(() => {
   role = 'Gestor'
   enviados = []
   historicos = []
+  foraDaLista = []
   respostaLinks = () => HttpResponse.json([link('5', 'Internet - BONFIM - 1.2.3.4', '1.2.3.4'), link('6', 'Internet JUAZEIRO - Google', '8.8.8.8')])
   sites = [
     site({}),
@@ -71,6 +73,16 @@ beforeEach(() => {
   server.use(
     http.get('/api/sites', () => HttpResponse.json(sites)),
     http.get('/api/zabbix/links', () => respostaLinks()),
+    http.get('/api/zabbix/links/fora-da-lista', () => HttpResponse.json(foraDaLista)),
+    http.put('/api/zabbix/links/:id/fora-da-lista', () => {
+      foraDaLista = [{ id: '6', nome: 'Internet JUAZEIRO - Google' }]
+      respostaLinks = () => HttpResponse.json([link('5', 'Internet - BONFIM - 1.2.3.4', '1.2.3.4')])
+      return new HttpResponse(null, { status: 204 })
+    }),
+    http.delete('/api/zabbix/links/:id/fora-da-lista', () => {
+      foraDaLista = []
+      return new HttpResponse(null, { status: 204 })
+    }),
     http.get('/api/sites/quedas', () =>
       HttpResponse.json([queda({ id: '2', nome: 'Vendas', inicio: new Date(Date.now() - 5 * 60_000).toISOString(), fim: null, minutos: 5, motivo: 'Conexão recusada' })])
     ),
@@ -97,7 +109,8 @@ beforeEach(() => {
   )
 })
 
-const quadro = async (nome: string) => within(await screen.findByRole('region', { name: nome }))
+// A tela é baixada sob demanda: com a máquina ocupada, a primeira abertura passa de 1 segundo.
+const quadro = async (nome: string) => within(await screen.findByRole('region', { name: nome }, { timeout: 15_000 }))
 
 describe('Sites e links (/sites)', () => {
   it('um cartão por site, com o que está fora do ar na frente e o motivo', async () => {
@@ -156,6 +169,16 @@ describe('Sites e links (/sites)', () => {
     const cartao = await (await quadro('Sites')).findByRole('listitem')
     expect(cartao).toHaveTextContent('Bloqueado na rede')
     expect(cartao).toHaveTextContent('O proxy da rede pediu usuário e senha para abrir este endereço. Não é falha do site.')
+  })
+
+  it('tira um link da lista e traz de volta', async () => {
+    montar()
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar dados de Internet JUAZEIRO - Google' }))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Tirar da lista' }))
+    const fora = within(await screen.findByRole('region', { name: 'Fora da lista' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Histórico de Internet JUAZEIRO - Google' })).not.toBeInTheDocument())
+    await userEvent.click(fora.getByRole('button', { name: 'Trazer de volta Internet JUAZEIRO - Google' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Fora da lista' })).not.toBeInTheDocument())
   })
 
   it('sem o Zabbix, os sites continuam na tela', async () => {

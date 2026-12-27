@@ -228,6 +228,25 @@ export async function salvarOperadora(id: string, dados: DadosOperadora): Promis
   await api.put(`/zabbix/links/${id}`, dados)
 }
 
+/** Link que a TI não quer ver aqui. Continua no Zabbix. */
+export interface LinkForaDaLista {
+  id: string
+  nome: string
+}
+
+export async function listarLinksForaDaLista(): Promise<LinkForaDaLista[]> {
+  const { data } = await api.get<LinkForaDaLista[]>('/zabbix/links/fora-da-lista')
+  return data
+}
+
+export async function tirarLinkDaLista(id: string): Promise<void> {
+  await api.put(`/zabbix/links/${id}/fora-da-lista`)
+}
+
+export async function devolverLinkALista(id: string): Promise<void> {
+  await api.delete(`/zabbix/links/${id}/fora-da-lista`)
+}
+
 export async function listarServidores(): Promise<Servidor[]> {
   const { data } = await api.get<Servidor[]>('/zabbix/servidores')
   return data
