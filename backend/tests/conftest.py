@@ -106,6 +106,7 @@ def pytest_configure(config):
     # mesmo que o backend/.env do desenvolvedor diga o contrário.
     os.environ["MAIL_BACKEND"] = "memory"
     os.environ["SCHEDULER_ENABLED"] = "false"
+    os.environ["SCHEDULER_JOBS_DESLIGADOS"] = ""
     os.environ["TOTP_ENCRYPTION_KEY"] = ""
     # A suíte usa a base fictícia de RH (Postgres); nunca as APIs reais do Tangerino/Sólides,
     # mesmo com tokens no backend/.env. Testes do modo api ligam a fonte com monkeypatch.
