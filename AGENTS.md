@@ -114,7 +114,7 @@ Tipos: `entrega`, `devolucao` e `uso`. O termo `uso` é pedido a qualquer moment
 - **Etapas do login:** a resposta traz `etapa` = `ok`, `mfa`, `cadastro_2fa` ou `cadastro_email`, com um token temporário para cada etapa.
 - **2FA:** TOTP, obrigatório para Gestor, com códigos de recuperação. O segredo é cifrado com `TOTP_ENCRYPTION_KEY`, que **não pode mudar**: trocar a chave invalida os autenticadores.
 - **Contas novas:** o Gestor informa só o e-mail e o papel, e a pessoa recebe um convite para criar a senha. Ninguém define a senha de outra pessoa.
-- **Sessão:** o access token fica em memória e o refresh token num cookie httpOnly. `usuarios.sessao_versao` permite encerrar todas as sessões de um usuário.
+- **Sessão:** o access token fica em memória e o refresh token num cookie httpOnly. `usuarios.sessao_versao` permite encerrar todas as sessões de um usuário. O cookie é trocado a cada renovação e o anterior é cancelado: no frontend, toda renovação passa por `umaAbaPorVez` (`api/sessao.ts`), senão duas abas abertas juntas derrubam o login.
 
 ### Coletor de dados da máquina (`/api/coletor`, `features/coletor/`)
 1. Na máquina que vai cadastrar, o técnico abre `/register/coletor` e copia um comando para o **Win+R**.
@@ -152,7 +152,7 @@ Detalhes que importam:
   - Datas em horário de Brasília (`agora_local`).
 - `sites` (`/api/sites`, `pages/SitesPage.tsx`, `features/sites/`): sites da empresa visitados pelo próprio backend a cada minuto (job `visitar_sites`), com situação e histórico de 24 horas. Gestor e Técnico cadastram e editam; só o Gestor remove, porque o histórico vai junto. Não diz quais sites as pessoas acessam: isso depende do registro do firewall.
 - `zabbix` (`/api/zabbix`, `services/zabbix.py`, `pages/MonitoramentoPage.tsx`, `features/monitoramento/`): rede, servidores e falhas lidos do Zabbix (conferido com a versão 8.0), só para Gestor e Técnico.
-  - **Só leitura:** o serviço chama apenas métodos `*.get`, com cache de 30 s, e nada do Zabbix é gravado no banco. O token nunca sai do servidor. Sem `ZABBIX_URL` e `ZABBIX_TOKEN`, a tela avisa que não está configurada e o resto do painel segue normal.
+  - **Só leitura:** o serviço chama apenas métodos `*.get`, e nada do Zabbix é gravado no banco. A leitura vale 30 s; até 2 minutos ela ainda é entregue na hora e uma nova é feita por trás. O token nunca sai do servidor. Sem `ZABBIX_URL` e `ZABBIX_TOKEN`, a tela avisa que não está configurada e o resto do painel segue normal.
   - O tipo e o local de cada equipamento vêm do grupo dele no Zabbix (`PCs/JUAZEIRO` → tipo "PCs", local "JUAZEIRO"). Equipamento novo aparece sozinho, desde que esteja num grupo assim.
   - "No ar" vem do ping (links, firewalls, câmeras, APs) ou do agente (computadores). Ping com mais de 15 minutos conta como "Sem dados". Computador fora aparece como "Desligado", sem alarme.
   - "Segurança" são os problemas com a marca `scope=security` dos modelos oficiais do Zabbix (antivírus, firewall do Windows, atualizações).
@@ -256,6 +256,8 @@ O MSW simula todas as chamadas: rota sem handler é erro de teste. Use os helper
   - não logue segredos, tokens, senhas nem dados pessoais completos (CPF mascarado).
 - **Frontend:**
   - telas em `pages/`, partes de módulo em `features/<modulo>/`, chamadas em `api/<modulo>.ts` com React Query;
+  - tela nova entra no `App.tsx` por `telaSobDemanda(() => import(...))`: cada tela é baixada só quando aberta;
+  - área com rolagem lateral leva `relative overflow-x-auto` (há teste);
   - use os componentes existentes: `Button` com `loading`, `StatusPill`, `Pagination`, `PageHeader`, `ErrorState`;
   - o menu é por área, uma aberta por vez (`components/layout/navigation.ts`); as ações ficam no botão "Novo" e na busca (Ctrl+K);
   - consulta que alimenta lista ou seletor sem aviso próprio de erro leva `meta: { avisarFalha: true }`: o `AvisoDeFalha` avisa no topo da tela;
