@@ -21,6 +21,8 @@ it('área de uma tela só abre direto, sem submenu', () => {
   expect(chamados).toHaveAttribute('aria-current', 'page')
   expect(screen.queryByRole('button', { name: 'Chamados' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Monitoramento' })).toBeInTheDocument()
+  // A área principal da TI fica à vista, sem abrir grupo nenhum.
+  expect(screen.getByRole('link', { name: 'Sites e links' })).toHaveAttribute('href', '/sites')
 })
 
 it('o Jovem Aprendiz não vê Chamados', () => {

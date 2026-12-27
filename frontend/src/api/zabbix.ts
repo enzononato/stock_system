@@ -1,6 +1,6 @@
 import type { StatusTone } from '@/lib/status'
 import api from './client'
-import type { PontoHistorico } from './sites'
+import type { Historico, PontoDetalhado, QuedaDe } from './sites'
 
 /** Espelho de `app/schemas/zabbix.py`. */
 export type SituacaoEquipamento = 'no_ar' | 'fora' | 'manutencao' | 'sem_dados'
@@ -137,11 +137,6 @@ export async function getResumoZabbix(): Promise<ResumoZabbix> {
   return data
 }
 
-export interface PontoLink extends PontoHistorico {
-  /** A leitura mais lenta do trecho. */
-  pico_ms: number | null
-}
-
 /** O que o Zabbix não sabe do link; `null` = sem informação. */
 export interface DadosOperadora {
   operadora: string | null
@@ -157,23 +152,15 @@ export interface LinkInternet extends DadosOperadora {
   disponibilidade_pct: number | null
   /** Quando caiu ou voltou pela última vez; `null` = o Zabbix nunca viu mudar. */
   desde: string | null
-  serie: PontoLink[]
+  serie: PontoDetalhado[]
 }
 
 export type PeriodoLink = '1h' | '6h' | '24h' | '3d' | '7d'
 
-export interface HistoricoLink {
+export interface HistoricoLink extends Historico {
   equipamento: EquipamentoMonitorado
-  passo_minutos: number
-  disponibilidade_pct: number | null
   /** Testes que ficaram sem resposta. */
   perda_pct: number | null
-  media_ms: number | null
-  menor_ms: number | null
-  maior_ms: number | null
-  /** Quando as leituras começaram, se foi dentro do período. */
-  leituras_desde: string | null
-  serie: PontoLink[]
 }
 
 /** Uso agora de um servidor; `null` = sem leitura recente. */
@@ -229,6 +216,11 @@ export async function listarLinks(): Promise<LinkInternet[]> {
 
 export async function getHistoricoLink(id: string, periodo: PeriodoLink): Promise<HistoricoLink> {
   const { data } = await api.get<HistoricoLink>(`/zabbix/links/${id}/historico`, { params: { periodo } })
+  return data
+}
+
+export async function listarQuedasLinks(dias: number): Promise<QuedaDe[]> {
+  const { data } = await api.get<QuedaDe[]>('/zabbix/links/quedas', { params: { dias } })
   return data
 }
 

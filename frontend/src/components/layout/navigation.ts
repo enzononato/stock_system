@@ -33,6 +33,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react'
+import { semAcento } from '@/lib/format'
 
 export interface NavItem {
   to: string
@@ -65,6 +66,11 @@ export const navGroups: NavGroup[] = [
     items: [{ to: '/', label: 'Painel', icon: LayoutDashboard, busca: 'dashboard início resumo' }],
   },
   {
+    title: 'Sites e links',
+    icon: Globe,
+    items: [{ to: '/sites', label: 'Sites e links', icon: Globe, roles: TI, busca: 'internet caiu queda estável fora do ar histórico operadora página' }],
+  },
+  {
     title: 'Chamados',
     icon: LifeBuoy,
     items: [{ to: '/chamados', label: 'Chamados', icon: LifeBuoy, roles: TI, busca: 'suporte ajuda problema atendimento ticket helpdesk' }],
@@ -74,7 +80,6 @@ export const navGroups: NavGroup[] = [
     icon: Activity,
     items: [
       { to: '/monitoramento', label: 'Rede e servidores', icon: Activity, roles: TI, busca: 'zabbix problemas falhas links segurança antivírus' },
-      { to: '/sites', label: 'Sites', icon: Globe, roles: TI, busca: 'internet caiu estável página' },
       { to: '/cameras', label: 'Câmeras', icon: Cctv, roles: [...TI, 'Portaria'] },
     ],
   },
@@ -133,6 +138,7 @@ export const navGroups: NavGroup[] = [
 /** O que se faz (não onde se está): botão "Novo" do topo e busca. */
 export const acoes: NavItem[] = [
   { to: '/chamados?novo=1', label: 'Abrir chamado', icon: LifeBuoy, roles: TI, busca: 'suporte problema ajuda' },
+  { to: '/sites?novo=1', label: 'Adicionar site', icon: Globe, roles: TI, busca: 'acompanhar monitorar endereço' },
   { to: '/register', label: 'Cadastrar equipamento', icon: Plus, roles: TI, busca: 'novo ativo' },
   { to: '/register/coletor', label: 'Cadastrar esta máquina', icon: MonitorCheck, roles: TI, busca: 'coletor' },
   { to: '/loan', label: 'Emprestar equipamento', icon: HandHelping, roles: TI, busca: 'entregar' },
@@ -182,8 +188,6 @@ export function localizarRota(caminho: string): { grupo: NavGroup; item: NavItem
   }
   return null
 }
-
-const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /** Busca por rótulo ou palavra parecida, sem exigir acento. */
 export function buscarItens(itens: NavItem[], termo: string): NavItem[] {

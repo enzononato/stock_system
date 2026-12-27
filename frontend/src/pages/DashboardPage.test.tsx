@@ -155,7 +155,7 @@ function montar(
       HttpResponse.json([
         {
           id: 1, nome: 'Portal', url: 'https://portal.teste', ativo: true, situacao: 'no_ar', verificado_em: null,
-          http_status: 200, tempo_ms: 90, erro: null, disponibilidade_pct: 100, serie: [],
+          http_status: 200, tempo_ms: 90, erro: null, aviso: null, disponibilidade_pct: 100, serie: [],
         },
       ])
     ),
@@ -192,7 +192,8 @@ describe('DashboardPage', () => {
     expect(await bloco.findByText(/33,4 ms/)).toBeInTheDocument()
     expect(bloco.getByText('Antivírus desligado em 1 computador')).toBeInTheDocument()
     expect(bloco.getByRole('button', { name: /^Links/ })).toBeInTheDocument()
-    expect(await bloco.findByText('Portal')).toBeInTheDocument()
+    expect(await bloco.findByRole('button', { name: 'Histórico de Portal' })).toBeInTheDocument()
+    expect(bloco.getByRole('link', { name: 'Adicionar site' })).toHaveAttribute('href', '/sites?novo=1')
   })
 
   it('mostra os primeiros chamados da fila e quem mais caiu', async () => {

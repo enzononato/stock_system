@@ -1,3 +1,4 @@
+import type { PeriodoSite } from '@/api/sites'
 import type { Graficos, Medida, Periodo, PeriodoLink } from '@/api/zabbix'
 
 export const PERIODOS: { valor: Periodo; rotulo: string }[] = [
@@ -14,6 +15,7 @@ export const PERIODOS_LINK: { valor: PeriodoLink; rotulo: string }[] = [
   { valor: '3d', rotulo: '3 dias' },
   { valor: '7d', rotulo: '7 dias' },
 ]
+export const PERIODOS_SITE: { valor: PeriodoSite; rotulo: string }[] = [...PERIODOS_LINK, { valor: '30d', rotulo: '30 dias' }]
 
 export interface Serie {
   medida: Medida

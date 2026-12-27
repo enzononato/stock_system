@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { salvarLimite, type DadosLimite, type GravidadeAlerta, type Limite, type MedidaAlerta } from '@/api/alertas'
+import { listarSites } from '@/api/sites'
 import { getResumoZabbix } from '@/api/zabbix'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -10,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { toast } from '@/components/ui/toast'
 import { selectClass } from '@/features/monitoramento/FiltroSelect'
 import { CHAVE_RESUMO } from '@/features/monitoramento/monitoramento'
+import { CHAVE_SITES } from '@/features/sites/sites'
 import { getErrorMessage } from '@/lib/api-error'
 import { GRAVIDADES_ALERTA, MEDIDAS, ORDEM_MEDIDAS, alvosDe } from './alertas'
 
@@ -48,8 +50,9 @@ function Formulario({ limite, onClose }: { limite: Limite | null; onClose: () =>
   const info = MEDIDAS[medida]
 
   const { data: zabbix } = useQuery({ queryKey: CHAVE_RESUMO, queryFn: getResumoZabbix, retry: false })
-  const alvos = alvosDe(medida, zabbix?.equipamentos ?? [])
-  // Equipamento que já saiu do Zabbix (ou Zabbix fora do ar) continua escolhido na edição.
+  const { data: sites } = useQuery({ queryKey: CHAVE_SITES, queryFn: listarSites, enabled: medida.startsWith('site') })
+  const alvos = alvosDe(medida, zabbix?.equipamentos ?? [], sites)
+  // Quem já saiu do Zabbix ou dos sites (ou Zabbix fora do ar) continua escolhido na edição.
   if (limite?.alvo_id && limite.medida === medida && !alvos.some((a) => a.id === limite.alvo_id))
     alvos.unshift({ id: limite.alvo_id, nome: limite.alvo_nome ?? limite.alvo_id })
 

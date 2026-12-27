@@ -60,7 +60,7 @@ export function montarAtencao({ zabbix, links = [], servidores = [], sites = [],
     })
   }
   for (const s of sites) {
-    if (s.situacao !== 'fora' && s.situacao !== 'instavel') continue
+    if ((s.situacao !== 'fora' && s.situacao !== 'instavel') || jaAvisado(String(s.id), 'site_fora', 'site_lento')) continue
     parou.push({
       chave: `site-${s.id}`,
       texto: s.situacao === 'fora' ? `O site ${s.nome} está fora do ar` : `O site ${s.nome} está instável`,
@@ -75,7 +75,7 @@ export function montarAtencao({ zabbix, links = [], servidores = [], sites = [],
       chave: `link-${e.id}`,
       texto: `${e.nome} caiu nas últimas 24 horas`,
       detalhe: `Ficou no ar ${pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do tempo`,
-      link: '/monitoramento',
+      link: '/sites',
       tom: 'maintenance',
     })
   }

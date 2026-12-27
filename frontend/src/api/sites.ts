@@ -11,6 +11,42 @@ export interface PontoHistorico {
   falhas: number
 }
 
+/** Trecho do histórico de um período ou das 24 horas de um link. */
+export interface PontoDetalhado extends PontoHistorico {
+  /** A resposta mais lenta do trecho. */
+  pico_ms: number | null
+}
+
+/** Duas ou mais leituras seguidas sem resposta. */
+export interface Queda {
+  inicio: string
+  /** `null` = ainda está fora. */
+  fim: string | null
+  minutos: number
+  motivo: string | null
+}
+
+/** Queda numa lista com vários sites ou links. */
+export interface QuedaDe extends Queda {
+  id: string
+  nome: string
+}
+
+/** Um site ou link num período; `null` = sem leitura. */
+export interface Historico {
+  passo_minutos: number
+  disponibilidade_pct: number | null
+  media_ms: number | null
+  menor_ms: number | null
+  maior_ms: number | null
+  /** Quando as leituras começaram, se foi dentro do período. */
+  leituras_desde: string | null
+  serie: PontoDetalhado[]
+  quedas: Queda[]
+}
+
+export type PeriodoSite = '1h' | '6h' | '24h' | '3d' | '7d' | '30d'
+
 export interface Site {
   id: number
   nome: string
@@ -21,6 +57,8 @@ export interface Site {
   http_status: number | null
   tempo_ms: number | null
   erro: string | null
+  /** Por que a última visita não chegou ao site (a rede barrou). Não é falha dele. */
+  aviso: string | null
   /** Das últimas 24 horas; `null` = nenhuma visita. */
   disponibilidade_pct: number | null
   serie: PontoHistorico[]
@@ -44,4 +82,14 @@ export async function salvarSite(id: number | null, dados: DadosSite): Promise<v
 
 export async function apagarSite(id: number): Promise<void> {
   await api.delete(`/sites/${id}`)
+}
+
+export async function getHistoricoSite(id: number, periodo: PeriodoSite): Promise<Historico> {
+  const { data } = await api.get<Historico>(`/sites/${id}/historico`, { params: { periodo } })
+  return data
+}
+
+export async function listarQuedasSites(dias: number): Promise<QuedaDe[]> {
+  const { data } = await api.get<QuedaDe[]>('/sites/quedas', { params: { dias } })
+  return data
 }

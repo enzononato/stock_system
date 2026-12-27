@@ -44,6 +44,9 @@ beforeEach(() => {
         equipamento: BONFIM.equipamento, passo_minutos: 15, disponibilidade_pct: 53.19, perda_pct: 46.8,
         media_ms: 2.3, menor_ms: 1.9, maior_ms: 7.1, serie: BONFIM.serie,
         leituras_desde: periodo === '7d' ? '2026-12-22T23:43:00-03:00' : null,
+        quedas: Array.from({ length: 7 }, (_, i) => ({
+          inicio: `2026-12-27T0${i}:00:00-03:00`, fim: `2026-12-27T0${i}:20:00-03:00`, minutos: 20, motivo: null,
+        })),
       })
     }),
     http.put('/api/zabbix/links/:id', async ({ request, params }) => {
@@ -93,6 +96,11 @@ it('o histórico abre em 24 horas, com os números do período, e troca de perí
   expect(await valor('Perda de testes')).toHaveTextContent('46,8%')
   expect(janela.getByRole('img', { name: /Média 2 ms, Pico 7 ms/ })).toBeInTheDocument()
   expect(janela.queryByText(/leituras deste link começaram/)).not.toBeInTheDocument()
+  // As primeiras quedas; as outras, só se pedir.
+  const quedas = within(janela.getByRole('region', { name: 'Quedas no período' }))
+  expect(quedas.getAllByRole('listitem')).toHaveLength(5)
+  await user.click(quedas.getByRole('button', { name: 'Ver as 7 quedas' }))
+  expect(quedas.getAllByRole('listitem')).toHaveLength(7)
   await user.click(janela.getByRole('button', { name: '7 dias' }))
   expect(await janela.findByText(/leituras deste link começaram em 22\/12 às 23:43/)).toBeInTheDocument()
   expect(pedidos).toEqual(['5 24h', '5 7d'])

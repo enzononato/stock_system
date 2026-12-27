@@ -2,7 +2,7 @@ import { limiteDe, useLimites } from '@/features/alertas/alertas'
 import { formatarPct } from '@/features/sites/sites'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { GraficoSeries, Legenda } from './GraficoSeries'
-import { BotaoHistorico } from './HistoricoLinkDialog'
+import { BotaoHistoricoLink } from './BotaoHistoricoLink'
 import { RESPOSTA } from './graficos'
 import { limiteAparece, nomeDoLink, ordenarLinks, resumoLink, type DadosLink } from './links'
 import { formatarResposta, rotuloSituacao } from './monitoramento'
@@ -77,7 +77,7 @@ function QuadroLink({ link, limite }: { link: DadosLink; limite: number | null }
             </span>
           )}
         </p>
-        <BotaoHistorico equipamento={e} />
+        <BotaoHistoricoLink equipamento={e} />
       </div>
     </>
   )

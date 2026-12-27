@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { listarAlertas, listarLimites, type GravidadeAlerta, type Limite, type MedidaAlerta } from '@/api/alertas'
+import type { Site } from '@/api/sites'
 import type { EquipamentoMonitorado } from '@/api/zabbix'
 import type { StatusTone } from '@/lib/status'
 
@@ -23,6 +24,7 @@ interface InfoMedida {
 /** Da mais urgente à menos urgente, como aparecem na tela. */
 export const MEDIDAS: Record<MedidaAlerta, InfoMedida> = {
   link_fora: { nome: 'Internet fora do ar', unidade: null, maximo: 0, sugestao: 0, todos: 'Todos os links' },
+  site_fora: { nome: 'Site fora do ar', unidade: null, maximo: 0, sugestao: 0, todos: 'Todos os sites', explicacao: 'O sistema visita cada site a cada minuto.' },
   energia: {
     nome: 'Falta de energia', unidade: '%', maximo: 100, sugestao: 60, todos: 'Todas as unidades',
     explicacao:
@@ -33,9 +35,10 @@ export const MEDIDAS: Record<MedidaAlerta, InfoMedida> = {
   memoria: { nome: 'Memória', unidade: '%', maximo: 100, sugestao: 90, todos: 'Todos os servidores' },
   disco: { nome: 'Disco', unidade: '%', maximo: 100, sugestao: 90, todos: 'Todos os servidores', explicacao: 'Vale o disco mais cheio de cada servidor.' },
   link_lento: { nome: 'Internet lenta', unidade: 'ms', maximo: 10_000, sugestao: 150, todos: 'Todos os links', explicacao: 'É o tempo que o link leva para responder, em milissegundos.' },
+  site_lento: { nome: 'Site lento', unidade: 'ms', maximo: 10_000, sugestao: 5000, todos: 'Todos os sites', explicacao: 'É o tempo que o site leva para abrir, em milissegundos: 5000 são 5 segundos.' },
   zabbix_fora: {
     nome: 'Zabbix sem resposta', unidade: null, maximo: 0, sugestao: 0, todos: 'O próprio Zabbix',
-    explicacao: 'Sem o Zabbix, nenhum outro limite é conferido.',
+    explicacao: 'Sem o Zabbix, só os sites continuam sendo conferidos.',
   },
 }
 export const ORDEM_MEDIDAS = Object.keys(MEDIDAS) as MedidaAlerta[]
@@ -69,7 +72,12 @@ const FORA_DA_CONTA_DE_ENERGIA = ['PCs', 'Links', 'Maquinas virtuais', 'Zabbix s
 const MINIMO_POR_UNIDADE = 3
 
 /** Para quem um limite pode valer sozinho. */
-export function alvosDe(medida: MedidaAlerta, equipamentos: EquipamentoMonitorado[]): { id: string; nome: string }[] {
+export function alvosDe(
+  medida: MedidaAlerta,
+  equipamentos: EquipamentoMonitorado[],
+  sites: Site[] = []
+): { id: string; nome: string }[] {
+  if (medida.startsWith('site')) return sites.map((s) => ({ id: String(s.id), nome: s.nome }))
   if (medida === 'zabbix_fora') return []
   if (medida === 'energia') {
     const totais = new Map<string, number>()

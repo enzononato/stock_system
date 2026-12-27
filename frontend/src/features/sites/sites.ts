@@ -20,10 +20,13 @@ export function ordenarSites(sites: Site[]): Site[] {
   )
 }
 
-export function contarSituacoes(sites: Site[]): { situacao: SituacaoSite; total: number }[] {
-  return ORDEM.map((situacao) => ({ situacao, total: sites.filter((s) => s.situacao === situacao).length })).filter(
-    (c) => c.total > 0
-  )
+export function contarSituacoes(situacoes: SituacaoSite[]): { situacao: SituacaoSite; total: number }[] {
+  return ORDEM.map((situacao) => ({ situacao, total: situacoes.filter((s) => s === situacao).length })).filter((c) => c.total > 0)
+}
+
+/** Sem leitura porque a rede barrou a visita é diferente de site novo, que ainda não foi visitado. */
+export function rotuloSite({ situacao, aviso }: Pick<Site, 'situacao' | 'aviso'>): { texto: string; tom: StatusTone } {
+  return aviso && situacao === 'sem_dados' ? { texto: 'Bloqueado na rede', tom: 'pending' } : SITUACOES_SITE[situacao]
 }
 
 export function formatarPct(pct: number | null): string {

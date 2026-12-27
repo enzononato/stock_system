@@ -1,3 +1,4 @@
+import type { SituacaoSite } from '@/api/sites'
 import type { EquipamentoMonitorado, Graficos, LinkInternet, Medida } from '@/api/zabbix'
 
 /** Leitura de todos os links; o histórico de cada um pendura o id nesta chave. */
@@ -54,6 +55,14 @@ export function resumoLink({ resposta, falha, passoMinutos }: Pick<DadosLink, 'r
     pior: lidos.length ? Math.max(...lidos) : null,
     minutosFora: Math.round(falha.reduce<number>((total, pct) => total + ((pct ?? 0) / 100) * passoMinutos, 0)),
   }
+}
+
+/** As mesmas situações dos sites: falhou na última meia hora, está instável. */
+export function situacaoDoLink({ equipamento: e, disponibilidade_pct, serie }: Pick<LinkInternet, 'equipamento' | 'disponibilidade_pct' | 'serie'>): SituacaoSite {
+  if (e.situacao === 'fora') return 'fora'
+  if (e.situacao === 'manutencao') return 'pausado'
+  if (e.situacao === 'sem_dados' || disponibilidade_pct === null) return 'sem_dados'
+  return serie.slice(-2).some((p) => p.falhas > 0) ? 'instavel' : 'no_ar'
 }
 
 /** Primeiro o que está fora do ar, depois o que mais caiu. */

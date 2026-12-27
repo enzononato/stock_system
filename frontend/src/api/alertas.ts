@@ -10,6 +10,8 @@ export type MedidaAlerta =
   | 'link_lento'
   | 'energia'
   | 'zabbix_fora'
+  | 'site_fora'
+  | 'site_lento'
 export type GravidadeAlerta = 'atencao' | 'critico'
 
 export interface DadosLimite {
@@ -17,7 +19,7 @@ export interface DadosLimite {
   /** `null` = vale para todos; o limite de um alvo só vale no lugar do geral. */
   alvo_id: string | null
   alvo_nome: string | null
-  /** Porcentagem ou, na internet lenta, milissegundos; `null` nas medidas sem número. */
+  /** Porcentagem ou, na internet e no site lentos, milissegundos; `null` nas medidas sem número. */
   valor: number | null
   duracao_min: number
   gravidade: GravidadeAlerta

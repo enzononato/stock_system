@@ -144,7 +144,7 @@ def links() -> list[dict]:
 
 def _achar_quedas(lidas: dict[tuple[str, str], list], hostid: str) -> list[dict]:
     pings = sorted(lidas.get((hostid, PING), []))
-    return _quedas.achar(((clock, valor >= 1, "Sem resposta ao ping") for clock, valor in pings), time.time())
+    return _quedas.achar(((clock, valor >= 1, None) for clock, valor in pings), time.time())
 
 
 def quedas(dias: int) -> list[dict]:

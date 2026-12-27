@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Limite } from '@/api/alertas'
+import type { Site } from '@/api/sites'
 import type { EquipamentoMonitorado } from '@/api/zabbix'
 import { alvosDe, conferenciaParada, fraseLimite, limiteDe } from './alertas'
 
@@ -19,6 +20,8 @@ describe('fraseLimite', () => {
     [{ medida: 'link_lento', valor: 150 }, '150 ms ou mais por 10 minutos'],
     [{ medida: 'link_fora', valor: null, duracao_min: 5 }, 'Fora do ar por 5 minutos'],
     [{ medida: 'energia', valor: 60, duracao_min: 3 }, '60% da unidade fora do ar por 3 minutos'],
+    [{ medida: 'site_fora', valor: null, duracao_min: 3 }, 'Fora do ar por 3 minutos'],
+    [{ medida: 'site_lento', valor: 5000 }, '5000 ms ou mais por 10 minutos'],
     [{ medida: 'zabbix_fora', valor: null, duracao_min: 5 }, 'Sem resposta por 5 minutos'],
   ] as [Partial<Limite>, string][])('%o → %s', (parcial, texto) => {
     expect(fraseLimite(limite(parcial))).toBe(texto)
@@ -51,6 +54,7 @@ it('alvosDe lista só quem a medida acompanha', () => {
   // Unidade pequena não entra: com menos de 3 equipamentos não dá para deduzir falta de energia.
   expect(alvosDe('energia', lista)).toEqual([{ id: 'JUAZEIRO', nome: 'JUAZEIRO' }])
   expect(alvosDe('zabbix_fora', lista)).toEqual([])
+  expect(alvosDe('site_fora', lista, [{ id: 9, nome: 'Portal' } as Site])).toEqual([{ id: '9', nome: 'Portal' }])
 })
 
 it('conferenciaParada avisa quando os limites deixaram de ser conferidos', () => {

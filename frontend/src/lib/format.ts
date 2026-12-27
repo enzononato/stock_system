@@ -5,6 +5,11 @@ export function upper(v: string | null | undefined): string {
   return v ? v.toLocaleUpperCase('pt-BR') : ''
 }
 
+/** Para comparar o que a pessoa digitou: sem acento e em minúsculas. */
+export function semAcento(v: string): string {
+  return v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+}
+
 /** `(74) 99999-0000` (celular) ou `(74) 3611-0000` (fixo). Outros formatos voltam como vieram. */
 export function formatTelefone(v: string | null | undefined): string {
   if (!v) return ''
