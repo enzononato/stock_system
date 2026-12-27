@@ -13,7 +13,7 @@ describe('nginx.conf.template', () => {
   })
 
   it('repassa o WebSocket do vídeo das câmeras sem cortar a conexão', () => {
-    const bloco = conf.match(/location \/api\/cameras\/ws \{([\s\S]*?)\n {4}\}/)
+    const bloco = conf.match(/location \^~ \/api\/cameras\/ws \{([\s\S]*?)\n {4}\}/)
     expect(bloco).not.toBeNull()
     const corpo = bloco![1]
     expect(corpo).toContain('proxy_http_version 1.1;')
@@ -21,5 +21,15 @@ describe('nginx.conf.template', () => {
     expect(corpo).toContain('proxy_set_header Connection "upgrade";')
     expect(corpo).toMatch(/proxy_read_timeout \d+[mh];/)
     expect(corpo).toContain('proxy_buffering off;')
+  })
+
+  it('a API vem antes da regra de imagens: anexo em foto não pode virar 404', () => {
+    // Sem o ^~, /api/documents/files/.../foto.png cairia em `location ~* \.(png|jpg...)$`.
+    const daApi = [...conf.matchAll(/^\s*location\s+(.*?)\s*\{/gm)].map((m) => m[1]).filter((l) => l.includes('/api/'))
+    expect(daApi).toEqual(['^~ /api/', '^~ /api/cameras/ws'])
+  })
+
+  it('a página inicial é sempre conferida no servidor, para pegar a versão nova', () => {
+    expect(conf).toMatch(/location \/ \{[^}]*expires -1;/)
   })
 })
