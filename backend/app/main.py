@@ -34,12 +34,15 @@ from app.routers import chamados
 
 logger = logging.getLogger(__name__)
 
+def enderecos_da_documentacao(ambiente: str) -> dict:
+    """Em produção a lista de rotas da API não fica aberta na internet."""
+    if ambiente == "production":
+        return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    return {"docs_url": "/api/docs", "redoc_url": "/api/redoc", "openapi_url": "/api/openapi.json"}
+
+
 app = FastAPI(
-    title="Controle de Estoque Revalle",
-    version="2.0.0",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    title="Controle de Estoque Revalle", version="2.0.0", **enderecos_da_documentacao(settings.ENVIRONMENT)
 )
 
 # Rate limiting (T2): estado do limiter + handler da exceção de 429.
