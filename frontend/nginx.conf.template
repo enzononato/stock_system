@@ -13,6 +13,12 @@ server {
     # add_header próprio e não herda este, o que não importa para a câmera.
     add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
 
+    # Outro site não pode abrir o sistema dentro de um quadro (clique enganado), o navegador não
+    # adivinha tipo de arquivo e os endereços internos não vão para sites de fora.
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
     # 127.0.0.11 é o resolvedor DNS embutido do Docker, disponível em toda rede
     # bridge/overlay — mesmo endereço sob docker-compose, Swarm ou qualquer
     # orquestrador construído sobre o Docker Engine (o que inclui EasyPanel).
@@ -31,7 +37,9 @@ server {
     # ver frontend/Dockerfile) — não hardcoda o nome do serviço backend, então
     # funciona com qualquer nome que a plataforma de deploy atribuir a ele,
     # sem precisar reconstruir a imagem.
-    location /api/ {
+    # O ^~ faz a API valer antes da regra de imagens lá embaixo: sem ele, um anexo em
+    # foto (/api/documents/files/.../foto.png) era procurado no disco daqui e dava 404.
+    location ^~ /api/ {
         set $backend_upstream ${BACKEND_HOST}:${BACKEND_PORT};
         # Sem trailing slash na URI de destino, de propósito: assim o nginx
         # repassa a URI completa (/api/...) sem reescrever, que é o que os
@@ -55,7 +63,7 @@ server {
     # go2rtc do computador do CPD). Precisa do "upgrade" para WebSocket, sem buffer
     # (o vídeo é contínuo) e de um tempo de leitura longo: com os 60 s padrão o
     # nginx cortaria quem fica assistindo uma câmera.
-    location /api/cameras/ws {
+    location ^~ /api/cameras/ws {
         set $backend_upstream ${BACKEND_HOST}:${BACKEND_PORT};
         proxy_pass http://$backend_upstream;
         proxy_http_version 1.1;
@@ -71,7 +79,9 @@ server {
     }
 
     # SPA fallback — todas as rotas servem o index.html
+    # A página inicial aponta para os arquivos da versão atual: conferir sempre no servidor.
     location / {
+        expires -1;
         try_files $uri $uri/ /index.html;
     }
 
@@ -79,6 +89,7 @@ server {
     location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?)$ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
     }
 
     gzip on;
