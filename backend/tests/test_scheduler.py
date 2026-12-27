@@ -325,7 +325,7 @@ def test_registrar_jobs_so_com_base_de_rh_configurada(monkeypatch):
     try:
         monkeypatch.setattr(config.settings, "COLABORADORES_DATABASE_URL", "")
         jobs.registrar_jobs()
-        assert set(scheduler.jobs_registrados()) == {"limpar_coletas", "visitar_sites"}
+        assert set(scheduler.jobs_registrados()) == {"limpar_coletas", "limpar_sessoes", "visitar_sites", "avaliar_alertas"}
 
         monkeypatch.setattr(config.settings, "COLABORADORES_DATABASE_URL", "postgresql://x/y")
         monkeypatch.setattr(config.settings, "COLABORADORES_SYNC_HORA", "06:30")
@@ -335,7 +335,7 @@ def test_registrar_jobs_so_com_base_de_rh_configurada(monkeypatch):
         assert job.a_cada_segundos is None
 
         jobs.registrar_jobs()  # idempotente
-        assert set(scheduler.jobs_registrados()) == {"limpar_coletas", "visitar_sites", "sincronizar_colaboradores"}
+        assert set(scheduler.jobs_registrados()) == {"limpar_coletas", "limpar_sessoes", "visitar_sites", "avaliar_alertas", "sincronizar_colaboradores"}
     finally:
         scheduler.limpar_jobs()
 
@@ -509,3 +509,18 @@ def test_banco_fora_do_ar_vira_aviso_de_uma_linha_e_outros_erros_levam_traceback
     assert [r.levelname for r in registros] == ["WARNING", "WARNING", "ERROR"]
     assert registros[0].exc_info is None and registros[1].exc_info is None
     assert registros[2].exc_info is not None
+
+
+@pytest.mark.integration
+def test_limpeza_apaga_so_as_sessoes_vencidas():
+    from datetime import datetime, timedelta, timezone
+
+    from app import jobs
+    from app.db.token_db import TokenDBManager
+
+    db = TokenDBManager()
+    agora = datetime.now(timezone.utc)
+    db.revoke("vencida", agora - timedelta(minutes=1))
+    db.revoke("valendo", agora + timedelta(minutes=1))
+    jobs.limpar_sessoes()
+    assert (db.is_revoked("vencida"), db.is_revoked("valendo")) == (False, True)
