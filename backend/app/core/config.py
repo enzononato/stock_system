@@ -97,6 +97,8 @@ class Settings(BaseSettings):
 
     # Agendador de tarefas em segundo plano (sincronização, alertas)
     SCHEDULER_ENABLED: bool = True
+    # Nomes de jobs que não devem rodar neste servidor, separados por vírgula
+    SCHEDULER_JOBS_DESLIGADOS: str = ""
 
     # Chave para cifrar o segredo TOTP (2FA) no banco
     TOTP_ENCRYPTION_KEY: str = ""

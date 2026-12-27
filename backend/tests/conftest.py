@@ -115,6 +115,10 @@ def pytest_configure(config):
     # Mesmo que um teste ligue o token sem trocar a leitura, nada sai para os hosts reais.
     os.environ["TANGERINO_EMPLOYER_BASE"] = "http://tangerino.invalid"
     os.environ["SOLIDES_BASE"] = "http://solides.invalid"
+    # Nem o Zabbix nem a ponte das câmeras: os testes trocam o endereço e o transporte.
+    os.environ["ZABBIX_URL"] = ""
+    os.environ["ZABBIX_TOKEN"] = ""
+    os.environ["GO2RTC_URL"] = ""
 
     host = (os.environ.get("TEST_DB_HOST") or "").strip()
     name = (os.environ.get("TEST_DB_NAME") or "").strip()

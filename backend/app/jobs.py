@@ -2,13 +2,14 @@
 import logging
 
 from app.core import config as _config
+from app.db.alerta_db import JOB as JOB_ALERTAS
 from app.db.coleta_db import ColetaDBManager
 from app.db.colaborador_db import (
     ColaboradorDBManager,
     SincronizacaoEmAndamento,
     executar_sincronizacao,
 )
-from app.services import scheduler, sites
+from app.services import alertas, scheduler, sites, zabbix
 from app.services.audit import AuditContext
 from app.services.colaboradores_source import ColaboradoresSourceError, fonte_configurada
 
@@ -48,19 +49,27 @@ def limpar_coletas() -> None:
 
 
 def registrar_jobs() -> None:
-    """Registra os jobs da aplicação. Chamada uma vez no startup."""
+    """Registra os jobs da aplicação, menos os de `SCHEDULER_JOBS_DESLIGADOS`. Chamada uma vez no startup."""
     cfg = _config.settings
-    scheduler.registrar_job("limpar_coletas", limpar_coletas, diariamente_as="03:30")
-    scheduler.registrar_job("visitar_sites", sites.visitar_todos, a_cada_segundos=sites.INTERVALO_SEGUNDOS)
+    desligados = {nome.strip() for nome in cfg.SCHEDULER_JOBS_DESLIGADOS.split(",")}
+
+    def registrar(nome, func, **quando) -> None:
+        if nome not in desligados:
+            scheduler.registrar_job(nome, func, **quando)
+
+    registrar("limpar_coletas", limpar_coletas, diariamente_as="03:30")
+    registrar("visitar_sites", sites.visitar_todos, a_cada_segundos=sites.INTERVALO_SEGUNDOS)
+    if zabbix.configurado():
+        registrar(JOB_ALERTAS, alertas.avaliar, a_cada_segundos=alertas.INTERVALO_SEGUNDOS)
     if fonte_configurada() == "api":
         # APIs do Tangerino/Sólides: a cada COLABORADORES_SYNC_MINUTOS (não depende da URL do Postgres).
-        scheduler.registrar_job(
+        registrar(
             "sincronizar_colaboradores",
             sincronizar_colaboradores,
             a_cada_segundos=_minutos_da_sincronizacao() * 60,
         )
     elif cfg.COLABORADORES_DATABASE_URL:
-        scheduler.registrar_job(
+        registrar(
             "sincronizar_colaboradores",
             sincronizar_colaboradores,
             diariamente_as=cfg.COLABORADORES_SYNC_HORA,
@@ -68,9 +77,9 @@ def registrar_jobs() -> None:
     if cfg.REVSIGN_ENABLED:
         from app.services import termos_retorno
 
-        scheduler.registrar_job(
+        registrar(
             "termos_envios_agendados", termos_retorno.enviar_agendados, a_cada_segundos=60
         )
-        scheduler.registrar_job(
+        registrar(
             "termos_consulta_revsign", termos_retorno.consultar_enviados, a_cada_segundos=600
         )
