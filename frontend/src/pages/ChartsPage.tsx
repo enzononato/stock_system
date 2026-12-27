@@ -325,8 +325,9 @@ export default function ChartsPage() {
           </span>
 
           <div className="space-y-1">
-            <Label className="text-caption font-medium">Ano</Label>
+            <Label htmlFor="graficos-ano" className="text-caption font-medium">Ano</Label>
             <Input
+              id="graficos-ano"
               inputMode="numeric"
               maxLength={4}
               value={year}

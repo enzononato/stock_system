@@ -290,11 +290,11 @@ export default function RemovePage() {
 
           {/* Motivo da baixa */}
           <div className="space-y-2">
-            <Label className="text-caption font-medium text-foreground">
+            <Label htmlFor="baixa-motivo" className="text-caption font-medium text-foreground">
               Motivo Formal da Remoção *
             </Label>
             <Select value={reason} onValueChange={trocarMotivo} required disabled={constantsLoading}>
-              <SelectTrigger className="h-9">
+              <SelectTrigger id="baixa-motivo" className="h-9">
                 <SelectValue placeholder="Selecione a justificativa da baixa" />
               </SelectTrigger>
               <SelectContent>
@@ -358,11 +358,12 @@ export default function RemovePage() {
           <div className="space-y-3 pt-4 border-t border-border">
             <div className="flex items-start gap-3 select-none">
               <Checkbox
+                aria-labelledby="baixa-ciencia"
                 checked={confirmedUnderstanding}
                 onCheckedChange={setConfirmedUnderstanding}
                 className="mt-0.5"
               />
-              <span className="text-caption text-foreground leading-snug">
+              <span id="baixa-ciencia" className="text-caption text-foreground leading-snug">
                 Estou ciente de que a remoção do equipamento{' '}
                 <strong className="font-mono">#{selectedId || '—'}</strong> é definitiva,
                 irreversível e será registrada em auditoria sob minhas credenciais.

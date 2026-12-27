@@ -68,7 +68,7 @@ export function FileUpload({
         className
       )}
     >
-      <input {...getInputProps()} />
+      <input {...getInputProps({ 'aria-label': label })} />
       {file ? (
         <div className="flex items-center gap-3 px-4 py-2 rounded-md border border-border bg-surface">
           <div className="h-8 w-8 rounded text-foreground flex items-center justify-center">

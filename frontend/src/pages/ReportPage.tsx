@@ -185,8 +185,9 @@ export default function ReportPage() {
         <div>
           <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
             <div className="space-y-1">
-              <Label className="text-caption font-medium">Ano</Label>
+              <Label htmlFor="relatorio-ano" className="text-caption font-medium">Ano</Label>
               <Input
+                id="relatorio-ano"
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
                 className="w-full sm:w-20 h-8 num text-body-sm"
