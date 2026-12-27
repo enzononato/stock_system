@@ -335,7 +335,8 @@ Documentação interativa (Swagger): `http://localhost:8000/api/docs`
 | Sites acompanhados | `/api/sites` (Gestor e Técnico) |
 | Chamados | `/api/chamados` (Gestor e Técnico) |
 | Histórico do colaborador | `/api/colaboradores/{id}/historico` (Gestor e Técnico) |
-| Zabbix (rede, links, servidores, gráficos, quedas, segurança dos PCs) | `/api/zabbix/*` (Gestor e Técnico; só leitura) |
+| Zabbix (rede, links, servidores, gráficos, quedas, segurança dos PCs) | `/api/zabbix/*` (Gestor e Técnico; o Zabbix é só lido) |
+| Histórico e operadora de um link de internet | `/api/zabbix/links/{id}/historico` e `/api/zabbix/links/{id}` (Gestor e Técnico) |
 | Alertas da rede, limites e e-mails avisados | `/api/alertas/*` (Gestor e Técnico; só o Gestor altera) |
 | Sistemas e acessos por função | `/api/acessos/*` |
 | Exportações Excel/PDF | `/api/exportacoes/*` (`estoque`, `historico`, `manutencoes`, `linhas`, `termos-pendentes`; `relatorio-mensal` só Gestor) |

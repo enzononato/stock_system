@@ -43,6 +43,7 @@ managers em `app/db/`; as migrações partem delas.
 | 1500-1599 | Colaboradores: datas do RH |
 | 1600-1699 | Chamados da TI |
 | 1700-1799 | Limites e alertas do monitoramento |
+| 1800-1899 | Links de internet (operadora, contato e endereço) |
 
 ## Como roda
 

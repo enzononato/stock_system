@@ -164,7 +164,9 @@ Detalhes que importam:
   - **Problemas por causa** (`features/monitoramento/problemas.ts`): traduz e agrupa os nomes do Zabbix; computador desligado e serviço parado ficam em "Rotina".
   - **Segurança dos PCs** (`services/zabbix_maquinas.py`, `GET /api/zabbix/maquinas`): antivírus, atualizações, BitLocker, Windows e disco, relidos a cada 10 minutos (a leitura de todas as máquinas leva vários segundos). O Zabbix só devolve valores das últimas 24 horas; sem leitura, a tela não afirma nada.
   - **Conferência** (`GET /api/zabbix/conferencia`): o que está na rede e não no cadastro, o contrário, e a mesma máquina cadastrada duas vezes. Compara só os tipos que têm Host ou IP no cadastro (`TIPOS_CONFERIDOS`: notebook, desktop, impressora, access point).
-  - **Links de internet** (`GradeLinks.tsx`, `links.ts`): vêm primeiro no Painel, na Visão geral e nos Gráficos, com o de mais queda na frente. O nome do link no Zabbix segue `Internet - UNIDADE - IP`; é dele que sai a unidade.
+  - **Links de internet** (`services/zabbix_links.py`, `links.ts`): vêm primeiro no Painel, na Visão geral (cartões, `CartoesLinks.tsx`) e nos Gráficos (`GradeLinks.tsx`), com o de mais queda na frente. O nome do link no Zabbix segue `Internet - UNIDADE - IP`; é dele que sai a unidade.
+    - O botão **Histórico** (`HistoricoLinkDialog.tsx`, `GET /api/zabbix/links/{id}/historico?periodo=1h|6h|24h|3d|7d`) mostra disponibilidade, perda, latência média, menor e maior, e o gráfico de média e pico. Tudo sai das leituras de cada minuto, que o Zabbix guarda por 31 dias.
+    - Operadora, contato e endereço do roteador são cadastrados por Gestor e Técnico (`PUT /api/zabbix/links/{id}`, tabela `links_internet`), porque o Zabbix não tem esses dados. Sem endereço, o botão Abrir usa o IP do link.
   - Os níveis de falha (tabela `niveis_falha`, só o Gestor altera) dão nome, cor e orientação às gravidades 0 a 5 do Zabbix.
 
 - `alertas` (`/api/alertas`, `services/alertas.py`, `features/alertas/`, aba "Alertas" do Monitoramento): limites cadastrados pelo Gestor e os alertas que eles geram, só para Gestor e Técnico.
@@ -196,7 +198,7 @@ Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs s
   - `CREATE TABLE` **sem** charset ou collation, para herdar o padrão do banco;
   - cada comando termina com `;` no fim da linha;
   - para alterar uma coluna condicionalmente, use o padrão `information_schema` + `PREPARE`, como em `0900_usuarios_email_login.sql`.
-- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor), 1100 (câmeras), 1200 (monitoramento), 1300 (sites), 1400 (sistemas), 1500 (datas do RH), 1600 (chamados), 1700 (alertas). **Use o próximo número livre de uma faixa nova (ex.: 1800) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
+- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor), 1100 (câmeras), 1200 (monitoramento), 1300 (sites), 1400 (sistemas), 1500 (datas do RH), 1600 (chamados), 1700 (alertas), 1800 (links de internet). **Use o próximo número livre de uma faixa nova (ex.: 1900) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
 - A API sobe mesmo se uma migração falhar; o erro só vai para o log. Por isso, depois de todo deploy, confira `python -m scripts.migrate pendentes` → "nenhuma".
 
 ---
