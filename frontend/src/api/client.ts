@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { umaAbaPorVez } from '@/api/sessao'
 
 let accessToken: string | null = null
 
@@ -117,7 +118,7 @@ api.interceptors.response.use(
     originalRequest._retry = true
     isRefreshing = true
     try {
-      const res = await axios.post('/api/auth/refresh', {}, { withCredentials: true })
+      const res = await umaAbaPorVez(() => axios.post('/api/auth/refresh', {}, { withCredentials: true }))
       const newToken = res.data.access_token
       setAccessToken(newToken)
       processQueue(null, newToken)

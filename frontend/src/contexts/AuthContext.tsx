@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react'
 import { setAccessToken, setSessionExpiredHandler } from '@/api/client'
+import { umaAbaPorVez } from '@/api/sessao'
 import { login as apiLogin, logout as apiLogout, getMe, type LoginResponse } from '@/api/auth'
 import { toast } from '@/components/ui/toast'
 import { MSG_CADASTRO_2FA_OBRIGATORIO } from '@/lib/auth-errors'
@@ -23,10 +24,13 @@ interface AuthContextType {
   hasRole: (...roles: string[]) => boolean
 }
 
+const pedirRenovacao = () =>
+  umaAbaPorVez(() => fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' }))
+
 /** Pergunta ao servidor por que o refresh falha e devolve o aviso que a tela de login deve mostrar, se houver. */
 async function motivoDoRefresh(): Promise<string | null> {
   try {
-    const res = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+    const res = await pedirRenovacao()
     if (res.ok) return null
     const data = (await res.json()) as { detail?: unknown }
     return data.detail === MSG_CADASTRO_2FA_OBRIGATORIO ? MSG_CADASTRO_2FA_OBRIGATORIO : null
@@ -46,7 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     async function tryRefresh() {
       try {
-        const res = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+        const res = await pedirRenovacao()
         if (res.ok) {
           const data = await res.json()
           setAccessToken(data.access_token)
