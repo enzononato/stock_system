@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.sites import PontoSite
+from app.schemas.sites import PontoSite, endereco_http
 
 # Tons de `StatusPill` no frontend.
 Tom = Literal["danger", "maintenance", "pending", "loaned", "available", "neutral"]
@@ -72,16 +72,65 @@ class Problema(BaseModel):
 
 
 class PontoLink(PontoSite):
-    """Quinze minutos de ping."""
+    """Um trecho de ping: 15 minutos nas últimas 24 horas, de 1 minuto a 1 hora no histórico."""
 
     tempo_ms: Optional[float]
+    # A leitura mais lenta do trecho.
+    pico_ms: Optional[float]
+
+
+class DadosOperadora(BaseModel):
+    """O que o Zabbix não sabe do link. Em branco = sem informação."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operadora: Optional[str] = None
+    contato: Optional[str] = None
+    # Tela do roteador; sem ele, o botão Abrir usa o IP do link.
+    endereco: Optional[str] = None
+
+    @field_validator("operadora", "contato")
+    @classmethod
+    def _texto(cls, v: Optional[str], info) -> Optional[str]:
+        v = " ".join((v or "").split())
+        nome, limite = {"operadora": ("A operadora", 80), "contato": ("O contato", 120)}[info.field_name]
+        if len(v) > limite:
+            raise ValueError(f"{nome} tem no máximo {limite} caracteres.")
+        return v or None
+
+    @field_validator("endereco")
+    @classmethod
+    def _endereco(cls, v: Optional[str]) -> Optional[str]:
+        return endereco_http(v, "http", "http://192.168.0.1") if (v or "").strip() else None
 
 
 class Link(BaseModel):
     """Últimas 24 horas de um link de internet."""
 
     equipamento: EquipamentoMonitorado
+    operadora: Optional[str] = None
+    contato: Optional[str] = None
+    endereco: Optional[str] = None
     disponibilidade_pct: Optional[float]
+    # Quando caiu ou voltou pela última vez; `None` = o Zabbix nunca viu mudar.
+    desde: Optional[str]
+    serie: list[PontoLink]
+
+
+class HistoricoLink(BaseModel):
+    """Um link num período. `None` = sem leitura."""
+
+    equipamento: EquipamentoMonitorado
+    passo_minutos: int
+    # Minutos em que respondeu a pelo menos um dos testes.
+    disponibilidade_pct: Optional[float]
+    # Testes que ficaram sem resposta.
+    perda_pct: Optional[float]
+    media_ms: Optional[float]
+    menor_ms: Optional[float]
+    maior_ms: Optional[float]
+    # Quando as leituras começaram, se foi dentro do período.
+    leituras_desde: Optional[str]
     serie: list[PontoLink]
 
 

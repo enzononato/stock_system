@@ -36,8 +36,8 @@ _cache: dict[tuple, tuple[float, dict]] = {}
 _travas: dict[tuple, threading.Lock] = {}
 
 
-def _guardado(chave: tuple, validade: int, ler: Callable[[], dict]) -> dict:
-    """As chaves são grupo e período ou dias: poucas e fixas."""
+def guardado(chave: tuple, validade: int, ler: Callable[[], dict]) -> dict:
+    """As chaves são grupo (ou link) e período, ou dias: poucas e fixas."""
     with _travas.setdefault(chave, threading.Lock()):
         if chave not in _cache or time.monotonic() - _cache[chave][0] >= validade:
             _cache[chave] = (time.monotonic(), ler())
@@ -144,7 +144,7 @@ def _ler(equipamentos: list[dict], periodo: str) -> dict:
 def do_grupo(grupo: str, periodo: str) -> dict:
     equipamentos = [e for e in zabbix.resumo()["equipamentos"] if e["tipo"] in GRUPOS[grupo]]
     validade = min(CACHE_MAXIMO_SEGUNDOS, max(CACHE_MINIMO_SEGUNDOS, PERIODOS[periodo][1] // 2))
-    return _guardado((grupo, periodo), validade, lambda: _ler(equipamentos, periodo))
+    return guardado((grupo, periodo), validade, lambda: _ler(equipamentos, periodo))
 
 
 def do_equipamento(equipamento: Optional[dict], periodo: str) -> dict:
@@ -195,4 +195,4 @@ def _ler_quedas(equipamentos: list[dict], dias: int) -> dict:
 
 def quedas(dias: int) -> dict:
     equipamentos = zabbix.resumo()["equipamentos"]
-    return _guardado(("quedas", dias), CACHE_QUEDAS_SEGUNDOS, lambda: _ler_quedas(equipamentos, dias))
+    return guardado(("quedas", dias), CACHE_QUEDAS_SEGUNDOS, lambda: _ler_quedas(equipamentos, dias))

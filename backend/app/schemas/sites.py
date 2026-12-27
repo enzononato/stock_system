@@ -19,6 +19,24 @@ def endereco_proibido(host: str) -> bool:
     return ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast
 
 
+def endereco_http(v: str, protocolo: str = "https", exemplo: str = "https://www.revalle.com.br") -> str:
+    """Endereço http ou https sem usuário nem senha; sem protocolo, entra o padrão."""
+    v = v.strip()
+    if "://" not in v:
+        v = f"{protocolo}://{v}"
+    erro = f"Informe um endereço válido, como {exemplo}."
+    try:
+        partes = urlsplit(v)
+        host, _ = partes.hostname, partes.port
+    except ValueError:
+        raise ValueError(erro)
+    if partes.scheme not in ("http", "https") or not host or any(c.isspace() for c in v) or len(v) > 500:
+        raise ValueError(erro)
+    if partes.username or partes.password:
+        raise ValueError("Não coloque usuário nem senha no endereço.")
+    return v
+
+
 class SiteDados(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -39,20 +57,8 @@ class SiteDados(BaseModel):
     @field_validator("url")
     @classmethod
     def _url(cls, v: str) -> str:
-        v = v.strip()
-        if "://" not in v:
-            v = f"https://{v}"
-        erro = "Informe um endereço válido, como https://www.revalle.com.br."
-        try:
-            partes = urlsplit(v)
-            host, _ = partes.hostname, partes.port
-        except ValueError:
-            raise ValueError(erro)
-        if partes.scheme not in ("http", "https") or not host or any(c.isspace() for c in v) or len(v) > 500:
-            raise ValueError(erro)
-        if partes.username or partes.password:
-            raise ValueError("Não coloque usuário nem senha no endereço.")
-        if endereco_proibido(host):
+        v = endereco_http(v)
+        if endereco_proibido(urlsplit(v).hostname):
             raise ValueError("Este endereço é do próprio servidor. Informe o endereço do site.")
         return v
 

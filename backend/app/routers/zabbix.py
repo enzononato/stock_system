@@ -2,6 +2,8 @@
 
 - GET  /api/zabbix/resumo       problemas abertos e equipamentos monitorados (Gestor e Técnico)
 - GET  /api/zabbix/links        links de internet nas últimas 24 horas (Gestor e Técnico)
+- GET  /api/zabbix/links/{id}/historico  latência, perda e disponibilidade de um link (Gestor e Técnico)
+- PUT  /api/zabbix/links/{id}   operadora, contato e endereço de um link (Gestor e Técnico)
 - GET  /api/zabbix/servidores   processador, memória e discos dos servidores (Gestor e Técnico)
 - GET  /api/zabbix/maquinas     computadores: antivírus, atualizações, disco e cadastro (Gestor e Técnico)
 - GET  /api/zabbix/conferencia  diferenças entre o Zabbix e o cadastro (Gestor e Técnico)
@@ -19,6 +21,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.db.inventory_manager_db import InventoryDBManager
+from app.db.link_internet_db import LinkInternetDBManager
 from app.db.nivel_falha_db import NivelFalhaDBManager, NivelRepetido
 from app.db.zabbix_vinculo_db import itens_para_conferir, itens_por_host, nome_curto
 from app.dependencies import (
@@ -29,7 +32,18 @@ from app.dependencies import (
     gestor_or_tecnico,
 )
 from app.schemas.zabbix import (
-    Conferencia, FichaZabbix, Graficos, Link, Maquinas, NivelFalha, NivelFalhaResponse, Quedas, ResumoZabbix, Servidor,
+    Conferencia,
+    DadosOperadora,
+    FichaZabbix,
+    Graficos,
+    HistoricoLink,
+    Link,
+    Maquinas,
+    NivelFalha,
+    NivelFalhaResponse,
+    Quedas,
+    ResumoZabbix,
+    Servidor,
 )
 from app.services import zabbix, zabbix_graficos, zabbix_links, zabbix_maquinas, zabbix_servidores
 from app.services.audit import AuditContext
@@ -47,6 +61,7 @@ MSG_RECUSOU = (
 )
 MSG_REPETIDO = "Já existe um nível com esse nome ou com essa gravidade."
 MSG_NAO_ENCONTRADO = "Nível não encontrado."
+MSG_LINK_NAO_ENCONTRADO = "Link não encontrado. Ele pode ter saído do Zabbix."
 
 
 Periodo = Literal["1h", "6h", "24h", "7d", "30d"]
@@ -88,7 +103,38 @@ def obter_resumo(
 @router.get("/links", response_model=list[Link])
 def listar_links(_: CurrentUser = Depends(gestor_or_tecnico)):
     with _erros_do_zabbix():
-        return zabbix_links.links()
+        lidos = zabbix_links.links()
+    # Fora do cache: a operadora trocada aparece na próxima leitura da tela.
+    operadoras = LinkInternetDBManager().todos()
+    return [{**link, **operadoras.get(link["equipamento"]["id"], {})} for link in lidos]
+
+
+@router.get("/links/{link_id}/historico", response_model=HistoricoLink)
+def historico_do_link(
+    link_id: str,
+    periodo: Literal["1h", "6h", "24h", "3d", "7d"] = "24h",
+    _: CurrentUser = Depends(gestor_or_tecnico),
+):
+    with _erros_do_zabbix():
+        dados = zabbix_links.historico(link_id, periodo)
+    if dados is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MSG_LINK_NAO_ENCONTRADO)
+    return dados
+
+
+@router.put("/links/{link_id}", response_model=DadosOperadora)
+def guardar_operadora(
+    link_id: str,
+    body: DadosOperadora,
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    with _erros_do_zabbix():
+        link = zabbix_links.localizar(link_id)
+    if link is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, MSG_LINK_NAO_ENCONTRADO)
+    LinkInternetDBManager().definir(ctx, link_id, body.model_dump())
+    return body
 
 
 @router.get("/servidores", response_model=list[Servidor])
