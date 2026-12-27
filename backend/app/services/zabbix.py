@@ -1,7 +1,7 @@
 """Leitura do Zabbix: problemas abertos e equipamentos monitorados.
 
 Só chama métodos de leitura (`*.get`) da API JSON-RPC (feito e conferido com o Zabbix 8.0).
-Nada é gravado: a tela mostra o que o Zabbix diz agora, relido no máximo a cada 30 s.
+Nada é gravado: a tela mostra a última leitura, refeita a cada 30 s enquanto alguém olha.
 O token fica só no `.env` do servidor. O que vem de lá é tratado como dado não confiável.
 """
 from __future__ import annotations
@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 # A leitura do último ping de todos os equipamentos leva alguns segundos com o cache do Zabbix frio.
 TIMEOUT_SEGUNDOS = 15
 CACHE_SEGUNDOS = 30
+# Até aqui a última leitura ainda é mostrada enquanto a nova é feita por trás.
+CACHE_VELHO_SEGUNDOS = 120
 # Falha guardada por pouco tempo, para as telas abertas não esperarem o tempo limite uma a uma.
 CACHE_FALHA_SEGUNDOS = 10
 # Ping mais antigo que isto não diz como o equipamento está agora.
@@ -46,6 +48,7 @@ TIPO_PADRAO = "Outros"
 _transporte: Optional[httpx.BaseTransport] = None
 _cache: Optional[tuple[float, "dict | Exception"]] = None
 _trava_cache = threading.Lock()
+_relendo = threading.Lock()
 
 
 class ZabbixNaoConfigurado(Exception):
@@ -261,27 +264,59 @@ def _ler() -> dict:
     }
 
 
-def resumo() -> dict:
-    """Problemas e equipamentos, reaproveitados por até 30 s entre todas as telas abertas."""
+def _ler_e_guardar() -> dict:
     global _cache
+    try:
+        dados = _ler()
+    except (ZabbixIndisponivel, ZabbixRecusou) as erro:
+        logger.warning("Zabbix: %s (%s)", type(erro).__name__, erro)
+        _cache = (time.monotonic(), erro)
+        raise
+    _cache = (time.monotonic(), dados)
+    return dados
+
+
+def _reler_por_tras() -> None:
+    """Uma releitura por vez, sem segurar quem abriu a tela."""
+    if not _relendo.acquire(blocking=False):
+        return
+
+    def _reler() -> None:
+        try:
+            _ler_e_guardar()
+        except (ZabbixIndisponivel, ZabbixRecusou):
+            pass  # já guardada: a próxima leitura mostra a falha
+        except Exception:
+            logger.exception("Falha inesperada ao reler o Zabbix.")
+        finally:
+            _relendo.release()
+
+    try:
+        threading.Thread(target=_reler, name="zabbix-releitura", daemon=True).start()
+    except RuntimeError:
+        _relendo.release()
+
+
+def resumo() -> dict:
+    """Problemas e equipamentos, reaproveitados entre todas as telas abertas.
+
+    Até 30 s a leitura vale como está. Daí até 2 minutos ela ainda é entregue na hora, e uma nova
+    é feita por trás (ler tudo leva alguns segundos). Mais velha que isso, a tela espera a nova.
+    """
     if not configurado():
         raise ZabbixNaoConfigurado()
     with _trava_cache:
         if _cache is not None:
             momento, valor = _cache
-            validade = CACHE_FALHA_SEGUNDOS if isinstance(valor, Exception) else CACHE_SEGUNDOS
-            if time.monotonic() - momento < validade:
-                if isinstance(valor, Exception):
+            idade = time.monotonic() - momento
+            if isinstance(valor, Exception):
+                if idade < CACHE_FALHA_SEGUNDOS:
                     raise type(valor)(*valor.args)
+            elif idade < CACHE_VELHO_SEGUNDOS:
+                if idade >= CACHE_SEGUNDOS:
+                    _reler_por_tras()
                 return valor
-        try:
-            dados = _ler()
-        except (ZabbixIndisponivel, ZabbixRecusou) as erro:
-            logger.warning("Zabbix: %s (%s)", type(erro).__name__, erro)
-            _cache = (time.monotonic(), erro)
-            raise
-        _cache = (time.monotonic(), dados)
-        return dados
+        return _ler_e_guardar()
 
 
 def nivel_do_problema(severidade: int, niveis: list[dict]) -> Optional[dict]:
