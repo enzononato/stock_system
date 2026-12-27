@@ -21,12 +21,12 @@ export function UsoServidores() {
   if (!data) return <p className="py-4 text-body-sm text-muted-foreground">{isLoading ? 'Lendo os servidores...' : getErrorMessage(error)}</p>
   if (data.length === 0) return <p className="py-4 text-body-sm text-muted-foreground">Nenhum servidor monitorado.</p>
   return (
-    <ul className="divide-y divide-border">
+    <ul className="grid gap-x-10 xl:grid-cols-2">
       {[...data].sort((a, b) => maiorUso(b) - maiorUso(a)).map((s) => {
         const { texto, tom } = rotuloSituacao(s.equipamento)
         const disco = s.discos[0]
         return (
-          <li key={s.equipamento.id} className="grid items-center gap-x-4 gap-y-2 py-2.5 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <li key={s.equipamento.id} className="grid items-center gap-x-4 gap-y-2 border-b border-border py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-sm font-semibold">{s.equipamento.nome}</span>
               {s.equipamento.situacao !== 'no_ar' && <StatusPill status={texto} tone={tom} />}

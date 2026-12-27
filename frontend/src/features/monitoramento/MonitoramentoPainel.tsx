@@ -11,7 +11,7 @@ import { Atencao } from '@/features/painel/Atencao'
 import { montarAtencao } from '@/features/painel/montarAtencao'
 import { SitesResumo } from '@/features/sites/SitesResumo'
 import { CHAVE_SITES } from '@/features/sites/sites'
-import { LinksUltimoDia } from './LinksUltimoDia'
+import { LinksDoDia } from './GradeLinks'
 import { MaisQuedas } from './MaisQuedas'
 import { SituacaoPorTipo } from './SituacaoPorTipo'
 import { CHAVE_RESUMO, INTERVALO_LEITURA } from './monitoramento'
@@ -50,6 +50,15 @@ export function MonitoramentoPainel({ alertas }: { alertas?: AlertasPainel }) {
           <ErrorState error={zabbix.error} title="Sem leitura da rede" onRetry={() => zabbix.refetch()} className="py-6" />
         )
       )}
+      {zabbix.isSuccess && (
+        <Quadro
+          titulo="Links de internet"
+          descricao="Tempo de resposta nas últimas 24 horas."
+          acao={<Link to="/monitoramento?aba=graficos" className={classeLink}>Ver outros períodos</Link>}
+        >
+          <LinksDoDia />
+        </Quadro>
+      )}
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
           <Quadro titulo="Precisa de atenção" descricao="Rede, sites, servidores e equipamentos, do mais urgente ao menos.">
@@ -74,22 +83,13 @@ export function MonitoramentoPainel({ alertas }: { alertas?: AlertasPainel }) {
             <ChamadosPainel />
           </Quadro>
           {zabbix.isSuccess && (
-            <>
-              <Quadro
-                titulo="Links de internet"
-                descricao="Últimas 24 horas."
-                acao={<Link to="/monitoramento" className={classeLink}>Ver a rede</Link>}
-              >
-                <LinksUltimoDia />
-              </Quadro>
-              <Quadro
-                titulo="Quem mais caiu"
-                descricao="Últimos 7 dias."
-                acao={<Link to="/monitoramento?aba=graficos" className={classeLink}>Ver os gráficos</Link>}
-              >
-                <MaisQuedas dias={7} limite={5} />
-              </Quadro>
-            </>
+            <Quadro
+              titulo="Quem mais caiu"
+              descricao="Últimos 7 dias."
+              acao={<Link to="/monitoramento?aba=graficos" className={classeLink}>Ver os gráficos</Link>}
+            >
+              <MaisQuedas dias={7} limite={5} />
+            </Quadro>
           )}
         </div>
       </div>

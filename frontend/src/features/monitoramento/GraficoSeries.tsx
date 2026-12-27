@@ -1,7 +1,19 @@
-import { useMemo, useState } from 'react'
-import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useId, useMemo, useState } from 'react'
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceArea,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import type { Medida } from '@/api/zabbix'
 import { corDoToken, useTheme } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 import { formatarMedida, inicioDosDias, rotuloMomento, trechosSemResposta, ultimoValor, type Serie } from './graficos'
 
 interface Props {
@@ -15,14 +27,32 @@ interface Props {
   maximo?: number
   /** Gráficos com o mesmo nome mostram o mesmo instante juntos ao passar o mouse. */
   sincronia?: string
+  /** Limites cadastrados, marcados com linha tracejada. */
+  limites?: number[]
+  /** Pinta de leve embaixo da linha: bom quando há uma medida só. */
+  preenchido?: boolean
+  altura?: string
 }
 
 /** Uma ou duas medidas de mesma unidade ao longo do tempo. O fundo vermelho marca falta de resposta. */
-export function GraficoSeries({ nome, momentos, passoMinutos, medidas, series, maximo, sincronia }: Props) {
+export function GraficoSeries({
+  nome,
+  momentos,
+  passoMinutos,
+  medidas,
+  series,
+  maximo,
+  sincronia,
+  limites = [],
+  preenchido,
+  altura = 'h-36',
+}: Props) {
   // Assina o tema para redesenhar com as cores certas quando ele muda.
   useTheme()
   // Os gráficos sincronizados mostram a linha do instante; a caixa com os valores, só o que está sob o mouse.
   const [comMouse, setComMouse] = useState(false)
+  // Os dois-pontos do useId não valem dentro de url(#...).
+  const degrade = useId().replace(/:/g, '')
   const presentes = series.filter((s) => medidas[s.medida])
   const falhas = medidas.sem_resposta_pct
   const pontos = useMemo(
@@ -42,12 +72,22 @@ export function GraficoSeries({ nome, momentos, passoMinutos, medidas, series, m
     <div
       role="img"
       aria-label={`${nome}: ${resumo || 'sem leitura'}${quedas.length ? `, ${quedas.length} trecho(s) com falta de resposta` : ''}`}
-      className="h-36 w-full"
+      className={cn('w-full', altura)}
       onMouseEnter={() => setComMouse(true)}
       onMouseLeave={() => setComMouse(false)}
     >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={pontos} syncId={sincronia} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+        <ComposedChart data={pontos} syncId={sincronia} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+          {preenchido && (
+            <defs>
+              {presentes.map((s) => (
+                <linearGradient key={s.medida} id={`${degrade}-${s.medida}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={corDoToken(s.cor)} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={corDoToken(s.cor)} stopOpacity={0.03} />
+                </linearGradient>
+              ))}
+            </defs>
+          )}
           <CartesianGrid stroke={corDoToken('--border')} vertical={false} />
           {quedas.map(({ de, ate, pct }) => (
             <ReferenceArea
@@ -101,6 +141,27 @@ export function GraficoSeries({ nome, momentos, passoMinutos, medidas, series, m
               )
             }}
           />
+          {limites.map((valor) => (
+            <ReferenceLine
+              key={valor}
+              y={valor}
+              stroke={corDoToken('--status-danger')}
+              strokeDasharray="4 4"
+              ifOverflow="extendDomain"
+            />
+          ))}
+          {preenchido &&
+            presentes.map((s) => (
+              <Area
+                key={`area-${s.medida}`}
+                dataKey={s.medida}
+                stroke="none"
+                fill={`url(#${degrade}-${s.medida})`}
+                activeDot={false}
+                isAnimationActive={false}
+                connectNulls={false}
+              />
+            ))}
           {presentes.map((s) => (
             <Line
               key={s.medida}
@@ -115,13 +176,13 @@ export function GraficoSeries({ nome, momentos, passoMinutos, medidas, series, m
               connectNulls={false}
             />
           ))}
-        </LineChart>
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   )
 }
 
-export function Legenda({ series, comFalha }: { series: Serie[]; comFalha?: boolean }) {
+export function Legenda({ series, comFalha, comLimite }: { series: Serie[]; comFalha?: boolean; comLimite?: boolean }) {
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-body-sm">
       {series.map((s) => (
@@ -134,6 +195,12 @@ export function Legenda({ series, comFalha }: { series: Serie[]; comFalha?: bool
         <span className="flex items-center gap-1.5">
           <span aria-hidden="true" className="h-3 w-4 rounded-[2px] opacity-30" style={{ backgroundColor: 'var(--status-danger)' }} />
           Sem resposta
+        </span>
+      )}
+      {comLimite && (
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="w-4 border-t border-dashed" style={{ borderColor: 'var(--status-danger)' }} />
+          Limite
         </span>
       )}
     </div>

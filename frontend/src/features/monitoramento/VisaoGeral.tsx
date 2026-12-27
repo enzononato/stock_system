@@ -2,7 +2,7 @@ import type { ResumoZabbix } from '@/api/zabbix'
 import { Button } from '@/components/ui/button'
 import { Quadro } from '@/components/ui/Quadro'
 import { ForaDoAr } from './ForaDoAr'
-import { LinksUltimoDia } from './LinksUltimoDia'
+import { LinksDoDia } from './GradeLinks'
 import { MapaRede } from './MapaRede'
 import { ProblemasPorCausa } from './ProblemasPorCausa'
 import { UsoServidores } from './UsoServidores'
@@ -18,19 +18,19 @@ interface VisaoGeralProps {
 export function VisaoGeral({ dados, onSelect, onVerProblemas, onVerLimites }: VisaoGeralProps) {
   return (
     <div className="grid gap-4 xl:grid-cols-12">
+      <Quadro titulo="Links de internet" descricao="Tempo de resposta nas últimas 24 horas." className="xl:col-span-12">
+        <LinksDoDia />
+      </Quadro>
       <Quadro titulo="Mapa da rede" descricao="Quantos estão no ar em cada unidade. Clique para ver quais." className="xl:col-span-8">
         <MapaRede equipamentos={dados.equipamentos} onSelect={onSelect} />
       </Quadro>
       <Quadro titulo="Fora do ar agora" descricao="Sem contar computadores desligados." className="xl:col-span-4">
         <ForaDoAr dados={dados} />
       </Quadro>
-      <Quadro titulo="Links de internet" descricao="Últimas 24 horas. Barra mais alta, resposta mais lenta." className="xl:col-span-6">
-        <LinksUltimoDia />
-      </Quadro>
       <Quadro
         titulo="Servidores e máquinas virtuais"
         descricao="Uso agora, do mais apertado ao mais folgado. O traço marca o limite."
-        className="xl:col-span-6"
+        className="xl:col-span-12"
         acao={
           <Button type="button" variant="outline" size="sm" onClick={onVerLimites}>
             Limites e alertas
