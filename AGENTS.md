@@ -150,7 +150,11 @@ Detalhes que importam:
 - `chamados` (`/api/chamados`, `pages/ChamadosPage.tsx`, `features/chamados/`): pedidos e problemas atendidos pela TI, só para Gestor e Técnico. O colaborador não abre chamado: a TI registra por ele.
   - Situações: `aberto` → `em_atendimento` → `aguardando` → `resolvido` ou `cancelado`; encerrar pede um texto, e reabrir limpa a solução. O chamado liga a pessoa, o equipamento e a unidade (que vem da pessoa quando não é informada).
   - Datas em horário de Brasília (`agora_local`).
-- `sites` (`/api/sites`, `pages/SitesPage.tsx`, `features/sites/`): sites da empresa visitados pelo próprio backend a cada minuto (job `visitar_sites`), com situação e histórico de 24 horas. Gestor e Técnico cadastram e editam; só o Gestor remove, porque o histórico vai junto. Não diz quais sites as pessoas acessam: isso depende do registro do firewall.
+- `sites` (`/api/sites`, `pages/SitesPage.tsx`, `features/sites/`): sites da empresa visitados pelo próprio backend a cada minuto (job `visitar_sites`). Gestor e Técnico cadastram e editam; só o Gestor remove, porque o histórico vai junto. Não diz quais sites as pessoas acessam: isso depende do registro do firewall.
+  - **Sites e links** (`/sites`) é a área principal da TI e fica sozinha no menu, logo depois do Painel: cartões dos sites e dos links de internet, filtro por situação, busca e as quedas dos últimos 7 dias. O Painel mostra os mesmos cartões.
+  - **Queda** = duas leituras seguidas sem resposta, ou mais (`services/quedas.py`, usado por sites e links). Uma falha sozinha é instabilidade. `GET /api/sites/quedas?dias=` e `GET /api/zabbix/links/quedas?dias=`; a tela agrupa por site ou link.
+  - O **Histórico** do site (`GET /api/sites/{id}/historico?periodo=1h|6h|24h|3d|7d|30d`) usa a mesma janela dos links (`features/monitoramento/HistoricoDialog.tsx`). As visitas ficam guardadas por 30 dias.
+  - **Proxy:** com `SITES_PROXY`, as visitas saem por ele. Quando é o proxy que barra (407, 403 ou proxy fora), nada é gravado como falha: o motivo vai para `sites.aviso` e o cartão mostra "Bloqueado na rede".
 - `zabbix` (`/api/zabbix`, `services/zabbix.py`, `pages/MonitoramentoPage.tsx`, `features/monitoramento/`): rede, servidores e falhas lidos do Zabbix (conferido com a versão 8.0), só para Gestor e Técnico.
   - **Só leitura:** o serviço chama apenas métodos `*.get`, e nada do Zabbix é gravado no banco. A leitura vale 30 s; até 2 minutos ela ainda é entregue na hora e uma nova é feita por trás. O token nunca sai do servidor. Sem `ZABBIX_URL` e `ZABBIX_TOKEN`, a tela avisa que não está configurada e o resto do painel segue normal.
   - O tipo e o local de cada equipamento vêm do grupo dele no Zabbix (`PCs/JUAZEIRO` → tipo "PCs", local "JUAZEIRO"). Equipamento novo aparece sozinho, desde que esteja num grupo assim.
@@ -164,13 +168,14 @@ Detalhes que importam:
   - **Problemas por causa** (`features/monitoramento/problemas.ts`): traduz e agrupa os nomes do Zabbix; computador desligado e serviço parado ficam em "Rotina".
   - **Segurança dos PCs** (`services/zabbix_maquinas.py`, `GET /api/zabbix/maquinas`): antivírus, atualizações, BitLocker, Windows e disco, relidos a cada 10 minutos (a leitura de todas as máquinas leva vários segundos). O Zabbix só devolve valores das últimas 24 horas; sem leitura, a tela não afirma nada.
   - **Conferência** (`GET /api/zabbix/conferencia`): o que está na rede e não no cadastro, o contrário, e a mesma máquina cadastrada duas vezes. Compara só os tipos que têm Host ou IP no cadastro (`TIPOS_CONFERIDOS`: notebook, desktop, impressora, access point).
-  - **Links de internet** (`services/zabbix_links.py`, `links.ts`): vêm primeiro no Painel, na Visão geral (cartões, `CartoesLinks.tsx`) e nos Gráficos (`GradeLinks.tsx`), com o de mais queda na frente. O nome do link no Zabbix segue `Internet - UNIDADE - IP`; é dele que sai a unidade.
-    - O botão **Histórico** (`HistoricoLinkDialog.tsx`, `GET /api/zabbix/links/{id}/historico?periodo=1h|6h|24h|3d|7d`) mostra disponibilidade, perda, latência média, menor e maior, e o gráfico de média e pico. Tudo sai das leituras de cada minuto, que o Zabbix guarda por 31 dias.
+  - **Links de internet** (`services/zabbix_links.py`, `links.ts`): vêm primeiro no Painel e na Visão geral (cartões, `CartoesLinks.tsx`), em Sites e links e nos Gráficos (`GradeLinks.tsx`), com o de mais queda na frente. O nome do link no Zabbix segue `Internet - UNIDADE - IP`; é dele que sai a unidade.
+    - O botão **Histórico** (`BotaoHistoricoLink.tsx`, `GET /api/zabbix/links/{id}/historico?periodo=1h|6h|24h|3d|7d`) mostra disponibilidade, perda, latência média, menor e maior, o gráfico de média e pico e cada queda do período. Tudo sai das leituras de cada minuto, que o Zabbix guarda por 31 dias.
     - Operadora, contato e endereço do roteador são cadastrados por Gestor e Técnico (`PUT /api/zabbix/links/{id}`, tabela `links_internet`), porque o Zabbix não tem esses dados. Sem endereço, o botão Abrir usa o IP do link.
+    - **Tirar da lista** (`PUT` e `DELETE /api/zabbix/links/{id}/fora-da-lista`, tabela `links_fora_da_lista`): o link some das telas, das quedas e dos alertas, mas continua no Zabbix. O filtro fica em `zabbix.resumo()`; `zabbix.leitura()` é a leitura completa. Para trazer de volta, use o botão em Sites e links.
   - Os níveis de falha (tabela `niveis_falha`, só o Gestor altera) dão nome, cor e orientação às gravidades 0 a 5 do Zabbix.
 
 - `alertas` (`/api/alertas`, `services/alertas.py`, `features/alertas/`, aba "Alertas" do Monitoramento): limites cadastrados pelo Gestor e os alertas que eles geram, só para Gestor e Técnico.
-  - Medidas: processador, memória, disco (o mais cheio), servidor fora, internet fora, internet lenta, falta de energia e Zabbix sem resposta. Cada limite tem valor, tempo mínimo, gravidade, e-mail e chamado automático. O limite de um equipamento (ou unidade) vale **no lugar** do geral; desligado, silencia só aquele.
+  - Medidas: processador, memória, disco (o mais cheio), servidor fora, internet fora, internet lenta, site fora, site lento, falta de energia e Zabbix sem resposta. As de site são conferidas mesmo sem o Zabbix. Cada limite tem valor, tempo mínimo, gravidade, e-mail e chamado automático. O limite de um equipamento (ou unidade) vale **no lugar** do geral; desligado, silencia só aquele.
   - Passou do limite: abre uma linha em `alertas` com `ativo_em` nulo; completou o tempo, vira alerta. Pico curto é apagado. **Sem leitura nada muda** (não saber não é estar bem). Mais de 5 minutos sem conferir recomeça a contagem de quem ainda não era alerta.
   - **Falta de energia é dedução:** o nobreak só responde ao ping (sem dado de bateria no Zabbix). Avisa quando a porcentagem cadastrada dos equipamentos fixos da unidade (sem PCs, links e máquinas virtuais; mínimo de 3) para de responder junto, e diz se a internet da unidade também caiu. Com SNMP no nobreak dá para medir de verdade.
   - E-mail: uma mensagem para tudo que começou e outra para tudo que terminou; o que falhou é tentado no minuto seguinte. Chamado automático: um por problema enquanto ele estiver aberto; a repetição vira comentário.
@@ -179,9 +184,9 @@ Detalhes que importam:
 ### Tarefas agendadas (`app/jobs.py`, `services/scheduler.py`)
 Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs são:
 - `sincronizar_colaboradores` (a cada `COLABORADORES_SYNC_MINUTOS` na fonte API; diário, em `COLABORADORES_SYNC_HORA`, na fonte Postgres);
-- `limpar_coletas` (diário, 03:30);
+- `limpar_coletas` (diário, 03:30) e `limpar_sessoes` (diário, 03:40: sessões encerradas que já venceram);
 - `visitar_sites` (a cada minuto);
-- `avaliar_alertas` (a cada minuto, só com o Zabbix configurado);
+- `avaliar_alertas` (a cada minuto);
 - `termos_envios_agendados` e `termos_consulta_revsign` (só com o RevSign ligado).
 
 `SCHEDULER_ENABLED=false` desliga todos; `SCHEDULER_JOBS_DESLIGADOS` desliga só os citados.
@@ -198,7 +203,7 @@ Um tique a cada 60 s, e cada job roda sob `GET_LOCK` (são 2 workers). Os jobs s
   - `CREATE TABLE` **sem** charset ou collation, para herdar o padrão do banco;
   - cada comando termina com `;` no fim da linha;
   - para alterar uma coluna condicionalmente, use o padrão `information_schema` + `PREPARE`, como em `0900_usuarios_email_login.sql`.
-- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor), 1100 (câmeras), 1200 (monitoramento), 1300 (sites), 1400 (sistemas), 1500 (datas do RH), 1600 (chamados), 1700 (alertas), 1800 (links de internet). **Use o próximo número livre de uma faixa nova (ex.: 1900) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
+- Faixas já usadas: 0001–0899 (fases 0 a 8), 0900 (login por e-mail), 1000 (coletor), 1100 (câmeras), 1200 (monitoramento), 1300 e 1301 (sites), 1400 (sistemas), 1500 (datas do RH), 1600 (chamados), 1700 e 1701 (alertas), 1800 e 1801 (links de internet). **Use o próximo número livre de uma faixa nova (ex.: 1900) para cada funcionalidade nova.** Detalhes em `backend/migrations/README.md`.
 - A API sobe mesmo se uma migração falhar; o erro só vai para o log. Por isso, depois de todo deploy, confira `python -m scripts.migrate pendentes` → "nenhuma".
 
 ---
@@ -250,6 +255,7 @@ O MSW simula todas as chamadas: rota sem handler é erro de teste. Use os helper
 - **Câmeras:** a VPS tem o túnel WireGuard `wg-cpd` (serviço `wg-quick@wg-cpd`, porta UDP 51820) até o computador do CPD. O backend usa `GO2RTC_URL=http://100.70.0.2:1984`, `GO2RTC_USUARIO` e `GO2RTC_SENHA`. Sem `GO2RTC_URL`, a tela de câmeras mostra que não está configurada.
 - **Zabbix:** fica na rede da empresa (o endereço fica só em `ZABBIX_URL`). A VPS só o alcança se houver rota até lá, por exemplo pelo mesmo túnel das câmeras; **essa rota ainda não foi criada**. Use em `ZABBIX_TOKEN` o token de um usuário só de leitura.
 - **Variáveis:** lista completa e comentada em `backend/.env.example` e na tabela do `README.md`. Novas variáveis precisam de valor padrão seguro, para o sistema não parar de subir quando faltarem.
+- **Lista de rotas da API** (`/api/docs`): só abre fora de produção (`ENVIRONMENT`).
 - **E-mail:** SMTP `mail.revalle.com.br:465`, conta `naoresponda@revalle.com.br`.
 - **Depois de um deploy:** `python -m scripts.migrate pendentes` dentro do container do backend precisa responder "nenhuma".
 - **Antes de migração arriscada:** o responsável faz backup do banco. Se a sua mudança tem migração que reconstrói tabela ou mexe em dados, diga isso no PR.

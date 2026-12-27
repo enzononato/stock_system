@@ -183,6 +183,7 @@ segredo vai para o repositório: senhas, tokens e chaves só existem no `.env` d
 | `ZABBIX_URL` | Endereço do Zabbix que abre no navegador, sem `/api_jsonrpc.php`. **Vazio = monitoramento desligado.** |
 | `ZABBIX_TOKEN` | Token de API do Zabbix (segredo). Use um usuário só de leitura. |
 | `ZABBIX_VERIFY_TLS` | Verifica o certificado quando o endereço é `https` (padrão `true`). |
+| `SITES_PROXY` | Proxy por onde saem as visitas aos sites acompanhados. Vazio (padrão) = saída direta. Com usuário e senha no endereço, é segredo. |
 | `ALERTA_GARANTIA_DIAS` | Garantia que vence em até N dias entra nos alertas do painel (padrão `30`). |
 | `ALERTA_TERMO_PENDENTE_DIAS` | Termo sem assinatura há mais de N dias (padrão `3`). |
 | `ALERTA_DEVOLUCAO_PENDENTE_DIAS` | Devolução pendente há mais de N dias (padrão `7`). |
@@ -317,7 +318,7 @@ No próximo login o Gestor cadastra um autenticador novo.
 
 ## Endpoints da API
 
-Documentação interativa (Swagger): `http://localhost:8000/api/docs`
+Documentação interativa (Swagger): `http://localhost:8000/api/docs` (fechada quando `ENVIRONMENT=production`)
 
 | Grupo | Base |
 |-------|------|
@@ -332,7 +333,7 @@ Documentação interativa (Swagger): `http://localhost:8000/api/docs`
 | Constantes | `/api/constants/` |
 | Painel: indicadores | `/api/painel/resumo` (todos os papéis) |
 | Painel: alertas | `/api/painel/alertas` (Gestor e Técnico) |
-| Sites acompanhados | `/api/sites` (Gestor e Técnico) |
+| Sites acompanhados | `/api/sites`, `/api/sites/quedas`, `/api/sites/{id}/historico` (Gestor e Técnico) |
 | Chamados | `/api/chamados` (Gestor e Técnico) |
 | Histórico do colaborador | `/api/colaboradores/{id}/historico` (Gestor e Técnico) |
 | Zabbix (rede, links, servidores, gráficos, quedas, segurança dos PCs) | `/api/zabbix/*` (Gestor e Técnico; o Zabbix é só lido) |
