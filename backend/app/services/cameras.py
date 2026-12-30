@@ -21,9 +21,10 @@ import httpx
 
 from app.core.config import settings
 
-# Ids gerados pelo instalador da ponte: cam_<ip com _>, e a versão _hd (imagem principal).
-ID_CAMERA = re.compile(r"^cam_\d{1,3}(?:_\d{1,3}){3}$")
-ID_VIDEO = re.compile(r"^cam_\d{1,3}(?:_\d{1,3}){3}(?:_hd)?$")
+# Ids gerados pelo instalador da ponte: cam_<ip com _> para uma câmera ligada direto na rede,
+# cam_<ip com _>_c<canal> para um canal de gravador (DVR/NVR), e a versão _hd (imagem principal).
+ID_CAMERA = re.compile(r"^cam_\d{1,3}(?:_\d{1,3}){3}(?:_c\d{1,3})?$")
+ID_VIDEO = re.compile(r"^cam_\d{1,3}(?:_\d{1,3}){3}(?:_c\d{1,3})?(?:_hd)?$")
 LIMITE_TEXTO = 80
 TIMEOUT_SEGUNDOS = 5
 

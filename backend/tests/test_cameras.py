@@ -15,6 +15,7 @@ LISTA_GO2RTC = [
     {"id": "cam_10_0_5_133", "nome": "G1C02", "grupo": "G1"},
     {"id": "../api/streams", "nome": "intruso", "grupo": "X"},  # id fora do padrão: descartado
     {"id": "cam_10_0_5_134", "nome": "", "grupo": ""},  # sem nome/grupo: recebe padrão
+    {"id": "cam_10_0_50_10_c5", "nome": "Gravador .10 canal 5", "grupo": "Ribeira do Pombal"},  # canal de DVR
     "lixo",
 ]
 
@@ -57,6 +58,7 @@ def test_lista_para_tecnico_filtra_e_completa(client_tecnico, ponte):
             {"id": "cam_10_0_5_9", "nome": "Portaria externo", "grupo": "Portaria"},
             {"id": "cam_10_0_5_133", "nome": "G1C02", "grupo": "G1"},
             {"id": "cam_10_0_5_134", "nome": "Câmera cam_10_0_5_134", "grupo": "Outras"},
+            {"id": "cam_10_0_50_10_c5", "nome": "Gravador .10 canal 5", "grupo": "Ribeira do Pombal"},
         ]
     }
     assert len(ponte) == 1  # uma chamada, com a senha da ponte
@@ -254,6 +256,15 @@ def test_video_da_cidade_liberada_abre_sem_audio(client_porteiro, usuario_portei
         assert json.loads(ws.receive_text())["type"] == "mse"
     assert go2rtc_falso["pedidos"][0][0] == "/api/ws?src=cam_10_0_5_133_hd"
     assert json.loads(go2rtc_falso["mensagens"][0]) == {"type": "mse", "value": "avc1.640029"}
+
+
+def test_canal_de_gravador_abre_para_porteiro_da_cidade(client_porteiro, usuario_porteiro, ponte, go2rtc_falso):
+    _liberar(usuario_porteiro, "Ribeira do Pombal")
+    passe = _passe(client_porteiro)
+    with client_porteiro.websocket_connect(f"/api/cameras/ws?src=cam_10_0_50_10_c5_hd&passe={passe}") as ws:
+        ws.send_text(json.dumps({"type": "mse", "value": "avc1.640029"}))
+        assert json.loads(ws.receive_text())["type"] == "mse"
+    assert go2rtc_falso["pedidos"][0][0] == "/api/ws?src=cam_10_0_50_10_c5_hd"
 
 
 def test_tecnico_mantem_audio(client_tecnico, ponte, go2rtc_falso):
