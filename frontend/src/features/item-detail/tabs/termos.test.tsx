@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -302,5 +302,90 @@ describe('aba Termos do equipamento', () => {
     expect(await screen.findByRole('button', { name: 'Ver assinado' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Baixar termo' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Ver assinado', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  function abaFalsa() {
+    return { location: { href: 'about:blank' }, close: vi.fn(), closed: false }
+  }
+
+  function preparar(aba: ReturnType<typeof abaFalsa> | null) {
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(aba as unknown as Window | null)
+    const criarUrl = vi.fn((_blob: Blob) => 'blob:assinado')
+    URL.createObjectURL = criarUrl as typeof URL.createObjectURL
+    URL.revokeObjectURL = vi.fn()
+    const baixar = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    return { abrir, criarUrl, baixar }
+  }
+
+  function servirAssinado() {
+    server.use(
+      http.get('/api/items/12/termos', () => HttpResponse.json(resposta(termo(), [termo()]))),
+      http.get('/api/termos/30/arquivos', () =>
+        HttpResponse.json({ documento_url: null, assinado_url: '/api/documents/files/termos_assinados/a.pdf' })
+      ),
+      http.get('/api/documents/files/termos_assinados/a.pdf', () => new HttpResponse(new Blob(['%PDF'])))
+    )
+  }
+
+  it('abre o PDF em outra aba, sem baixar', async () => {
+    const aba = abaFalsa()
+    const { abrir, criarUrl, baixar } = preparar(aba)
+    servirAssinado()
+    renderTab()
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Ver assinado' }))
+
+    await waitFor(() => expect(aba.location.href).toBe('blob:assinado'))
+    expect(abrir).toHaveBeenCalledTimes(1)
+    expect(criarUrl.mock.calls[0][0].type).toBe('application/pdf')
+    expect(baixar).not.toHaveBeenCalled()
+  })
+
+  it('abre também o termo legado', async () => {
+    const aba = abaFalsa()
+    const { baixar } = preparar(aba)
+    const legado = termo({ id: null, legado: true, modelo_versao: null })
+    server.use(
+      http.get('/api/items/12/termos', () => HttpResponse.json(resposta(legado, []))),
+      http.get('/api/loans/12/signed-term-url', () =>
+        HttpResponse.json({ url: '/api/documents/files/termos_assinados/b.pdf' })
+      ),
+      http.get('/api/documents/files/termos_assinados/b.pdf', () => new HttpResponse(new Blob(['%PDF'])))
+    )
+    renderTab()
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Ver assinado' }))
+
+    await waitFor(() => expect(aba.location.href).toBe('blob:assinado'))
+    expect(baixar).not.toHaveBeenCalled()
+  })
+
+  it('fecha a aba e avisa quando o PDF não existe mais', async () => {
+    const aba = abaFalsa()
+    preparar(aba)
+    server.use(
+      http.get('/api/items/12/termos', () => HttpResponse.json(resposta(termo(), [termo()]))),
+      http.get('/api/termos/30/arquivos', () => HttpResponse.json({ documento_url: null, assinado_url: null }))
+    )
+    renderTab()
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Ver assinado' }))
+
+    expect(await screen.findByText('O PDF assinado não está mais disponível.')).toBeInTheDocument()
+    expect(aba.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('baixa o PDF quando o navegador bloqueia a aba', async () => {
+    const { baixar } = preparar(null)
+    servirAssinado()
+    renderTab()
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Ver assinado' }))
+
+    await waitFor(() => expect(baixar).toHaveBeenCalledTimes(1))
   })
 })

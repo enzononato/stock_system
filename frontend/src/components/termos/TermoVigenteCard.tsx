@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { downloadAuthenticated } from '@/api/client'
+import { abrirPdfEmNovaAba, baixarBlob, downloadAuthenticated } from '@/api/client'
 import { downloadSignedTerm } from '@/api/loans'
 import {
   STATUS_TERMO_PENDENTES,
@@ -38,17 +38,6 @@ interface TermoVigenteCardProps {
   /** Colaborador com o equipamento: o "Solicitar assinatura" mostra o e-mail dele para conferir ou trocar. */
   colaboradorId?: number | null
   cpf?: string | null
-}
-
-function salvarBlob(blob: Blob, nome: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = nome
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
@@ -111,15 +100,13 @@ export function TermoVigenteCard({
   })
 
   const verAssinado = useMutation({
-    mutationFn: async () => {
-      if (vigente?.legado) {
-        salvarBlob(await downloadSignedTerm(itemId), `termo_assinado_${itemId}.pdf`)
-        return
-      }
-      const arquivos = await getArquivosTermo(real?.id as number)
-      if (!arquivos.assinado_url) throw new Error('O PDF assinado não está mais disponível.')
-      await downloadAuthenticated(arquivos.assinado_url, `termo_assinado_${itemId}.pdf`)
-    },
+    mutationFn: () =>
+      abrirPdfEmNovaAba(async () => {
+        if (vigente?.legado) return downloadSignedTerm(itemId)
+        const arquivos = await getArquivosTermo(real?.id as number)
+        if (!arquivos.assinado_url) throw new Error('O PDF assinado não está mais disponível.')
+        return baixarBlob(arquivos.assinado_url)
+      }, `termo_assinado_${itemId}.pdf`),
     onError: (error) => toast.error(getErrorMessage(error)),
   })
 
