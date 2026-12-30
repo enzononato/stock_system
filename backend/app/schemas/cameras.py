@@ -4,12 +4,11 @@ from pydantic import BaseModel, field_validator, model_validator
 
 from app.services.cameras import ID_CAMERA
 
-DIVISOES = (1, 4, 9, 16)
-MAX_CAMERAS = 16
+MAX_CAMERAS = 32
 
 
 class TelaCameras(BaseModel):
-    """Tela salva: nome (1 a 60 caracteres), divisão da grade e câmeras (1 a 16, sem `_hd`)."""
+    """Tela salva: nome (1 a 60 caracteres), quadros da grade e câmeras (1 a 32, sem `_hd`)."""
 
     nome: str
     divisao: int
@@ -28,8 +27,8 @@ class TelaCameras(BaseModel):
     @field_validator("divisao")
     @classmethod
     def _divisao(cls, v: int) -> int:
-        if v not in DIVISOES:
-            raise ValueError("A tela se divide em 1, 4, 9 ou 16 quadros.")
+        if not 1 <= v <= MAX_CAMERAS:
+            raise ValueError(f"A tela tem de 1 a {MAX_CAMERAS} quadros.")
         return v
 
     @field_validator("cameras")
@@ -38,7 +37,7 @@ class TelaCameras(BaseModel):
         if not v:
             raise ValueError("Escolha ao menos uma câmera.")
         if len(v) > MAX_CAMERAS:
-            raise ValueError("No máximo 16 câmeras por tela.")
+            raise ValueError(f"No máximo {MAX_CAMERAS} câmeras por tela.")
         if len(set(v)) != len(v):
             raise ValueError("A mesma câmera aparece mais de uma vez.")
         if any(not ID_CAMERA.match(c) for c in v):

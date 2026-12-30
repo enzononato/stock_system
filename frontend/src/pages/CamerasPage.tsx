@@ -31,7 +31,7 @@ import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { QuadroCamera } from '@/features/cameras/QuadroCamera'
 import { SeletorCameras } from '@/features/cameras/SeletorCameras'
-import { DIVISOES, colunas, divisaoAutomatica, type Divisao } from '@/features/cameras/layout'
+import { montarGrade } from '@/features/cameras/layout'
 import { getErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 
@@ -41,12 +41,6 @@ const TELA_LIVRE = 'livre'
 
 function chaveUltimaTela(usuarioId: number | undefined): string {
   return `cameras.ultimaTela.${usuarioId ?? 0}`
-}
-
-/** Divisão pedida, mas nunca menor do que a quantidade de câmeras. */
-function paraDivisao(valor: number, quantidade: number): Divisao {
-  const pedida = DIVISOES.find((d) => d === valor) ?? 1
-  return pedida >= quantidade ? pedida : divisaoAutomatica(quantidade)
 }
 
 export default function CamerasPage() {
@@ -61,7 +55,6 @@ export default function CamerasPage() {
   const porId = useMemo(() => new Map(cameras.map((c) => [c.id, c])), [cameras])
 
   const [selecionadas, setSelecionadas] = useState<string[]>([])
-  const [divisao, setDivisao] = useState<Divisao>(1)
   const [telaAberta, setTelaAberta] = useState<TelaCameras | null>(null)
   const [sozinha, setSozinha] = useState<Camera | null>(null)
   const [iniciada, setIniciada] = useState(false)
@@ -73,17 +66,11 @@ export default function CamerasPage() {
   const [telaCheia, setTelaCheia] = useState(false)
   const podeTelaCheia = typeof document !== 'undefined' && !!document.fullscreenEnabled
 
-  const mudarSelecao = useCallback((ids: string[]) => {
-    setSelecionadas(ids)
-    setDivisao(divisaoAutomatica(ids.length))
-  }, [])
-
   const abrirTela = useCallback(
     (tela: TelaCameras) => {
       // Câmeras que saíram da lista (ou deixaram de ser liberadas) são ignoradas.
       const ids = tela.cameras.filter((id) => porId.has(id))
       setSelecionadas(ids)
-      setDivisao(paraDivisao(tela.divisao, ids.length))
       setTelaAberta(tela)
       setSozinha(null)
       localStorage.setItem(chaveUltimaTela(user?.id), String(tela.id))
@@ -99,10 +86,10 @@ export default function CamerasPage() {
     if (tela) abrirTela(tela)
     else if (cameras.length > 0) {
       const primeiras = cameras.filter((c) => c.grupo === cameras[0].grupo).slice(0, INICIAIS)
-      mudarSelecao(primeiras.map((c) => c.id))
+      setSelecionadas(primeiras.map((c) => c.id))
     }
     setIniciada(true)
-  }, [iniciada, consulta.isSuccess, consultaTelas.isLoading, telas, cameras, user?.id, abrirTela, mudarSelecao])
+  }, [iniciada, consulta.isSuccess, consultaTelas.isLoading, telas, cameras, user?.id, abrirTela])
 
   useEffect(() => {
     const aoMudar = () => setTelaCheia(!!grade.current && document.fullscreenElement === grade.current)
@@ -126,7 +113,7 @@ export default function CamerasPage() {
 
   const salvar = useMutation({
     mutationFn: async (nome: string) => {
-      const dados = { nome, divisao, cameras: selecionadas }
+      const dados = { nome, divisao: selecionadas.length, cameras: selecionadas }
       const mesmaTela = telaAberta && telaAberta.nome.toLowerCase() === nome.toLowerCase()
       return mesmaTela ? atualizarTela(telaAberta.id, dados) : criarTela(dados)
     },
@@ -151,8 +138,8 @@ export default function CamerasPage() {
     onError: (erro) => toast(getErrorMessage(erro, 'Não foi possível apagar a tela.'), 'error'),
   })
 
-  const quadros = Array.from({ length: divisao }, (_, i) => porId.get(selecionadas[i] ?? ''))
-  const n = colunas(divisao)
+  const quadros = selecionadas.flatMap((id) => porId.get(id) ?? [])
+  const divisao = montarGrade(quadros.length)
 
   return (
     <div className="space-y-5">
@@ -179,7 +166,7 @@ export default function CamerasPage() {
       {consulta.isSuccess && cameras.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
           <aside className="surface-panel flex max-h-[75vh] flex-col p-3" aria-label="Escolher câmeras">
-            <SeletorCameras cameras={cameras} selecionadas={selecionadas} aoMudar={mudarSelecao} />
+            <SeletorCameras cameras={cameras} selecionadas={selecionadas} aoMudar={setSelecionadas} />
           </aside>
 
           <section className="min-w-0 space-y-3" aria-label="Central de câmeras">
@@ -228,37 +215,16 @@ export default function CamerasPage() {
                 </Button>
               )}
 
-              <div role="group" aria-label="Divisão da tela" className="ml-auto flex items-center gap-1">
-                {DIVISOES.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={d === divisao}
-                    aria-label={`Dividir em ${d}`}
-                    disabled={d < selecionadas.length}
-                    onClick={() => setDivisao(d)}
-                    title={d < selecionadas.length ? `Há mais de ${d} câmeras marcadas` : `Dividir em ${d}`}
-                    className={cn(
-                      'h-8 min-w-8 rounded-sm border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
-                      d === divisao
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-surface-alt text-foreground hover:bg-muted'
-                    )}
-                  >
-                    {d}
-                  </button>
-                ))}
-                {podeTelaCheia && (
-                  <Button type="button" variant="outline" size="sm" onClick={alternarTelaCheia} className="ml-1">
-                    {telaCheia ? (
-                      <Minimize className="size-4" aria-hidden="true" />
-                    ) : (
-                      <Maximize className="size-4" aria-hidden="true" />
-                    )}
-                    {telaCheia ? 'Sair da tela cheia' : 'Tela cheia'}
-                  </Button>
-                )}
-              </div>
+              {podeTelaCheia && (
+                <Button type="button" variant="outline" size="sm" onClick={alternarTelaCheia} className="ml-auto">
+                  {telaCheia ? (
+                    <Minimize className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Maximize className="size-4" aria-hidden="true" />
+                  )}
+                  {telaCheia ? 'Sair da tela cheia' : 'Tela cheia'}
+                </Button>
+              )}
             </div>
 
             <div ref={grade} className={cn('relative bg-black', telaCheia ? 'h-screen w-screen' : 'rounded-sm')}>
@@ -280,28 +246,29 @@ export default function CamerasPage() {
                     Voltar à grade
                   </button>
                 </div>
+              ) : quadros.length === 0 ? (
+                <div className={cn('grid place-items-center text-sm text-white/60', telaCheia ? 'h-full' : 'aspect-video')}>
+                  Marque as câmeras que quer ver.
+                </div>
               ) : (
                 <ul
                   role="list"
                   aria-label="Grade de câmeras"
                   className={cn('grid gap-0.5', telaCheia && 'h-full')}
                   style={{
-                    gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
-                    ...(telaCheia ? { gridTemplateRows: `repeat(${n}, minmax(0, 1fr))` } : {}),
+                    gridTemplateColumns: `repeat(${divisao.faixas}, minmax(0, 1fr))`,
+                    gridTemplateRows: `repeat(${divisao.linhas}, minmax(0, 1fr))`,
+                    ...(telaCheia ? {} : { aspectRatio: `${16 * divisao.colunas} / ${9 * divisao.linhas}` }),
                   }}
                 >
                   {quadros.map((camera, i) => (
-                    <li key={camera ? camera.id : `vazio-${i}`} className={cn('min-h-0', !telaCheia && 'aspect-video')}>
-                      {camera ? (
-                        <QuadroCamera
-                          src={camera.id}
-                          nome={camera.nome}
-                          aoDuploClique={() => setSozinha(camera)}
-                          className="h-full w-full"
-                        />
-                      ) : (
-                        <div className="grid h-full place-items-center text-xs text-white/40">Quadro vazio</div>
-                      )}
+                    <li key={camera.id} className="min-h-0 min-w-0" style={{ gridColumn: `span ${divisao.larguras[i]}` }}>
+                      <QuadroCamera
+                        src={camera.id}
+                        nome={camera.nome}
+                        aoDuploClique={() => setSozinha(camera)}
+                        className="h-full w-full"
+                      />
                     </li>
                   ))}
                 </ul>

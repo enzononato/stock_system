@@ -34,7 +34,7 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoDuploClique, cla
   escalaAtual.current = zoom.escala
 
   // A roda precisa de `passive: false` para o preventDefault segurar a rolagem da página.
-  // Sem zoom, girar para baixo não faz nada aqui: deixa a página rolar (grade de 9 ou 16).
+  // Sem zoom, girar para baixo não faz nada aqui: deixa a página rolar (grade com várias linhas).
   useEffect(() => {
     const el = caixa.current
     if (!el) return
@@ -49,7 +49,7 @@ export function QuadroCamera({ src, nome, permiteSom = false, aoDuploClique, cla
     return () => el.removeEventListener('wheel', aoGirar)
   }, [])
 
-  // Quadro mudou de tamanho (tela cheia, outra divisão): a imagem ampliada volta para dentro dele.
+  // Quadro mudou de tamanho (tela cheia, mais ou menos câmeras): a imagem ampliada volta para dentro dele.
   useEffect(() => {
     const el = caixa.current
     if (!el || typeof ResizeObserver === 'undefined') return

@@ -93,40 +93,60 @@ beforeEach(() => {
 })
 
 describe('Central de câmeras (/cameras)', () => {
-  it('começa com as câmeras da primeira cidade, em 4 quadros, com a imagem leve', async () => {
+  it('começa com as câmeras da primeira cidade, um quadro para cada, com a imagem leve', async () => {
     renderRota()
     const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
-    expect(within(grade).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(grade).getAllByRole('listitem')).toHaveLength(3)
     expect(within(grade).getByText('Portaria externo')).toBeInTheDocument()
     expect(within(grade).getByText('Portão de carga')).toBeInTheDocument()
-    expect(within(grade).getByText('Quadro vazio')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Dividir em 4' })).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(videos.urls).toHaveLength(3))
     expect(videos.urls[0]).toMatch(/\/api\/cameras\/ws\?src=cam_10_0_5_9&passe=passe-teste$/)
   })
 
-  it('marcar mais câmeras divide a tela em 9 e desmarcar para o vídeo', async () => {
+  it('a grade tem sempre a quantidade de câmeras marcadas, sem reabrir as que já estavam', async () => {
     renderRota()
     await waitFor(() => expect(videos.urls).toHaveLength(3))
+    const quadros = () => within(screen.getByRole('list', { name: 'Grade de câmeras' })).getAllByRole('listitem')
     await userEvent.click(screen.getByRole('checkbox', { name: 'G1C02' }))
+    expect(quadros()).toHaveLength(4)
     await userEvent.click(screen.getByRole('checkbox', { name: 'G1C03' }))
-    const grade = screen.getByRole('list', { name: 'Grade de câmeras' })
-    expect(within(grade).getAllByRole('listitem')).toHaveLength(9)
-    expect(screen.getByRole('button', { name: 'Dividir em 9' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Dividir em 4' })).toBeDisabled()
+    expect(quadros()).toHaveLength(5)
     await waitFor(() => expect(urlsLeves()).toHaveLength(5))
+    videos.parar.forEach((parar) => expect(parar).not.toHaveBeenCalled())
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Portaria externo' }))
-    expect(within(grade).queryByText('Portaria externo')).not.toBeInTheDocument()
+    expect(quadros()).toHaveLength(4)
     expect(videos.parar[0]).toHaveBeenCalled()
+    expect(screen.queryByText('Quadro vazio')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Dividir em/ })).not.toBeInTheDocument()
   })
 
-  it('a divisão pode ser trocada na mão', async () => {
+  it('mostra até 32 câmeras de uma vez', async () => {
+    const muitas = Array.from({ length: 33 }, (_, i) => ({
+      id: `cam_10_0_6_${i + 1}`,
+      nome: `Câmera ${i + 1}`,
+      grupo: 'Juazeiro',
+    }))
+    telas = [
+      { id: 7, nome: 'Tudo', divisao: 32, cameras: muitas.slice(0, 32).map((c) => c.id), atualizado_em: '' },
+    ]
+    localStorage.setItem('cameras.ultimaTela.1', '7')
+    server.use(http.get('/api/cameras', () => HttpResponse.json({ cameras: muitas })))
+    renderRota()
+    const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
+    await waitFor(() => expect(within(grade).getAllByRole('listitem')).toHaveLength(32))
+    expect(screen.getByText(/32 de 32 câmeras na tela/)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Câmera 33' })).toBeDisabled()
+  })
+
+  it('sem nenhuma câmera marcada, pede para escolher', async () => {
     renderRota()
     await screen.findByRole('list', { name: 'Grade de câmeras' })
-    await userEvent.click(screen.getByRole('button', { name: 'Dividir em 16' }))
-    expect(within(screen.getByRole('list', { name: 'Grade de câmeras' })).getAllByRole('listitem')).toHaveLength(16)
-    expect(screen.getByRole('button', { name: 'Dividir em 1' })).toBeDisabled()
+    for (const nome of ['Portaria externo', 'Portaria interno', 'Portão de carga']) {
+      await userEvent.click(screen.getByRole('checkbox', { name: nome }))
+    }
+    expect(screen.getByText('Marque as câmeras que quer ver.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Grade de câmeras' })).not.toBeInTheDocument()
   })
 
   it('a busca filtra a lista de câmeras', async () => {
@@ -137,7 +157,7 @@ describe('Central de câmeras (/cameras)', () => {
     expect(screen.queryByRole('checkbox', { name: 'G1C02' })).not.toBeInTheDocument()
   })
 
-  it('salva a tela com nome, divisão e câmeras', async () => {
+  it('salva a tela com nome e câmeras', async () => {
     renderRota()
     await screen.findByRole('list', { name: 'Grade de câmeras' })
     await userEvent.click(screen.getByRole('button', { name: 'Salvar tela' }))
@@ -149,7 +169,7 @@ describe('Central de câmeras (/cameras)', () => {
       metodo: 'POST',
       corpo: {
         nome: 'Portaria Juazeiro',
-        divisao: 4,
+        divisao: 3,
         cameras: ['cam_10_0_5_9', 'cam_10_0_5_210', 'cam_10_0_5_211'],
       },
     })
@@ -162,7 +182,7 @@ describe('Central de câmeras (/cameras)', () => {
     renderRota()
     const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
     await waitFor(() => expect(within(grade).getByText('G1C02')).toBeInTheDocument())
-    expect(within(grade).getAllByText('Quadro vazio')).toHaveLength(3)
+    expect(within(grade).getAllByRole('listitem')).toHaveLength(1)
     expect(within(grade).queryByText('Portaria externo')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Apagar tela' })).toBeInTheDocument()
   })
