@@ -111,7 +111,7 @@ def url_video(ident: str) -> str:
 
 
 def listar_cameras_cache() -> list[dict]:
-    """`listar_cameras()` reaproveitada por até 60 s (abrir 16 vídeos não faz 16 pedidos à ponte)."""
+    """`listar_cameras()` reaproveitada por até 60 s (abrir 32 vídeos não faz 32 pedidos à ponte)."""
     global _cache_lista
     with _trava_cache:
         agora = time.monotonic()

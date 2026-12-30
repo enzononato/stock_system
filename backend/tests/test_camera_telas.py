@@ -40,17 +40,26 @@ def test_criar_listar_renomear_apagar(client_tecnico):
     [
         {"nome": "   "},
         {"nome": "x" * 61},
-        {"divisao": 6},
+        {"divisao": 0},
+        {"divisao": 33},
         {"cameras": []},
         {"cameras": ["cam_10_0_5_9_hd"]},
         {"cameras": ["../api/streams"]},
         {"cameras": ["cam_10_0_5_9", "cam_10_0_5_9"]},
         {"divisao": 1, "cameras": ["cam_10_0_5_9", "cam_10_0_5_133"]},
-        {"divisao": 16, "cameras": [f"cam_10_0_5_{i}" for i in range(17)]},
+        {"divisao": 32, "cameras": [f"cam_10_0_5_{i}" for i in range(33)]},
     ],
 )
 def test_validacoes(client_tecnico, campos):
     assert client_tecnico.post(URL, json=_tela(**campos)).status_code == 422
+
+
+@pytest.mark.parametrize("quantidade", [2, 5, 7, 15, 32])
+def test_salva_qualquer_quantidade_ate_32(client_tecnico, quantidade):
+    ids = [f"cam_10_0_5_{i}" for i in range(quantidade)]
+    resp = client_tecnico.post(URL, json=_tela(divisao=quantidade, cameras=ids))
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["cameras"] == ids
 
 
 def test_nome_repetido_da_409(client_tecnico):

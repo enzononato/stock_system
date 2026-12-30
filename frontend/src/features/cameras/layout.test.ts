@@ -1,18 +1,51 @@
 import { describe, expect, it } from 'vitest'
-import { DIVISOES, MAX_CAMERAS, colunas, divisaoAutomatica } from './layout'
+import { MAX_CAMERAS, montarGrade } from './layout'
 
-describe('divisão da grade', () => {
-  it('usa a menor divisão em que as câmeras cabem', () => {
-    expect([0, 1, 2, 4, 5, 9, 10, 16].map(divisaoAutomatica)).toEqual([1, 1, 4, 4, 9, 9, 16, 16])
+/** Quantas câmeras ficam em cada linha, pela largura que cada quadro ocupa. */
+function porLinha(quantidade: number): number[] {
+  const { faixas, larguras } = montarGrade(quantidade)
+  const linhas: number[] = []
+  let ocupado = faixas
+  for (const largura of larguras) {
+    if (ocupado === faixas) {
+      linhas.push(0)
+      ocupado = 0
+    }
+    linhas[linhas.length - 1] += 1
+    ocupado += largura
+    expect(ocupado).toBeLessThanOrEqual(faixas)
+  }
+  expect(ocupado).toBe(faixas)
+  return linhas
+}
+
+describe('grade de câmeras', () => {
+  it('vai até 32 câmeras', () => {
+    expect(MAX_CAMERAS).toBe(32)
   })
 
-  it('nunca passa de 16', () => {
-    expect(divisaoAutomatica(40)).toBe(16)
-    expect(MAX_CAMERAS).toBe(16)
-    expect(DIVISOES).toEqual([1, 4, 9, 16])
+  it('distribui as câmeras pelas linhas', () => {
+    expect(porLinha(1)).toEqual([1])
+    expect(porLinha(2)).toEqual([2])
+    expect(porLinha(3)).toEqual([2, 1])
+    expect(porLinha(4)).toEqual([2, 2])
+    expect(porLinha(5)).toEqual([3, 2])
+    expect(porLinha(7)).toEqual([3, 2, 2])
+    expect(porLinha(15)).toEqual([4, 4, 4, 3])
+    expect(porLinha(32)).toEqual([6, 6, 5, 5, 5, 5])
   })
 
-  it('colunas são a raiz da divisão', () => {
-    expect(DIVISOES.map(colunas)).toEqual([1, 2, 3, 4])
+  it('de 1 a 32, tem um quadro por câmera e nenhuma linha com sobra', () => {
+    for (let n = 1; n <= MAX_CAMERAS; n++) {
+      const grade = montarGrade(n)
+      expect(grade.larguras).toHaveLength(n)
+      const linhas = porLinha(n)
+      expect(linhas).toHaveLength(grade.linhas)
+      expect(Math.max(...linhas)).toBe(grade.colunas)
+    }
+  })
+
+  it('sem câmeras, não tem quadros', () => {
+    expect(montarGrade(0).larguras).toEqual([])
   })
 })
