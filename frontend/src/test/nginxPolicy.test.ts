@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const conf = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../nginx.conf.template'), 'utf-8')
+const ler = (arquivo: string) => readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../..', arquivo), 'utf-8')
+const conf = ler('nginx.conf.template')
 
 describe('nginx.conf.template', () => {
   it('libera a câmera só para o próprio site (leitura de QR do inventário)', () => {
@@ -31,5 +33,21 @@ describe('nginx.conf.template', () => {
 
   it('a página inicial é sempre conferida no servidor, para pegar a versão nova', () => {
     expect(conf).toMatch(/location \/ \{[^}]*expires -1;/)
+  })
+
+  it('só roda script do próprio site, mais o do tema que fica dentro do index.html', () => {
+    const politica = conf.match(/Content-Security-Policy "([^"]+)"/)![1]
+    const scripts = politica.match(/script-src ([^;]+);/)![1]
+    // O git do Windows grava CRLF; no servidor (Linux) o arquivo tem LF.
+    const html = ler('index.html').replace(/\r\n/g, '\n')
+    const embutidos = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+      (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`
+    )
+    expect(scripts).toBe(["'self'", ...embutidos].join(' '))
+    expect(politica).toContain("frame-ancestors 'self'")
+  })
+
+  it('pede https nas próximas visitas', () => {
+    expect(conf).toMatch(/Strict-Transport-Security "max-age=\d{7,}"/)
   })
 })

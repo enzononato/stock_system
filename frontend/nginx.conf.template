@@ -19,6 +19,14 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
+    # Só roda o que veio daqui: um texto malicioso gravado no sistema não vira programa na tela.
+    # O sha256 é do script do tema no index.html; se ele mudar, o teste nginxPolicy diz o valor novo.
+    # blob: é o PDF aberto em outra aba, a foto antes de enviar e o vídeo das câmeras.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-mHUMcv8WsGZ7HUvm+J5k4YreX8Z2EjBQurjSb1FtsyA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' wss://$host; worker-src 'self' blob:; frame-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" always;
+
+    # Depois da primeira visita segura, o navegador só volta por https (vale só para este endereço).
+    add_header Strict-Transport-Security "max-age=15552000" always;
+
     # 127.0.0.11 é o resolvedor DNS embutido do Docker, disponível em toda rede
     # bridge/overlay — mesmo endereço sob docker-compose, Swarm ou qualquer
     # orquestrador construído sobre o Docker Engine (o que inclui EasyPanel).

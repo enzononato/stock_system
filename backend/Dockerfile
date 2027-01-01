@@ -17,8 +17,11 @@ COPY . .
 RUN mkdir -p storage/terms storage/termos_assinados storage/termos_devolucao \
     storage/termos_devolucao_assinados storage/notas_remocao
 
+# A API roda com um usuário comum. O entrada.sh acerta o dono do storage e troca de usuário.
+RUN useradd --create-home --uid 10001 app && chmod +x entrada.sh
+
 EXPOSE 8000
 
 # tini como PID 1 recolhe processos órfãos (ex.: soffice.bin de uma conversão que estourou o tempo).
-ENTRYPOINT ["/usr/bin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--", "./entrada.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]

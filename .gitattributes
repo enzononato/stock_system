@@ -1,0 +1,2 @@
+# Scripts que rodam em contêiner Linux: com CRLF eles não abrem
+*.sh text eol=lf
