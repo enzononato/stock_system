@@ -43,7 +43,8 @@ describe('nginx.conf.template', () => {
     const embutidos = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
       (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`
     )
-    expect(scripts).toBe(["'self'", ...embutidos].join(' '))
+    // wasm-unsafe-eval: o logo 3D do login abre o modelo com WebAssembly. Não libera `eval` de texto.
+    expect(scripts).toBe(["'self'", "'wasm-unsafe-eval'", ...embutidos].join(' '))
     expect(politica).toContain("frame-ancestors 'self'")
   })
 
