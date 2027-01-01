@@ -135,6 +135,11 @@ class Settings(BaseSettings):
     # Com usuário e senha (http://usuario:senha@proxy:3128), é segredo.
     SITES_PROXY: str = ""
 
+    # Portal do colaborador (/ajuda): a pessoa abre o próprio chamado com um código enviado ao
+    # e-mail da ficha. Precisa do SMTP. O limite vale por IP, e a empresa inteira sai por poucos.
+    CHAMADOS_PORTAL_ENABLED: bool = False
+    PORTAL_RATE_LIMIT: str = "60/minute"
+
     # Zabbix (somente leitura): endereço que abre no navegador e token de API.
     # Vazio = monitoramento desligado (a API responde 503 com uma mensagem clara).
     ZABBIX_URL: str = ""

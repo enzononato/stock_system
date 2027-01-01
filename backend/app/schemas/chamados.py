@@ -81,6 +81,8 @@ class AndamentoCreate(BaseModel):
     texto: Optional[str] = None
     para_status: Optional[StatusChamado] = None
     assumir: bool = False
+    # Nota da TI: quem abriu pelo portal não lê nem recebe por e-mail
+    interno: bool = False
 
     _v_texto = field_validator("texto")(_texto)
 
@@ -101,6 +103,8 @@ class Andamento(BaseModel):
     para_status: Optional[StatusChamado]
     por_usuario: str
     ocorrido_em: datetime
+    interno: bool
+    pelo_colaborador: bool
 
 
 class ChamadoResumo(BaseModel):
@@ -116,6 +120,8 @@ class ChamadoResumo(BaseModel):
     unidade_id: Optional[int]
     unidade_nome: Optional[str]
     responsavel: Optional[str]
+    # `portal` = aberto pela própria pessoa
+    origem: Literal["ti", "portal"]
     aberto_por: str
     aberto_em: datetime
     encerrado_em: Optional[datetime]
@@ -151,6 +157,7 @@ class ResumoChamados(BaseModel):
     tempo_medio_horas: Optional[float]
     # Abertos nos últimos 30 dias, da categoria com mais chamados para a com menos.
     por_categoria: list[TotalCategoria]
+    portal_ligado: bool
 
 
 class PrazoPrioridade(BaseModel):

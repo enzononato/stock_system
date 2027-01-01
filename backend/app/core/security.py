@@ -92,6 +92,17 @@ def create_passe_cameras(data: dict) -> str:
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
+PASSE_PORTAL_HORAS = 12
+
+
+def create_passe_portal(data: dict) -> str:
+    """Entrada no portal do colaborador (`type="portal_chamados"`). Não serve como access token."""
+    payload = data.copy()
+    payload["exp"] = datetime.now(timezone.utc) + timedelta(hours=PASSE_PORTAL_HORAS)
+    payload["type"] = "portal_chamados"
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
 def decode_token(token: str, expected_type: str = "access") -> dict:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,

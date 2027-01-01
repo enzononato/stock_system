@@ -8,8 +8,9 @@
 """
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
+from app.core import config
 from app.db.chamado_db import ChamadoDBManager, VinculoInvalido
 from app.dependencies import CurrentUser, get_audit_context, gestor_only, gestor_or_tecnico
 from app.schemas.chamados import (
@@ -17,6 +18,7 @@ from app.schemas.chamados import (
     ResumoChamados,
 )
 from app.schemas.common import Paginated
+from app.services import portal
 from app.services.audit import AuditContext
 
 router = APIRouter(prefix="/api/chamados", tags=["chamados"], dependencies=[Depends(gestor_or_tecnico)])
@@ -57,7 +59,7 @@ def listar_chamados(
 
 @router.get("/resumo", response_model=ResumoChamados)
 def resumo_dos_chamados(db: ChamadoDBManager = Depends(get_chamado_db)):
-    return db.resumo()
+    return {**db.resumo(), "portal_ligado": config.settings.CHAMADOS_PORTAL_ENABLED}
 
 
 @router.get("/prazos", response_model=PrazosChamados)
@@ -114,9 +116,13 @@ def editar_chamado(
 def registrar_andamento(
     chamado_id: int,
     body: AndamentoCreate,
+    tarefas: BackgroundTasks,
     db: ChamadoDBManager = Depends(get_chamado_db),
     ctx: AuditContext = Depends(get_audit_context),
 ):
     if not db.andar(ctx, chamado_id, **body.model_dump()):
         raise HTTPException(404, MSG_NAO_ENCONTRADO)
-    return _obter(db, chamado_id)
+    chamado = _obter(db, chamado_id)
+    if body.texto and not body.interno and chamado["origem"] == "portal" and config.settings.CHAMADOS_PORTAL_ENABLED:
+        tarefas.add_task(portal.avisar_pessoa, chamado, body.texto)
+    return chamado

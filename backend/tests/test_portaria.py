@@ -28,7 +28,8 @@ def _rotas_autenticadas(app):
 def test_porteiro_bloqueado_em_tudo_que_nao_e_camera(_fastapi_app, client, client_porteiro):
     verificadas = 0
     for metodo, caminho, modelo in _rotas_autenticadas(_fastapi_app):
-        if LIBERADAS.match(modelo):
+        # No portal quem entra é o colaborador, com o código do e-mail: login do sistema não vale lá.
+        if LIBERADAS.match(modelo) or modelo.startswith("/api/portal/"):
             continue
         anonimo = client.request(metodo, caminho)
         if anonimo.status_code != 401:

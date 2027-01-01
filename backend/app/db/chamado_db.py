@@ -114,7 +114,7 @@ class ChamadoDBManager:
             if chamado is None:
                 return None
             cur.execute(
-                "SELECT id, texto, para_status, por_usuario, ocorrido_em FROM chamado_andamentos "
+                "SELECT id, texto, para_status, por_usuario, ocorrido_em, interno, pelo_colaborador FROM chamado_andamentos "
                 "WHERE chamado_id = %s ORDER BY id",
                 (chamado_id,),
             )
@@ -128,6 +128,7 @@ class ChamadoDBManager:
         categoria: Optional[str] = None,
         colaborador_id: Optional[int] = None,
         item_id: Optional[int] = None,
+        origem: Optional[str] = None,
         busca: Optional[str] = None,
         limit: int = 25,
         offset: int = 0,
@@ -145,7 +146,7 @@ class ChamadoDBManager:
             params += grupo
         for coluna, valor in (
             ("responsavel", responsavel), ("categoria", categoria),
-            ("colaborador_id", colaborador_id), ("item_id", item_id),
+            ("colaborador_id", colaborador_id), ("item_id", item_id), ("origem", origem),
         ):
             if valor is not None:
                 condicoes.append(f"ch.{coluna} = %s")
@@ -272,6 +273,20 @@ class ChamadoDBManager:
                 f"UPDATE chamados SET prazo_avisado_em = %s WHERE id IN ({', '.join(['%s'] * len(ids))})", (agora, *ids)
             )
 
+    def emails_da_ti(self, chamado_id: int) -> list[str]:
+        """Quem cuida do chamado; sem responsável (ou sem e-mail na conta), os e-mails dos alertas."""
+        with get_cursor(commit=False) as cur:
+            cur.execute(
+                "SELECT us.email FROM chamados ch JOIN usuarios us ON us.username = ch.responsavel "
+                "WHERE ch.id = %s AND us.email IS NOT NULL",
+                (chamado_id,),
+            )
+            responsavel = cur.fetchone()
+            if responsavel:
+                return [responsavel["email"]]
+            cur.execute("SELECT email FROM alerta_destinatarios ORDER BY email")
+            return [linha["email"] for linha in cur.fetchall()]
+
     def criar(self, ctx: AuditContext, dados: dict) -> int:
         agora = agora_local()
         with get_cursor() as cur:
@@ -311,7 +326,15 @@ class ChamadoDBManager:
             return True
 
     def andar(
-        self, ctx: AuditContext, chamado_id: int, *, texto: Optional[str], para_status: Optional[str], assumir: bool
+        self,
+        ctx: AuditContext,
+        chamado_id: int,
+        *,
+        texto: Optional[str],
+        para_status: Optional[str],
+        assumir: bool,
+        interno: bool = False,
+        pelo_colaborador: bool = False,
     ) -> bool:
         """Comentário e, se pedido, mudança de situação e de responsável, tudo junto."""
         agora = agora_local()
@@ -348,9 +371,10 @@ class ChamadoDBManager:
                 _mudar_prazo(cur, _ler_prazos(cur), antes, antes["prioridade"], agora)
             if texto or para_status:
                 cur.execute(
-                    "INSERT INTO chamado_andamentos (chamado_id, texto, para_status, por_usuario, ocorrido_em) "
-                    "VALUES (%s, %s, %s, %s, %s)",
-                    (chamado_id, texto, para_status, ctx.username, agora),
+                    "INSERT INTO chamado_andamentos "
+                    "(chamado_id, texto, para_status, por_usuario, ocorrido_em, interno, pelo_colaborador) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (chamado_id, texto, para_status, ctx.username, agora, interno, pelo_colaborador),
                 )
             audit.record(
                 ctx, "chamado", chamado_id, "andamento",
