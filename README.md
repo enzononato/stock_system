@@ -184,6 +184,11 @@ segredo vai para o repositório: senhas, tokens e chaves só existem no `.env` d
 | `ZABBIX_TOKEN` | Token de API do Zabbix (segredo). Use um usuário só de leitura. |
 | `ZABBIX_VERIFY_TLS` | Verifica o certificado quando o endereço é `https` (padrão `true`). |
 | `SITES_PROXY` | Proxy por onde saem as visitas aos sites acompanhados. Vazio (padrão) = saída direta. Com usuário e senha no endereço, é segredo. |
+| `CHAMADOS_PORTAL_ENABLED` | `True` liga o portal em que o colaborador abre o próprio chamado (`APP_PUBLIC_URL/ajuda`). Padrão `False`. Precisa do SMTP, porque a entrada é por um código enviado ao e-mail da ficha. |
+| `PORTAL_RATE_LIMIT` | Limite por IP das rotas públicas do portal (padrão `60/minute`; a empresa inteira costuma sair pelo mesmo IP). |
+| `COPIA_HORA`, `COPIA_MANTER` | Horário da cópia de segurança diária (padrão `02:30`) e quantas ficam no servidor (padrão `7`). |
+| `COPIA_PASTA` | Pasta das cópias. Vazio = `copias` dentro da pasta de arquivos do sistema. |
+| `COPIA_S3_BUCKET`, `COPIA_S3_ENDERECO`, `COPIA_S3_REGIAO`, `COPIA_S3_CHAVE`, `COPIA_S3_SEGREDO` | Lugar fora do servidor para guardar as cópias (S3 ou compatível). O bucket precisa ser privado. Chave e segredo só no `.env` do servidor. |
 | `ALERTA_GARANTIA_DIAS` | Garantia que vence em até N dias entra nos alertas do painel (padrão `30`). |
 | `ALERTA_TERMO_PENDENTE_DIAS` | Termo sem assinatura há mais de N dias (padrão `3`). |
 | `ALERTA_DEVOLUCAO_PENDENTE_DIAS` | Devolução pendente há mais de N dias (padrão `7`). |
@@ -310,7 +315,7 @@ No próximo login o Gestor cadastra um autenticador novo.
 
 | Role | Acesso |
 |------|--------|
-| **Gestor** | Tudo o que o Técnico faz, mais: Baixa de ativos, Estorno de lançamentos, Usuários, Unidades, Auditoria, Sistemas e Pacotes por função (acessos), sincronização manual de colaboradores |
+| **Gestor** | Tudo o que o Técnico faz, mais: Baixa de ativos, Estorno de lançamentos, Usuários, Unidades, Auditoria, Cópias de segurança, Prazos dos chamados, Sistemas e Pacotes por função (acessos), sincronização manual de colaboradores |
 | **Técnico** | Painel (indicadores e alertas), Estoque, Cadastrar/Editar, Periféricos, Vincular, Empréstimos, Devoluções, Termos, Histórico (e a aba Histórico do equipamento), Relatórios, Gráficos, Manutenções, Colaboradores, Chamados, Monitoramento, Sites, Câmeras, Locais, Etiquetas, Inventários, Linhas (com edição e relatório), Eventos de acesso |
 | **Jovem Aprendiz** | Somente leitura: indicadores do Painel, Estoque (e o detalhe do equipamento, sem a aba Histórico), Gráficos e Linhas. Na lista de colaboradores recebe o CPF mascarado (`***.456.789-**`) e sem e-mail/telefone; não abre o cadastro de colaborador |
 
@@ -335,6 +340,9 @@ Documentação interativa (Swagger): `http://localhost:8000/api/docs` (fechada q
 | Painel: alertas | `/api/painel/alertas` (Gestor e Técnico) |
 | Sites acompanhados | `/api/sites`, `/api/sites/quedas`, `/api/sites/{id}/historico` (Gestor e Técnico) |
 | Chamados | `/api/chamados` (Gestor e Técnico) |
+| Prazos dos chamados | `/api/chamados/prazos` (Gestor e Técnico; só o Gestor altera) |
+| Portal do colaborador | `/api/portal/*` (público, desligado por padrão; entrada por código no e-mail) |
+| Cópias de segurança | `/api/copias` (Gestor) |
 | Histórico do colaborador | `/api/colaboradores/{id}/historico` (Gestor e Técnico) |
 | Zabbix (rede, links, servidores, gráficos, quedas, segurança dos PCs) | `/api/zabbix/*` (Gestor e Técnico; o Zabbix é só lido) |
 | Histórico e operadora de um link de internet | `/api/zabbix/links/{id}/historico` e `/api/zabbix/links/{id}` (Gestor e Técnico) |
