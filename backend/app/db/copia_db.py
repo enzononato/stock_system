@@ -1,16 +1,41 @@
 """Registro das cópias de segurança. Datas em horário de Brasília."""
+from contextlib import contextmanager
 from datetime import timedelta
-from typing import Optional
+from typing import Iterator, Optional
 
 from app.core.tempo import agora_local
 from app.db.database_mysql import get_cursor
 
-# Cópia que não terminou neste tempo morreu no meio (o servidor reiniciou, por exemplo).
-ABANDONADA = timedelta(hours=3)
+# Do registro até a cópia pegar a trava. Depois disto, sem a trava, ninguém está copiando.
+TEMPO_PARA_COMECAR = timedelta(minutes=2)
+_TRAVA = "CONCAT('copia_fazendo:', DATABASE())"
 MSG_INTERROMPIDA = "A cópia foi interrompida antes de terminar."
 
 
+def _encerrar_interrompidas(cur, agora) -> None:
+    """Se o servidor reiniciou no meio da cópia, a conexão dela caiu e levou a trava junto."""
+    cur.execute(
+        "UPDATE copias_seguranca SET status = 'erro', erro = %s, terminada_em = %s "
+        f"WHERE status = 'em_andamento' AND iniciada_em < %s AND IS_FREE_LOCK({_TRAVA}) = 1",
+        (MSG_INTERROMPIDA, agora, agora - TEMPO_PARA_COMECAR),
+    )
+
+
 class CopiaDBManager:
+    @contextmanager
+    def fazendo(self) -> Iterator[None]:
+        """Vale enquanto a cópia é feita: é o que mostra que ela não morreu."""
+        with get_cursor(commit=False) as cur:
+            cur.execute(f"SELECT GET_LOCK({_TRAVA}, 10)")
+            try:
+                yield
+            finally:
+                cur.execute(f"SELECT RELEASE_LOCK({_TRAVA})")
+
+    def encerrar_interrompidas(self) -> None:
+        with get_cursor() as cur:
+            _encerrar_interrompidas(cur, agora_local())
+
     def iniciar(self, pedida_por: Optional[str]) -> Optional[int]:
         """Abre o registro da cópia. None = já há uma em andamento."""
         agora = agora_local()
@@ -18,11 +43,7 @@ class CopiaDBManager:
             # A trava vale para os dois processos da API e para o botão da tela.
             cur.execute("SELECT GET_LOCK(CONCAT('copia_iniciar:', DATABASE()), 10) AS ok")
             try:
-                cur.execute(
-                    "UPDATE copias_seguranca SET status = 'erro', erro = %s, terminada_em = %s "
-                    "WHERE status = 'em_andamento' AND iniciada_em < %s",
-                    (MSG_INTERROMPIDA, agora, agora - ABANDONADA),
-                )
+                _encerrar_interrompidas(cur, agora)
                 cur.execute("SELECT 1 FROM copias_seguranca WHERE status = 'em_andamento' LIMIT 1")
                 if cur.fetchone():
                     return None

@@ -133,6 +133,9 @@ def _gravar(destino: Path) -> dict:
     anexos = list(_arquivos(raiz, destino.parent))
     conexao = get_connection()
     parcial = destino.with_suffix(".parcial")
+    # Só há uma cópia por vez: qualquer sobra é de uma que foi interrompida.
+    for sobra in destino.parent.glob("patrimonio-*.parcial"):
+        sobra.unlink(missing_ok=True)
     try:
         previsto = _tamanho_do_banco(conexao) + sum(a.stat().st_size for a in anexos)
         if shutil.disk_usage(destino.parent).free < previsto + FOLGA_BYTES:
@@ -213,6 +216,11 @@ def iniciar(pedida_por: Optional[str] = None) -> int:
 
 def executar(copia_id: int) -> dict:
     """Faz a cópia já registrada. O resultado, bom ou ruim, fica no registro."""
+    with CopiaDBManager().fazendo():
+        return _executar(copia_id)
+
+
+def _executar(copia_id: int) -> dict:
     db = CopiaDBManager()
     destino = Path(pasta(), f"patrimonio-{agora_local():%Y-%m-%d-%H%M%S}-{copia_id}.zip")
     try:

@@ -136,13 +136,29 @@ def test_avisa_quando_as_copias_param(arquivos, servico, executar_sql):
     assert servico.problema() == "Sem cópia de segurança há 3 dia(s)"
 
 
-def test_uma_copia_por_vez_e_a_abandonada_nao_trava(arquivos, servico, executar_sql):
+def test_uma_copia_por_vez_e_a_interrompida_nao_trava(arquivos, servico, executar_sql, client_gestor):
+    from app.db.copia_db import CopiaDBManager
+
     servico.iniciar()
     with pytest.raises(servico.CopiaFalhou, match="em andamento"):
         servico.iniciar()
-    executar_sql("UPDATE copias_seguranca SET iniciada_em = %s", (agora_local() - timedelta(hours=4),))
+    executar_sql("UPDATE copias_seguranca SET iniciada_em = %s", (agora_local() - timedelta(minutes=5),))
+    with CopiaDBManager().fazendo():  # demorada, mas alguém ainda está copiando
+        assert client_gestor.get(URL).json()["copias"][0]["status"] == "em_andamento"
+    # O servidor reiniciou no meio: a tela mostra que parou e o botão volta a funcionar.
+    parou = client_gestor.get(URL).json()
+    assert (parou["copias"][0]["status"], parou["copias"][0]["erro"]) == ("erro", "A cópia foi interrompida antes de terminar.")
+    assert parou["problema"] == "Nenhuma cópia de segurança deu certo até agora"
     assert servico.iniciar()
-    assert _ler("SELECT status FROM copias_seguranca ORDER BY id LIMIT 1")[0]["status"] == "erro"
+
+
+def test_sobra_de_copia_interrompida_e_apagada(arquivos, servico):
+    pasta = arquivos / "copias"
+    pasta.mkdir()
+    (pasta / "patrimonio-2027-01-01-023000-9.parcial").write_bytes(b"pela metade")
+    (pasta / "anotacao.parcial").write_bytes(b"de outra pessoa")
+    servico.executar(servico.iniciar())
+    assert [a.name for a in pasta.glob("*.parcial")] == ["anotacao.parcial"]
 
 
 def test_so_o_gestor_ve_e_pede(arquivos, client_gestor, client_tecnico):

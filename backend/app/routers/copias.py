@@ -27,6 +27,7 @@ def _para_tela(linha: dict) -> dict:
 
 @router.get("", response_model=Copias)
 def listar_copias(_: CurrentUser = Depends(gestor_only)):
+    CopiaDBManager().encerrar_interrompidas()
     return {
         "horario": config.settings.COPIA_HORA,
         "manter": max(1, config.settings.COPIA_MANTER),
