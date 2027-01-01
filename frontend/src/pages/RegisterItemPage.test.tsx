@@ -373,6 +373,21 @@ describe('RegisterItemPage — edição', () => {
     ).toBeInTheDocument()
   })
 
+  it('o formulário só aparece já preenchido', async () => {
+    mockBase()
+    server.use(http.get('/api/items/9', () => HttpResponse.json(itemExistente)))
+    const aoSurgir: string[] = []
+    const vigia = new MutationObserver(() => {
+      const campo = screen.queryByLabelText<HTMLInputElement>('Valor de compra (R$)')
+      if (campo) aoSurgir.push(campo.value)
+    })
+    vigia.observe(document.body, { childList: true, subtree: true })
+    renderPage('/edit/9')
+    await screen.findByLabelText('Valor de compra (R$)')
+    vigia.disconnect()
+    expect(aoSurgir[0]).not.toBe('')
+  })
+
   it('envia null ao limpar o valor de compra', async () => {
     mockBase()
     let corpo: Record<string, unknown> = {}

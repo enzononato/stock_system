@@ -89,7 +89,7 @@ export default function RegisterItemPage({ mode }: Props) {
   const origem = doZabbix ? 'do Zabbix' : undefined
   const { equipmentTypes, revendas, isLoading: constantsLoading } = useConstants()
 
-  const { data: existingItem, isLoading: loadingItem, error: erroItem, refetch: recarregarItem } = useQuery({
+  const { data: existingItem, error: erroItem, refetch: recarregarItem } = useQuery({
     queryKey: ['item', id],
     queryFn: () => getItem(Number(id)),
     enabled: mode === 'edit' && !!id,
@@ -140,12 +140,14 @@ export default function RegisterItemPage({ mode }: Props) {
   const unidadeAplicada = useRef(false)
   // Hidratação uma única vez: a flag impede que o formulário seja recarregado
   // do servidor (apagando edições em andamento) depois da primeira carga.
-  const [hydrated, setHydrated] = useState(mode === 'create')
+  // Qual equipamento já está nos campos: trocar de um para outro preenche de novo.
+  const [preenchido, setPreenchido] = useState<string>()
+  const hydrated = mode === 'create' || (preenchido !== undefined && preenchido === id)
 
   // Cadastro que falhou só no anexo da NF navega para a edição do mesmo componente:
   // volta a hidratar do servidor e descarta o arquivo escolhido.
   useEffect(() => {
-    setHydrated(mode === 'create')
+    if (mode === 'create') setPreenchido(undefined)
     setNfFile(null)
     setNfKey((k) => k + 1)
   }, [mode])
@@ -216,9 +218,9 @@ export default function RegisterItemPage({ mode }: Props) {
         setMarcados(m)
       }
       setSpecificFields(fields)
-      setHydrated(true)
+      setPreenchido(id)
     }
-  }, [mode, existingItem, hydrated, estadoColetor])
+  }, [mode, id, existingItem, hydrated, estadoColetor])
 
   // Comparação sem diferenciar maiúsculas: item legado com a unidade grafada de outro jeito
   // não pode perder o local por causa da caixa.
@@ -367,18 +369,19 @@ export default function RegisterItemPage({ mode }: Props) {
     mutation.mutate({ data, arquivo: nfFile })
   }
 
-  if (mode === 'edit' && loadingItem) {
+  // Sem os dados atuais, o formulário abriria vazio e salvar apagaria o que já existe.
+  if (mode === 'edit' && !existingItem && erroItem) {
+    return <ErrorState error={erroItem} onRetry={() => void recarregarItem()} />
+  }
+
+  // Até preencher, e não só até chegar: o que fosse digitado nesse instante seria trocado pelo dado antigo.
+  if (mode === 'edit' && !hydrated) {
     return (
       <div className="py-20 flex items-center justify-center gap-2 text-body-sm text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" />
         Carregando dados do equipamento...
       </div>
     )
-  }
-
-  // Sem os dados atuais, o formulário abriria vazio e salvar apagaria o que já existe.
-  if (mode === 'edit' && !existingItem && erroItem) {
-    return <ErrorState error={erroItem} onRetry={() => void recarregarItem()} />
   }
 
   return (
