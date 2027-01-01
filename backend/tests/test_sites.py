@@ -20,6 +20,8 @@ def rede(monkeypatch):
             raise r
         if isinstance(r, str):
             return httpx.Response(302, headers={"Location": r})
+        if isinstance(r, httpx.Response):
+            return r
         return httpx.Response(r)
 
     monkeypatch.setattr(sites, "_transporte", httpx.MockTransport(responder))
@@ -259,3 +261,74 @@ def test_sistema_desligado_no_meio_da_queda_nao_estica_o_tempo(client_gestor, ex
         _visita(executar_sql, ident, m, ok)
     [q] = client_gestor.get("/api/sites/quedas").json()
     assert (q["minutos"], q["fim"] is None) == (3, False)
+
+
+class _Conexao:
+    """Conexão https de mentira: só sabe dizer até quando vale o certificado."""
+
+    def __init__(self, fim):
+        self.fim = fim
+
+    def get_extra_info(self, nome):
+        return self if nome == "ssl_object" else None
+
+    def getpeercert(self):
+        return {"notAfter": self.fim}
+
+
+def test_visita_guarda_a_validade_do_certificado(client_gestor, rede):
+    from app.services import sites
+
+    def com_certificado(codigo, fim, **cabecalhos):
+        return httpx.Response(codigo, headers=cabecalhos, extensions={"network_stream": _Conexao(fim)})
+
+    rede["portal.teste"] = com_certificado(302, "Mar 14 02:00:00 2027 GMT", Location="https://login.teste/")
+    rede["login.teste"] = com_certificado(200, "Dec 31 12:00:00 2027 GMT")
+    ident = _criar(client_gestor)
+    sites.visitar_todos()
+    assert _site(client_gestor, ident)["certificado_ate"] == "2027-03-13"  # 23h em Brasília
+    # Sem resposta, continua valendo o que se sabia; outro endereço, outra história.
+    rede["portal.teste"] = httpx.ConnectError("Connection refused")
+    sites.visitar_todos()
+    assert _site(client_gestor, ident)["certificado_ate"] == "2027-03-13"
+    client_gestor.put(f"/api/sites/{ident}", json={"nome": "Portal", "url": "http://outro.teste", "ativo": True})
+    assert _site(client_gestor, ident)["certificado_ate"] is None
+
+
+def test_validade_do_dominio(client_gestor, monkeypatch, executar_sql):
+    from app.services import dominios
+
+    perguntas = []
+    respostas = {
+        "loja.com.br": httpx.Response(200, json={"events": [
+            {"eventAction": "registration", "eventDate": "2010-01-01T00:00:00Z"},
+            {"eventAction": "expiration", "eventDate": "2027-05-10T00:00:00Z"},
+        ]}),
+        "www.usp.br": httpx.Response(404), "usp.br": httpx.Response(200, json={"events": []}),
+        "loja.com": httpx.Response(429),
+    }
+
+    def registro(pedido):
+        dominio = pedido.url.path.rsplit("/", 1)[1]
+        perguntas.append(dominio)
+        return respostas[dominio]
+
+    monkeypatch.setattr(dominios, "_transporte", httpx.MockTransport(registro))
+    monkeypatch.setattr(dominios.settings, "SITES_PROXY", "")
+    ids = {
+        nome: _criar(client_gestor, nome, url) for nome, url in (
+            ("Loja", "https://www.loja.com.br"), ("Loja 2", "https://www.loja.com.br/vendas"), ("USP", "https://www.usp.br"),
+            ("Fora", "https://loja.com"), ("Interno", "http://10.1.2.3"), ("Intranet", "http://intranet"),
+        )
+    }
+    dominios.conferir()
+    assert sorted(perguntas) == ["loja.com", "loja.com.br", "usp.br", "www.usp.br"]
+    achados = {nome: _site(client_gestor, i)["dominio_ate"] for nome, i in ids.items()}
+    assert achados == {"Loja": "2027-05-10", "Loja 2": "2027-05-10", "USP": None, "Fora": None, "Interno": None, "Intranet": None}
+
+    # No mesmo dia só insiste com quem não respondeu.
+    perguntas.clear()
+    respostas["loja.com"] = httpx.Response(200, json={"events": [{"eventAction": "expiration", "eventDate": "2028-01-02T03:04:05Z"}]})
+    dominios.conferir()
+    assert perguntas == ["loja.com"]
+    assert _site(client_gestor, ids["Fora"])["dominio_ate"] == "2028-01-02"

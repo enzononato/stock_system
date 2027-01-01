@@ -6,6 +6,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { server } from '@/test/server'
 import { renderWithClient } from '@/test/render'
 import App from '@/App'
+// A tela é baixada na hora: aqui ela já vem pronta, para o primeiro teste não esperar.
+import '@/pages/SitesPage'
 import { ThemeProvider } from '@/lib/theme'
 import type { Site } from '@/api/sites'
 
@@ -25,7 +27,7 @@ const ponto = (hora: string, visitas: number, falhas: number, tempo_ms: number |
 })
 const site = (parcial: Partial<Site>): Site => ({
   id: 1, nome: 'Portal', url: 'https://portal.teste/', ativo: true, situacao: 'no_ar', verificado_em: '2026-12-24T10:00:00-03:00',
-  http_status: 200, tempo_ms: 180, erro: null, aviso: null, disponibilidade_pct: 99.5,
+  http_status: 200, tempo_ms: 180, erro: null, aviso: null, disponibilidade_pct: 99.5, certificado_ate: null, dominio_ate: null,
   serie: [ponto('09:00', 30, 0), ponto('09:30', 30, 0)], ...parcial,
 })
 

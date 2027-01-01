@@ -8,14 +8,16 @@ from app.schemas.validators import validar_email
 
 Medida = Literal[
     "processador", "memoria", "disco", "servidor_fora", "link_fora", "link_lento", "energia", "zabbix_fora",
-    "site_fora", "site_lento",
+    "site_fora", "site_lento", "site_certificado", "site_dominio",
 ]
 Gravidade = Literal["atencao", "critico"]
 
 # Medidas em que basta acontecer: não há número para comparar.
 SEM_VALOR = ("servidor_fora", "link_fora", "zabbix_fora", "site_fora")
+# Aqui o valor são os dias que faltam: o alerta vem quando ele fica pequeno.
+VENCIMENTOS = ("site_certificado", "site_dominio")
 MAXIMO_EMAILS = 20
-_MAXIMO = {"link_lento": 10_000, "site_lento": 10_000}
+_MAXIMO = {"link_lento": 10_000, "site_lento": 10_000, "site_certificado": 365, "site_dominio": 365}
 
 
 class Limite(BaseModel):
@@ -26,7 +28,7 @@ class Limite(BaseModel):
     medida: Medida
     alvo_id: Optional[str] = Field(None, max_length=100)
     alvo_nome: Optional[str] = Field(None, max_length=150)
-    # Porcentagem ou, na internet e no site lentos, milissegundos.
+    # Porcentagem; na internet e no site lentos, milissegundos; nos vencimentos, dias.
     valor: Optional[int] = None
     duracao_min: int = Field(ge=0, le=1440)
     gravidade: Gravidade

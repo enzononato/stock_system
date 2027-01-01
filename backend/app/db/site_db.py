@@ -1,5 +1,5 @@
 """Sites acompanhados e as visitas feitas a eles. Datas em UTC, passadas pelo Python."""
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 import pymysql
@@ -8,7 +8,7 @@ from app.db.database_mysql import get_cursor
 from app.services import audit
 from app.services.audit import AuditContext
 
-_CAMPOS = "id, nome, url, ativo, aviso"
+_CAMPOS = "id, nome, url, ativo, aviso, certificado_ate, dominio_ate"
 
 
 class SiteRepetido(Exception):
@@ -49,7 +49,11 @@ class SiteDBManager:
                 # Outro endereço é outro site: as visitas antigas não falam dele.
                 if antes["url"] != dados["url"]:
                     cur.execute("DELETE FROM site_verificacoes WHERE site_id = %s", (site_id,))
-                    cur.execute("UPDATE sites SET aviso = NULL WHERE id = %s", (site_id,))
+                    cur.execute(
+                        "UPDATE sites SET aviso = NULL, certificado_ate = NULL, dominio_ate = NULL, "
+                        "dominio_verificado_em = NULL WHERE id = %s",
+                        (site_id,),
+                    )
                 audit.record(ctx, "site", site_id, "editar", antes=antes, depois=dados, cur=cur)
                 return True
         except pymysql.err.IntegrityError as erro:
@@ -75,12 +79,34 @@ class SiteDBManager:
                 )
                 if v["aviso"]:
                     continue
+                if v["certificado_ate"]:
+                    cur.execute(
+                        "UPDATE sites SET certificado_ate = %(certificado_ate)s WHERE id = %(site_id)s AND url = %(url)s",
+                        v,
+                    )
                 cur.execute(
                     "INSERT INTO site_verificacoes (site_id, verificado_em, ok, http_status, tempo_ms, erro) "
                     "SELECT id, %(verificado_em)s, %(ok)s, %(http_status)s, %(tempo_ms)s, %(erro)s "
                     "FROM sites WHERE id = %(site_id)s AND url = %(url)s",
                     v,
                 )
+
+    def sem_dominio_conferido(self, desde: datetime) -> list[dict]:
+        with get_cursor(commit=False) as cur:
+            cur.execute(
+                "SELECT id, url FROM sites WHERE ativo = 1 "
+                "AND (dominio_verificado_em IS NULL OR dominio_verificado_em < %s) ORDER BY id",
+                (desde,),
+            )
+            return list(cur.fetchall())
+
+    def gravar_dominio(self, ids: list[int], validade: Optional[date], momento: datetime) -> None:
+        with get_cursor() as cur:
+            cur.execute(
+                "UPDATE sites SET dominio_ate = %s, dominio_verificado_em = %s "
+                f"WHERE id IN ({', '.join(['%s'] * len(ids))})",
+                (validade, momento, *ids),
+            )
 
     def apagar_visitas_antes_de(self, limite: datetime) -> int:
         with get_cursor() as cur:

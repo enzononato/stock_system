@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { StatusPill } from '@/components/ui/StatusPill'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { CartaoDisponibilidade } from '@/features/monitoramento/CartaoDisponibilidade'
@@ -21,7 +22,7 @@ import { BotaoHistorico } from '@/features/monitoramento/HistoricoDialog'
 import { formatarResposta, haQuanto } from '@/features/monitoramento/monitoramento'
 import { getErrorMessage } from '@/lib/api-error'
 import { SiteFormDialog } from './SiteFormDialog'
-import { CHAVE_SITES, enderecoCurto, rotuloSite } from './sites'
+import { CHAVE_SITES, enderecoCurto, rotuloSite, validades } from './sites'
 
 /** Um cartão por site, na ordem recebida, com o mesmo desenho dos links de internet. */
 export function CartoesSites({ sites, className = 'md:grid-cols-2 xl:grid-cols-3' }: { sites: Site[]; className?: string }) {
@@ -111,6 +112,13 @@ function CartaoSite({ site }: { site: Site }) {
       }
     >
       {motivo && <p className="text-body-sm">{motivo}</p>}
+      {validades(site).length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-muted-foreground">
+          {validades(site).map((v) =>
+            v.logo ? <StatusPill key={v.texto} status={v.texto} tone="maintenance" /> : <span key={v.texto} className="num">{v.texto}</span>
+          )}
+        </p>
+      )}
     </CartaoDisponibilidade>
   )
 }

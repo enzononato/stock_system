@@ -44,3 +44,30 @@ export function estadoPonto(p: PontoHistorico): EstadoPonto {
   if (p.falhas === 0) return 'certo'
   return p.falhas === p.visitas ? 'falha' : 'parcial'
 }
+
+const DIA_MS = 24 * 60 * 60_000
+/** A partir daqui a validade chama a atenção no cartão. */
+const VENCE_LOGO_DIAS = 30
+
+export interface Validade {
+  texto: string
+  logo: boolean
+}
+
+function validade(nome: string, ate: string | null, agora: Date): Validade | null {
+  if (!ate) return null
+  const [ano, mes, dia] = ate.split('-').map(Number)
+  const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate())
+  const dias = Math.round((new Date(ano, mes - 1, dia).getTime() - hoje.getTime()) / DIA_MS)
+  const data = `${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${ano}`
+  const logo = dias <= VENCE_LOGO_DIAS
+  if (dias < 0) return { texto: `${nome} venceu em ${data}`, logo }
+  if (dias === 0) return { texto: `${nome} vence hoje`, logo }
+  if (logo) return { texto: `${nome} vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}, ${data}`, logo }
+  return { texto: `${nome} até ${data}`, logo }
+}
+
+/** Certificado e domínio do site, só o que se sabe. */
+export function validades(site: Pick<Site, 'certificado_ate' | 'dominio_ate'>, agora: Date = new Date()): Validade[] {
+  return [validade('Certificado', site.certificado_ate, agora), validade('Domínio', site.dominio_ate, agora)].filter((v) => v !== null)
+}

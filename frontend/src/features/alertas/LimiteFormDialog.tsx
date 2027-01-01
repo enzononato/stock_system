@@ -76,12 +76,13 @@ function Formulario({ limite, onClose }: { limite: Limite | null; onClose: () =>
   function enviar(e: React.FormEvent) {
     e.preventDefault()
     const numero = Number(valor)
-    const tempo = Number(minutos)
+    // Vencimento é uma data: não há o que esperar para avisar.
+    const tempo = info.unidade === 'dias' ? 0 : Number(minutos)
     if (info.unidade && !(Number.isInteger(numero) && numero >= 1 && numero <= info.maximo)) {
       setErro(`Digite um número de 1 a ${info.maximo.toLocaleString('pt-BR')}.`)
       return
     }
-    if (minutos.trim() === '' || !Number.isInteger(tempo) || tempo < 0 || tempo > DURACAO_MAXIMA) {
+    if ((info.unidade !== 'dias' && minutos.trim() === '') || !Number.isInteger(tempo) || tempo < 0 || tempo > DURACAO_MAXIMA) {
       setErro('O tempo precisa ficar entre 0 e 1.440 minutos (um dia).')
       return
     }
@@ -136,14 +137,16 @@ function Formulario({ limite, onClose }: { limite: Limite | null; onClose: () =>
       <div className="grid gap-4 sm:grid-cols-2">
         {info.unidade && (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="limite-valor">{`Avisar a partir de (${info.unidade})`}</Label>
+            <Label htmlFor="limite-valor">{info.unidade === 'dias' ? 'Avisar quantos dias antes' : `Avisar a partir de (${info.unidade})`}</Label>
             <Input id="limite-valor" type="number" inputMode="numeric" min={1} max={info.maximo} value={valor} onChange={(e) => setValor(e.target.value)} />
           </div>
         )}
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="limite-tempo">Por quantos minutos</Label>
-          <Input id="limite-tempo" type="number" inputMode="numeric" min={0} max={DURACAO_MAXIMA} value={minutos} onChange={(e) => setMinutos(e.target.value)} />
-        </div>
+        {info.unidade !== 'dias' && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="limite-tempo">Por quantos minutos</Label>
+            <Input id="limite-tempo" type="number" inputMode="numeric" min={0} max={DURACAO_MAXIMA} value={minutos} onChange={(e) => setMinutos(e.target.value)} />
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="limite-gravidade">Gravidade</Label>
           <select

@@ -16,6 +16,8 @@ describe('fraseLimite', () => {
   it.each([
     [{}, '90% ou mais por 10 minutos'],
     [{ duracao_min: 1 }, '90% ou mais por 1 minuto'],
+    [{ medida: 'site_dominio', valor: 30, duracao_min: 0 }, 'Faltando 30 dias ou menos'],
+    [{ medida: 'site_certificado', valor: 1, duracao_min: 0 }, 'Faltando 1 dia ou menos'],
     [{ duracao_min: 0 }, '90% ou mais, avisa na hora'],
     [{ medida: 'link_lento', valor: 150 }, '150 ms ou mais por 10 minutos'],
     [{ medida: 'link_fora', valor: null, duracao_min: 5 }, 'Fora do ar por 5 minutos'],

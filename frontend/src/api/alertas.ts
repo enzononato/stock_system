@@ -12,6 +12,8 @@ export type MedidaAlerta =
   | 'zabbix_fora'
   | 'site_fora'
   | 'site_lento'
+  | 'site_certificado'
+  | 'site_dominio'
 export type GravidadeAlerta = 'atencao' | 'critico'
 
 export interface DadosLimite {

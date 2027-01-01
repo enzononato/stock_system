@@ -13,7 +13,7 @@ export const ENDERECO_ALERTAS = '/monitoramento?aba=alertas'
 interface InfoMedida {
   nome: string
   /** `null` = não há número: basta acontecer. */
-  unidade: '%' | 'ms' | null
+  unidade: '%' | 'ms' | 'dias' | null
   maximo: number
   todos: string
   /** O número que o formulário sugere. */
@@ -36,12 +36,27 @@ export const MEDIDAS: Record<MedidaAlerta, InfoMedida> = {
   disco: { nome: 'Disco', unidade: '%', maximo: 100, sugestao: 90, todos: 'Todos os servidores', explicacao: 'Vale o disco mais cheio de cada servidor.' },
   link_lento: { nome: 'Internet lenta', unidade: 'ms', maximo: 10_000, sugestao: 150, todos: 'Todos os links', explicacao: 'É o tempo que o link leva para responder, em milissegundos.' },
   site_lento: { nome: 'Site lento', unidade: 'ms', maximo: 10_000, sugestao: 5000, todos: 'Todos os sites', explicacao: 'É o tempo que o site leva para abrir, em milissegundos: 5000 são 5 segundos.' },
+  site_dominio: {
+    nome: 'Domínio perto de vencer', unidade: 'dias', maximo: 365, sugestao: 30, todos: 'Todos os sites',
+    explicacao: 'É o endereço do site, renovado todo ano. Se vencer, o site e os e-mails param.',
+  },
+  site_certificado: {
+    nome: 'Certificado perto de vencer', unidade: 'dias', maximo: 365, sugestao: 14, todos: 'Todos os sites',
+    explicacao: 'É o cadeado do site. Se vencer, o navegador avisa que o site não é seguro.',
+  },
   zabbix_fora: {
     nome: 'Zabbix sem resposta', unidade: null, maximo: 0, sugestao: 0, todos: 'O próprio Zabbix',
     explicacao: 'Sem o Zabbix, só os sites continuam sendo conferidos.',
   },
 }
 export const ORDEM_MEDIDAS = Object.keys(MEDIDAS) as MedidaAlerta[]
+
+/** O número de um alerta, com a unidade da medida. */
+export function valorComUnidade(medida: MedidaAlerta, valor: number): string {
+  const { unidade } = MEDIDAS[medida]
+  if (unidade === 'dias') return valor === 1 ? '1 dia' : `${valor} dias`
+  return `${valor}${unidade === '%' ? '%' : ' ms'}`
+}
 
 export const GRAVIDADES_ALERTA: Record<GravidadeAlerta, { texto: string; tom: StatusTone }> = {
   critico: { texto: 'Crítico', tom: 'danger' },
@@ -50,6 +65,7 @@ export const GRAVIDADES_ALERTA: Record<GravidadeAlerta, { texto: string; tom: St
 
 export function fraseLimite({ medida, valor, duracao_min: minutos }: Pick<Limite, 'medida' | 'valor' | 'duracao_min'>): string {
   const { unidade } = MEDIDAS[medida]
+  if (unidade === 'dias') return `Faltando ${valor} ${valor === 1 ? 'dia' : 'dias'} ou menos`
   const condicao =
     medida === 'zabbix_fora' ? 'Sem resposta'
     : medida === 'energia' ? `${valor}% da unidade fora do ar`

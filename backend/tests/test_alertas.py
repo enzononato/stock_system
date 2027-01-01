@@ -208,8 +208,11 @@ def test_link_fora_e_link_lento(client_gestor, mundo):
     assert [(a["medida"], a["valor"]) for a in _alertas(client_gestor)] == [("link_fora", None), ("link_lento", 180)]
 
 
-def _site(ident, nome, situacao="no_ar", tempo=200, erro=None):
-    return {"id": ident, "nome": nome, "situacao": situacao, "tempo_ms": tempo, "erro": erro}
+def _site(ident, nome, situacao="no_ar", tempo=200, erro=None, **extra):
+    return {
+        "id": ident, "nome": nome, "situacao": situacao, "tempo_ms": tempo, "erro": erro,
+        "certificado_ate": None, "dominio_ate": None, **extra,
+    }
 
 
 def test_site_fora_do_ar_e_site_lento(client_gestor, mundo):
@@ -222,6 +225,27 @@ def test_site_fora_do_ar_e_site_lento(client_gestor, mundo):
         ("Banco", "Site lento: 4200 ms para abrir (limite 3000 ms)."),
     ]
     mundo.sites = [_site(1, "Portal"), _site(2, "Banco")]
+    mundo.rodar()
+    assert _alertas(client_gestor) == []
+
+
+def test_certificado_e_dominio_perto_de_vencer(client_gestor, mundo):
+    _limite(client_gestor, medida="site_certificado", valor=14, duracao_min=0, gravidade="atencao")
+    _limite(client_gestor, medida="site_dominio", valor=30, duracao_min=0)
+    hoje = mundo.agora.date()
+    mundo.sites = [
+        _site(1, "Portal", certificado_ate=hoje + timedelta(days=14), dominio_ate=hoje + timedelta(days=31)),
+        _site(2, "Banco", certificado_ate=hoje + timedelta(days=15), dominio_ate=hoje - timedelta(days=2)),
+        _site(3, "ERP"),
+    ]
+    mundo.rodar()
+    achados = {a["alvo_nome"]: (a["valor"], a["texto"]) for a in _alertas(client_gestor)}
+    assert achados == {
+        "Portal": (14, f"Certificado de segurança perto de vencer. Vence em {hoje + timedelta(days=14):%d/%m/%Y}."),
+        "Banco": (0, f"Domínio perto de vencer. Venceu em {hoje - timedelta(days=2):%d/%m/%Y}."),
+    }
+    # Renovou um; o outro trocou de endereço e ainda não se sabe a validade.
+    mundo.sites = [_site(1, "Portal", certificado_ate=hoje + timedelta(days=90)), _site(2, "Banco")]
     mundo.rodar()
     assert _alertas(client_gestor) == []
 

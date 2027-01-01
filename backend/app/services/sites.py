@@ -11,7 +11,7 @@ import ssl
 import socket
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 import httpx
@@ -105,10 +105,18 @@ def _motivo(erro: Exception) -> str:
     return "Não foi possível conectar"
 
 
+def _validade_do_certificado(resposta: httpx.Response) -> Optional[date]:
+    conexao = resposta.extensions.get("network_stream")
+    tls = conexao and conexao.get_extra_info("ssl_object")
+    fim = (tls.getpeercert() or {}).get("notAfter") if tls else None
+    return datetime.fromtimestamp(ssl.cert_time_to_seconds(fim), FUSO_BRASILIA).date() if fim else None
+
+
 def visitar(url: str) -> dict:
     """Com `aviso`, a visita não chegou ao site e o resto não vale."""
     proxy = settings.SITES_PROXY.strip() or None
-    sem_resposta = {"ok": False, "http_status": None, "tempo_ms": None, "erro": None, "aviso": None}
+    sem_resposta = {"ok": False, "http_status": None, "tempo_ms": None, "erro": None, "aviso": None, "certificado_ate": None}
+    certificados: list[Optional[date]] = []
     inicio = time.monotonic()
     try:
         with httpx.Client(
@@ -117,7 +125,10 @@ def visitar(url: str) -> dict:
             max_redirects=5,
             transport=_transporte,
             proxy=proxy,
-            event_hooks={"request": [_conferir_destino]},
+            event_hooks={
+                "request": [_conferir_destino],
+                "response": [lambda resposta: certificados.append(_validade_do_certificado(resposta))],
+            },
             headers={"User-Agent": "Mozilla/5.0 (compatible; MonitorDeSites/1.0)"},
         ) as cliente, cliente.stream("GET", url) as resposta:
             codigo = resposta.status_code
@@ -133,6 +144,8 @@ def visitar(url: str) -> dict:
         "tempo_ms": round((time.monotonic() - inicio) * 1000),
         "erro": None if ok else f"O site respondeu com o erro {codigo}",
         "aviso": None,
+        # Com redirecionamento há um por endereço: vale o primeiro, que é o do próprio site.
+        "certificado_ate": next(filter(None, certificados), None),
     }
 
 

@@ -14,7 +14,7 @@ import html
 import logging
 import re
 import unicodedata
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import NamedTuple, Optional
 
 from app.core.config import settings
@@ -22,7 +22,7 @@ from app.core.tempo import agora_local
 from app.db.alerta_db import AlertaDBManager
 from app.db.chamado_db import ChamadoDBManager
 from app.db.site_db import SiteDBManager
-from app.schemas.alertas import SEM_VALOR
+from app.schemas.alertas import SEM_VALOR, VENCIMENTOS
 from app.schemas.chamados import STATUS_ABERTOS
 from app.services import mail, sites, zabbix, zabbix_servidores
 from app.services.audit import AuditContext
@@ -37,13 +37,14 @@ MINIMO_POR_UNIDADE = 3
 # Computador é desligado por rotina; máquina virtual cai junto com o servidor dela.
 FORA_DA_CONTA_DE_ENERGIA = ("PCs", "Links", "Maquinas virtuais", "Zabbix servers")
 # Conferidas pelo próprio sistema: continuam valendo com o Zabbix fora do ar.
-MEDIDAS_DE_SITE = ("site_fora", "site_lento")
+MEDIDAS_DE_SITE = ("site_fora", "site_lento", *VENCIMENTOS)
 ASSINATURA = "Gestão de TI Revalle"
 
 NOMES = {
     "processador": "Processador", "memoria": "Memória", "disco": "Disco", "servidor_fora": "Servidor fora do ar",
     "link_fora": "Internet fora do ar", "link_lento": "Internet lenta", "energia": "Falta de energia",
     "zabbix_fora": "Zabbix sem resposta", "site_fora": "Site fora do ar", "site_lento": "Site lento",
+    "site_certificado": "Certificado de segurança perto de vencer", "site_dominio": "Domínio perto de vencer",
 }
 _TITULOS = {
     **NOMES, "processador": "Processador no limite", "memoria": "Memória no limite", "disco": "Disco quase cheio",
@@ -99,7 +100,7 @@ def _das_unidades(equipamentos: list[dict]) -> list[Leitura]:
     return leituras
 
 
-def _dos_sites() -> list[Leitura]:
+def _dos_sites(hoje: date) -> list[Leitura]:
     """Site pausado fica de fora, e o alerta dele encerra."""
     leituras = []
     for s in sites.situacoes(SiteDBManager()):
@@ -109,6 +110,10 @@ def _dos_sites() -> list[Leitura]:
         fora = {"fora": 1, "sem_dados": None}.get(s["situacao"], 0)
         leituras.append(Leitura("site_fora", *quem, fora, s["erro"] and f"{s['erro']}."))
         leituras.append(Leitura("site_lento", *quem, None if s["situacao"] == "sem_dados" else s["tempo_ms"]))
+        for medida, ate in (("site_certificado", s["certificado_ate"]), ("site_dominio", s["dominio_ate"])):
+            if ate:
+                verbo = "Venceu" if ate < hoje else "Vence"
+                leituras.append(Leitura(medida, *quem, max(0, (ate - hoje).days), f"{verbo} em {ate:%d/%m/%Y}."))
     return leituras
 
 
@@ -153,6 +158,12 @@ def _limite_de(limites: dict[tuple[str, Optional[str]], dict], leitura: Leitura)
     return limite if limite and limite["ativo"] else None
 
 
+def _passou(leitura: Leitura, limite: dict) -> bool:
+    if leitura.medida in VENCIMENTOS:
+        return leitura.valor <= limite["valor"]
+    return leitura.valor >= (limite["valor"] or 1)
+
+
 def _registrar(db: AlertaDBManager, leitura: Leitura, limite: dict, aberto: Optional[dict], agora: datetime) -> None:
     com_numero = leitura.medida not in SEM_VALOR
     valor = leitura.valor if com_numero else None
@@ -174,7 +185,8 @@ def _registrar(db: AlertaDBManager, leitura: Leitura, limite: dict, aberto: Opti
         if agora - aberto["desde"] >= timedelta(minutes=limite["duracao_min"]):
             dados["ativo_em"] = agora
     if valor is not None:
-        dados["pior_valor"] = max(valor, aberto["pior_valor"] or 0)
+        pior = min if leitura.medida in VENCIMENTOS else max
+        dados["pior_valor"] = pior(valor, valor if aberto["pior_valor"] is None else aberto["pior_valor"])
     db.atualizar(aberto["id"], dados)
 
 
@@ -192,7 +204,7 @@ def avaliar() -> None:
     db, agora = AlertaDBManager(), agora_local()
     limites = {(limite["medida"], limite["alvo_id"]): limite for limite in db.limites()}
     leituras, zabbix_respondeu = _do_zabbix()
-    leituras += _dos_sites()
+    leituras += _dos_sites(agora.date())
     abertos = {(a["medida"], a["alvo_id"]): a for a in db.em_aberto()}
     for leitura in leituras:
         limite = _limite_de(limites, leitura)
@@ -202,7 +214,7 @@ def avaliar() -> None:
                 _encerrar(db, aberto, agora, voltou=False)
         elif leitura.valor is None:
             continue
-        elif leitura.valor >= (limite["valor"] or 1):
+        elif _passou(leitura, limite):
             _registrar(db, leitura, limite, aberto, agora)
         elif aberto:
             _encerrar(db, aberto, agora, voltou=True)

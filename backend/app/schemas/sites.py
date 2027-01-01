@@ -1,5 +1,6 @@
 """Schemas dos sites acompanhados."""
 import ipaddress
+from datetime import date
 from typing import Literal, Optional
 from urllib.parse import urlsplit
 
@@ -116,6 +117,9 @@ class Site(BaseModel):
     ativo: bool
     # Por que a última visita não chegou ao site. Não é falha dele.
     aviso: Optional[str]
+    # Até quando valem o certificado de segurança e o domínio. `None` = não se sabe.
+    certificado_ate: Optional[date]
+    dominio_ate: Optional[date]
     situacao: SituacaoSite
     verificado_em: Optional[str]
     http_status: Optional[int]

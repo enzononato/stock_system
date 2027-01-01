@@ -33,6 +33,7 @@ import {
   fraseLimite,
   useAlertas,
   useLimites,
+  valorComUnidade,
 } from './alertas'
 
 const POR_PAGINA = 10
@@ -244,7 +245,7 @@ function Historico() {
                 <p className="text-sm font-semibold">{a.alvo_nome}</p>
                 <p className="text-body-sm text-muted-foreground">
                   {MEDIDAS[a.medida].nome}
-                  {a.pior_valor !== null && MEDIDAS[a.medida].unidade && ` chegou a ${a.pior_valor}${MEDIDAS[a.medida].unidade === '%' ? '%' : ' ms'}`}
+                  {a.pior_valor !== null && MEDIDAS[a.medida].unidade && ` chegou a ${valorComUnidade(a.medida, a.pior_valor)}`}
                   {`. ${quando(a.desde)}`}
                   {a.encerrado_em && `, durou ${duracao(a.desde, a.encerrado_em)}`}
                 </p>

@@ -57,6 +57,9 @@ export interface Site {
   http_status: number | null
   tempo_ms: number | null
   erro: string | null
+  /** Até quando valem ('AAAA-MM-DD'); `null` = não se sabe. */
+  certificado_ate: string | null
+  dominio_ate: string | null
   /** Por que a última visita não chegou ao site (a rede barrou). Não é falha dele. */
   aviso: string | null
   /** Das últimas 24 horas; `null` = nenhuma visita. */

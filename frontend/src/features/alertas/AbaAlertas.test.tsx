@@ -134,6 +134,19 @@ it('medida sem número não pede valor e confere o que foi digitado', async () =
   expect(pedidos).toEqual([])
 })
 
+it('no vencimento pergunta só os dias e avisa na hora', async () => {
+  const user = userEvent.setup()
+  server.use(http.get('/api/sites', () => HttpResponse.json([])))
+  abrir()
+  await user.click(await screen.findByRole('button', { name: 'Novo limite' }))
+  const form = within(screen.getByRole('dialog'))
+  await user.selectOptions(form.getByLabelText('O que acompanhar'), 'Domínio perto de vencer')
+  expect(form.queryByLabelText('Por quantos minutos')).not.toBeInTheDocument()
+  expect(form.getByLabelText('Avisar quantos dias antes')).toHaveValue(30)
+  await user.click(form.getByRole('button', { name: 'Salvar' }))
+  await waitFor(() => expect(pedidos).toMatchObject([{ corpo: { medida: 'site_dominio', valor: 30, duracao_min: 0 } }]))
+})
+
 it('apaga um limite depois de confirmar', async () => {
   const user = userEvent.setup()
   abrir()
