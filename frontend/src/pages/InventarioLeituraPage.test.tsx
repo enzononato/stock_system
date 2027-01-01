@@ -6,6 +6,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { server } from '@/test/server'
 import { renderWithClient } from '@/test/render'
 import App from '@/App'
+// A tela é baixada na hora: aqui ela já vem pronta, para o primeiro teste não esperar.
+import '@/pages/InventarioLeituraPage'
 import { ThemeProvider } from '@/lib/theme'
 
 const mocks = vi.hoisted(() => ({ iniciarLeitor: vi.fn() }))
