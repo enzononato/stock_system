@@ -9,9 +9,11 @@ import {
   type ItemConferido,
   type ItemForaDoZabbix,
 } from '@/api/zabbix'
+import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/DataTable'
 import { ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { StatusPill } from '@/components/ui/StatusPill'
+import { estadoDoZabbix } from '@/features/coletor/estadoColetor'
 import { upper } from '@/lib/format'
 import { QuadroFiltro } from './QuadroFiltro'
 import { CHAVE_CONFERENCIA, rotuloSituacao, textoMotivo } from './monitoramento'
@@ -43,6 +45,18 @@ const SEM_CADASTRO: ColumnDef<EquipamentoMonitorado, unknown>[] = [
       const { texto, tom } = rotuloSituacao(row.original)
       return <StatusPill status={texto} tone={tom} />
     },
+  },
+  {
+    id: 'cadastrar',
+    header: () => <span className="sr-only">Cadastrar</span>,
+    enableSorting: false,
+    cell: ({ row }) => (
+      <Button asChild variant="outline" size="sm">
+        <Link to="/register" state={estadoDoZabbix(row.original)} aria-label={`Cadastrar ${row.original.nome}`}>
+          Cadastrar
+        </Link>
+      </Button>
+    ),
   },
 ]
 

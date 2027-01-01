@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { Conferencia, EquipamentoMonitorado, ItemConferido } from '@/api/zabbix'
 import { server } from '@/test/server'
 import { renderWithClient } from '@/test/render'
@@ -26,11 +26,19 @@ const DADOS: Conferencia = {
   repetidos: [{ equipamento: pc('JZ-1500'), itens: [item(10), item(11)] }],
 }
 
+/** O que a tela de cadastro recebe. */
+function Recebido() {
+  return <pre>{JSON.stringify(useLocation().state)}</pre>
+}
+
 function montar(resposta: () => Response = () => HttpResponse.json(DADOS)) {
   server.use(http.get('/api/zabbix/conferencia', resposta))
   return renderWithClient(
     <MemoryRouter>
-      <ConferenciaInventario />
+      <Routes>
+        <Route path="/" element={<ConferenciaInventario />} />
+        <Route path="/register" element={<Recebido />} />
+      </Routes>
     </MemoryRouter>
   )
 }
@@ -41,6 +49,12 @@ describe('ConferenciaInventario', () => {
     expect(await screen.findByText('JZ-1200')).toBeInTheDocument()
     expect(screen.getByText(/^5 equipamentos conferem/)).toBeInTheDocument()
     expect(screen.queryByText('JZ-0001')).not.toBeInTheDocument()
+  })
+
+  it('leva o que está sem cadastro para o formulário, já preenchido', async () => {
+    montar()
+    await userEvent.click(await screen.findByRole('link', { name: 'Cadastrar JZ-1200' }))
+    expect(screen.getByText(/"origem":"zabbix"/)).toHaveTextContent('"campos":{"host":"JZ-1200"}')
   })
 
   it('mostra o cadastro que não está no Zabbix e o que fazer', async () => {

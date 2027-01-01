@@ -15,7 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { StatusPill } from '@/components/ui/StatusPill'
 import { toast } from '@/components/ui/toast'
 import { TransferirItemDialog } from '@/features/ciclo-vida/TransferirItemDialog'
-import { lerEstadoColetor } from '@/features/coletor/estadoColetor'
+import { lerEstadoColetor, unidadeDoLocal } from '@/features/coletor/estadoColetor'
+import { CHAVE_CONFERENCIA } from '@/features/monitoramento/monitoramento'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   anexoGrandeDemais,
@@ -84,6 +85,8 @@ export default function RegisterItemPage({ mode }: Props) {
   // Dados que a página do coletor entregou ao abrir o formulário (null fora desse fluxo).
   const { state: estadoNavegacao } = useLocation()
   const estadoColetor = useMemo(() => lerEstadoColetor(estadoNavegacao), [estadoNavegacao])
+  const doZabbix = estadoColetor?.origem === 'zabbix'
+  const origem = doZabbix ? 'do Zabbix' : undefined
   const { equipmentTypes, revendas, isLoading: constantsLoading } = useConstants()
 
   const { data: existingItem, isLoading: loadingItem, error: erroItem, refetch: recarregarItem } = useQuery({
@@ -134,6 +137,7 @@ export default function RegisterItemPage({ mode }: Props) {
   // Garante que os dados do coletor são aplicados uma única vez (tipo e edição).
   const tipoColetorAplicado = useRef(false)
   const edicaoColetorAplicada = useRef(false)
+  const unidadeAplicada = useRef(false)
   // Hidratação uma única vez: a flag impede que o formulário seja recarregado
   // do servidor (apagando edições em andamento) depois da primeira carga.
   const [hydrated, setHydrated] = useState(mode === 'create')
@@ -154,6 +158,14 @@ export default function RegisterItemPage({ mode }: Props) {
     const sugerido = estadoColetor.tipoSugerido
     setTipo((atual) => atual || sugerido)
   }, [mode, estadoColetor, equipmentTypes])
+
+  // Achado pelo Zabbix: a unidade sai do local dele, quando só uma combina.
+  useEffect(() => {
+    if (mode !== 'create' || estadoColetor?.origem !== 'zabbix' || unidadeAplicada.current || revendas.length === 0) return
+    unidadeAplicada.current = true
+    const unidade = unidadeDoLocal(estadoColetor.local, revendas)
+    if (unidade) setRevenda((atual) => atual || unidade)
+  }, [mode, estadoColetor, revendas])
 
   useEffect(() => {
     if (mode === 'edit' && existingItem && !hydrated) {
@@ -241,10 +253,11 @@ export default function RegisterItemPage({ mode }: Props) {
     onSuccess: async (resultado) => {
       // Saindo da conta logo depois, nada deve ser rebuscado: só marca como desatualizado (uma
       // busca sem sessão cairia em 401 e mostraria "Sessão expirada").
-      const saindo = estadoColetor !== null && !resultado.erroNf
+      const saindo = estadoColetor?.origem === 'coletor' && !resultado.erroNf
       const refetchType = saindo ? 'none' : 'active'
       void queryClient.invalidateQueries({ queryKey: ['items'], refetchType })
       void queryClient.invalidateQueries({ queryKey: ['item'], refetchType })
+      void queryClient.invalidateQueries({ queryKey: CHAVE_CONFERENCIA, refetchType })
       if (resultado.erroNf) {
         toast(`Equipamento salvo, mas a nota fiscal não foi anexada: ${resultado.erroNf}`, 'error')
         // Na criação, vai para a edição do item já gravado (anexar a NF de novo lá); na edição, fica na tela.
@@ -408,7 +421,7 @@ export default function RegisterItemPage({ mode }: Props) {
 
       {estadoColetor && (
         <p role="status" className="rounded border border-border bg-brand-soft px-3 py-2 text-body-sm text-brand-soft-foreground">
-          Dados preenchidos pelo coletor. Confira antes de salvar.
+          {doZabbix ? 'Dados lidos da rede pelo Zabbix. Confira e complete antes de salvar.' : 'Dados preenchidos pelo coletor. Confira antes de salvar.'}
         </p>
       )}
 
@@ -441,7 +454,7 @@ export default function RegisterItemPage({ mode }: Props) {
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="brand" className="text-caption font-medium">Marca *</Label>
-              <MarcaColetor marcados={estadoColetor ? marcados : undefined} campo="brand" />
+              <MarcaColetor marcados={estadoColetor ? marcados : undefined} campo="brand" origem={origem} />
               <Input
                 id="brand"
                 aria-describedby={descricaoMarcaColetor(estadoColetor ? marcados : undefined, 'brand')}
@@ -454,7 +467,7 @@ export default function RegisterItemPage({ mode }: Props) {
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="model" className="text-caption font-medium">Modelo *</Label>
-              <MarcaColetor marcados={estadoColetor ? marcados : undefined} campo="model" />
+              <MarcaColetor marcados={estadoColetor ? marcados : undefined} campo="model" origem={origem} />
               <Input
                 id="model"
                 aria-describedby={descricaoMarcaColetor(estadoColetor ? marcados : undefined, 'model')}
@@ -655,6 +668,7 @@ export default function RegisterItemPage({ mode }: Props) {
                 tipo={tipo}
                 values={specificFields}
                 marcados={estadoColetor ? marcados : undefined}
+                origem={origem}
                 onChange={(k, v) => setSpecificFields((prev) => ({ ...prev, [k]: v }))}
               />
             </div>
