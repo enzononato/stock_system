@@ -21,6 +21,7 @@ import {
   MapPin,
   Monitor,
   MonitorCheck,
+  MonitorPlay,
   MousePointer2,
   PackageX,
   Plus,
@@ -81,6 +82,7 @@ export const navGroups: NavGroup[] = [
     icon: Activity,
     items: [
       { to: '/monitoramento', label: 'Rede e servidores', icon: Activity, roles: TI, busca: 'zabbix problemas falhas links segurança antivírus' },
+      { to: '/tv', label: 'Tela para TV', icon: MonitorPlay, roles: TI, busca: 'televisão tela cheia sala situação' },
       { to: '/cameras', label: 'Câmeras', icon: Cctv, roles: [...TI, 'Portaria'] },
     ],
   },

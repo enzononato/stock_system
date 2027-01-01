@@ -53,6 +53,7 @@ const SitesPage = telaSobDemanda(() => import('@/pages/SitesPage'))
 const ChamadosPage = telaSobDemanda(() => import('@/pages/ChamadosPage'))
 const ChamadoDetailPage = telaSobDemanda(() => import('@/pages/ChamadoDetailPage'))
 const CopiasPage = telaSobDemanda(() => import('@/pages/CopiasPage'))
+const TvPage = telaSobDemanda(() => import('@/pages/TvPage'))
 
 /**
  * Guard de papel. Antes redirecionava silenciosamente para "/" quando o
@@ -69,6 +70,11 @@ function RequireRole({ roles, children }: { roles: string[]; children: React.Rea
   return <>{children}</>
 }
 
+/** Fora do AppLayout, a tela precisa esperar a sessão ser renovada antes de decidir se há alguém logado. */
+function EsperarSessao({ children }: { children: React.ReactNode }) {
+  return useAuth().isLoading ? <LoadingState /> : <>{children}</>
+}
+
 export default function App() {
   return (
     <>
@@ -80,6 +86,18 @@ export default function App() {
         <Route path="/redefinir-senha" element={<RedefinirSenhaPage />} />
         {/* Tela final do coletor: pública, porque o técnico já saiu da conta quando chega aqui. */}
         <Route path="/coletor/concluido" element={<ColetorConcluidoPage />} />
+
+        {/* Tela para deixar na TV da TI: ocupa tudo, sem menu. */}
+        <Route
+          path="/tv"
+          element={
+            <EsperarSessao>
+              <RequireRole roles={['Gestor', 'Técnico']}>
+                <TvPage />
+              </RequireRole>
+            </EsperarSessao>
+          }
+        />
 
         {/* Todas as rotas protegidas dentro do AppLayout */}
         <Route element={<AppLayout />}>
