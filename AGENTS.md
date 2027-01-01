@@ -78,7 +78,7 @@ As regras ficam no backend (`gestor_only`, `gestor_or_tecnico`, `require_role` e
 
 **Backend:** FastAPI 0.115, Pydantic 2, PyMySQL (SQL escrito à mão, sem ORM), slowapi (limite de requisições), python-docx (termos), openpyxl e fpdf2 (Excel e PDF), psycopg (leitura da base de RH), pyotp e cryptography (2FA), boto3 (storage S3 opcional), LibreOffice headless na imagem (conversão de termos para PDF).
 
-**Frontend:** React 18, React Router 7, TanStack Query 5, Tailwind 3 com componentes shadcn/ui, Vitest e Testing Library com MSW. O nginx do container do frontend serve o build, faz proxy de `/api/` para o backend e manda os cabeçalhos de segurança (`Content-Security-Policy`, `Strict-Transport-Security`): recurso de fora do site (script, fonte, imagem, chamada) só funciona se entrar na política em `frontend/nginx.conf`, e há teste (`src/test/nginxPolicy.test.ts`).
+**Frontend:** React 18, React Router 7, TanStack Query 5, Tailwind 3 com componentes shadcn/ui, Vitest e Testing Library com MSW. O nginx do container do frontend serve o build, faz proxy de `/api/` para o backend e manda os cabeçalhos de segurança (`Content-Security-Policy`, `Strict-Transport-Security`): recurso de fora do site (script, fonte, imagem, chamada) só funciona se entrar na política em `frontend/nginx.conf.template`, e há teste (`src/test/nginxPolicy.test.ts`).
 
 **Bancos:**
 - **MySQL** (produção: MySQL 9; testes: MySQL 8.0.40) é o banco do sistema. As tabelas antigas (`items`, `history`, `peripherals`, `equipment_peripherals`, `usuarios`, `unidades`, `revoked_tokens`) são criadas pelos managers em `app/db/`; todo o resto vem das migrações.
