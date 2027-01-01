@@ -108,7 +108,7 @@ describe('Central de câmeras (/cameras)', () => {
   it('começa sem nenhuma câmera: quem marca é a pessoa', async () => {
     renderRota({ vazia: true })
     const grade = await screen.findByRole('list', { name: 'Grade de câmeras' })
-    expect(within(grade).getAllByText('Quadro vazio')).toHaveLength(4)
+    expect(within(grade).getAllByText('Quadro vazio')).toHaveLength(1)
     expect(screen.getByText('Marque na lista as câmeras que quer ver.')).toBeInTheDocument()
     for (const caixa of screen.getAllByRole('checkbox')) expect(caixa).not.toBeChecked()
     expect(screen.queryByRole('button', { name: /^Completar/ })).not.toBeInTheDocument()
@@ -116,7 +116,7 @@ describe('Central de câmeras (/cameras)', () => {
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'G1C03' }))
     expect(within(grade).getByText('G1C03')).toBeInTheDocument()
-    expect(within(grade).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(grade).getAllByRole('listitem')).toHaveLength(1)
     expect(screen.queryByText('Marque na lista as câmeras que quer ver.')).not.toBeInTheDocument()
   })
 
@@ -162,18 +162,21 @@ describe('Central de câmeras (/cameras)', () => {
     expect(videos.urls[0]).toMatch(/\/api\/cameras\/ws\?src=cam_10_0_5_9&passe=passe-teste$/)
   })
 
-  it('marcar mais câmeras divide a tela em 9 e desmarcar para o vídeo', async () => {
+  it('"Todas" tem sempre um quadro por câmera marcada, sem reabrir as que já estavam', async () => {
     renderRota()
     await waitFor(() => expect(videos.urls).toHaveLength(3))
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar todas as marcadas' }))
+    const quadros = () => within(screen.getByRole('list', { name: 'Grade de câmeras' })).getAllByRole('listitem')
+    expect(quadros()).toHaveLength(3)
     await userEvent.click(screen.getByRole('checkbox', { name: 'G1C02' }))
+    expect(quadros()).toHaveLength(4)
     await userEvent.click(screen.getByRole('checkbox', { name: 'G1C03' }))
-    const grade = screen.getByRole('list', { name: 'Grade de câmeras' })
-    expect(within(grade).getAllByRole('listitem')).toHaveLength(9)
-    expect(screen.getByRole('button', { name: 'Mostrar 9 câmeras' })).toHaveAttribute('aria-pressed', 'true')
+    expect(quadros()).toHaveLength(5)
+    expect(screen.queryByText('Quadro vazio')).not.toBeInTheDocument()
     await waitFor(() => expect(urlsLeves()).toHaveLength(5))
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Portaria externo' }))
-    expect(within(grade).queryByText('Portaria externo')).not.toBeInTheDocument()
+    expect(quadros()).toHaveLength(4)
     expect(videos.parar[0]).toHaveBeenCalled()
   })
 
@@ -275,7 +278,7 @@ describe('Central de câmeras (/cameras)', () => {
       metodo: 'POST',
       corpo: {
         nome: 'Portaria Juazeiro',
-        divisao: 4,
+        divisao: 3,
         cameras: ['cam_10_0_5_9', 'cam_10_0_5_210', 'cam_10_0_5_211'],
       },
     })

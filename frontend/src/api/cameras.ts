@@ -41,7 +41,7 @@ export function urlVideo(
 export interface TelaCameras {
   id: number
   nome: string
-  /** 1, 4, 6, 9, 12, 16, 25 ou 32 quadros. */
+  /** Quadros da grade, de 1 a 32. Igual à quantidade de câmeras: um quadro para cada, sem quadro vazio. */
   divisao: number
   /** Ids das câmeras (sem `_hd`), na ordem dos quadros. */
   cameras: string[]

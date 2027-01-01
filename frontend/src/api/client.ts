@@ -160,9 +160,17 @@ function normalizeApiPath(path: string): string {
  * `/documents/files/x/y.pdf`), normalizando para não duplicar o baseURL.
  */
 export async function downloadAuthenticated(path: string, filename: string): Promise<void> {
-  const url = normalizeApiPath(path)
-  const res = await api.get(url, { responseType: 'blob' })
-  const blobUrl = URL.createObjectURL(res.data as Blob)
+  salvarBlob(await baixarBlob(path), filename)
+}
+
+/** Busca um arquivo protegido por Bearer token, sem salvar no computador. */
+export async function baixarBlob(path: string): Promise<Blob> {
+  const res = await api.get(normalizeApiPath(path), { responseType: 'blob' })
+  return res.data as Blob
+}
+
+function salvarBlob(blob: Blob, filename: string): void {
+  const blobUrl = URL.createObjectURL(blob)
 
   const link = document.createElement('a')
   link.href = blobUrl
@@ -175,6 +183,34 @@ export async function downloadAuthenticated(path: string, filename: string): Pro
   // após o click() pode cancelar o download em alguns navegadores (o download
   // via blob é iniciado de forma assíncrona), e nunca revogar vaza memória.
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+}
+
+/**
+ * Mostra um PDF protegido numa aba nova. Chame direto do clique: a aba abre
+ * antes da busca, senão o navegador a trata como pop-up e bloqueia. Se mesmo
+ * assim for bloqueada, o PDF é baixado.
+ */
+export async function abrirPdfEmNovaAba(buscar: () => Promise<Blob>, filename: string): Promise<void> {
+  const aba = window.open('', '_blank')
+  try {
+    // Tipo fixo: o navegador sempre trata o arquivo como PDF, nunca como página.
+    const pdf = new Blob([await buscar()], { type: 'application/pdf' })
+    if (!aba) {
+      salvarBlob(pdf, filename)
+      return
+    }
+    const blobUrl = URL.createObjectURL(pdf)
+    aba.location.href = blobUrl
+    // O endereço vale enquanto a aba existir, para dar para salvar ou imprimir por ela.
+    const vigia = window.setInterval(() => {
+      if (!aba.closed) return
+      window.clearInterval(vigia)
+      URL.revokeObjectURL(blobUrl)
+    }, 5000)
+  } catch (error) {
+    aba?.close()
+    throw error
+  }
 }
 
 export default api

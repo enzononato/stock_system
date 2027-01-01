@@ -34,13 +34,11 @@ import { QuadroCamera } from '@/features/cameras/QuadroCamera'
 import { RenomearCameraDialog } from '@/features/cameras/RenomearCameraDialog'
 import { camerasNaRede, onlineNaRede } from '@/features/cameras/naRede'
 import { SeletorCameras, TIPO_ARRASTO, iniciarArrasto } from '@/features/cameras/SeletorCameras'
-import { DIVISOES, colocarNoQuadro, colunas, divisaoAoMudar, divisaoAutomatica, linhas, paginas, type Divisao } from '@/features/cameras/layout'
+import { DIVISOES, colocarNoQuadro, divisaoSalva, montarGrade, paginas, quantosQuadros, type Divisao } from '@/features/cameras/layout'
 import { CHAVE_RESUMO, INTERVALO_LEITURA } from '@/features/monitoramento/monitoramento'
 import { getErrorMessage } from '@/lib/api-error'
 import { cn } from '@/lib/utils'
 
-/** Quadros da primeira visita, ainda sem câmera: quem marca é a pessoa. */
-const QUADROS_INICIAIS = 4
 const TELA_LIVRE = 'livre'
 
 const classeBarra =
@@ -48,10 +46,6 @@ const classeBarra =
 
 function chaveUltimaTela(usuarioId: number | undefined): string {
   return `cameras.ultimaTela.${usuarioId ?? 0}`
-}
-
-function paraDivisao(valor: number, quantidade: number): Divisao {
-  return DIVISOES.find((d) => d === valor) ?? divisaoAutomatica(quantidade)
 }
 
 /** Em tela pequena a lista ocuparia tudo antes do vídeo: com uma tela salva, começa fechada. */
@@ -97,7 +91,7 @@ export default function CamerasPage() {
   const porId = useMemo(() => new Map(cameras.map((c) => [c.id, c])), [cameras])
 
   const [selecionadas, setSelecionadas] = useState<string[]>([])
-  const [divisao, setDivisao] = useState<Divisao>(QUADROS_INICIAIS)
+  const [divisao, setDivisao] = useState<Divisao>('todas')
   const [telaAberta, setTelaAberta] = useState<TelaCameras | null>(null)
   const [sozinhaId, setSozinhaId] = useState<string | null>(null)
   const [renomeando, setRenomeando] = useState<Camera | null>(null)
@@ -115,21 +109,17 @@ export default function CamerasPage() {
   const [telaCheia, setTelaCheia] = useState(false)
   const podeTelaCheia = typeof document !== 'undefined' && !!document.fullscreenEnabled
 
-  const mudarSelecao = useCallback(
-    (ids: string[]) => {
-      setSelecionadas(ids)
-      setDivisao((atual) => divisaoAoMudar(atual, selecionadas.length, ids.length))
-      setMovendoId(null)
-    },
-    [selecionadas.length]
-  )
+  const mudarSelecao = useCallback((ids: string[]) => {
+    setSelecionadas(ids)
+    setMovendoId(null)
+  }, [])
 
   const abrirTela = useCallback(
     (tela: TelaCameras) => {
       // Câmeras que saíram da lista (ou deixaram de ser liberadas) são ignoradas.
       const ids = tela.cameras.filter((id) => porId.has(id))
       setSelecionadas(ids)
-      setDivisao(paraDivisao(tela.divisao, ids.length))
+      setDivisao(divisaoSalva(tela.divisao, tela.cameras.length))
       setTelaAberta(tela)
       setSozinhaId(null)
       setMovendoId(null)
@@ -200,9 +190,11 @@ export default function CamerasPage() {
     else void grade.current?.requestFullscreen()
   }
 
+  const totalQuadros = quantosQuadros(divisao, selecionadas.length)
+
   const salvar = useMutation({
     mutationFn: async (nome: string) => {
-      const dados = { nome, divisao, cameras: selecionadas }
+      const dados = { nome, divisao: totalQuadros, cameras: selecionadas }
       const mesmaTela = telaAberta && telaAberta.nome.toLowerCase() === nome.toLowerCase()
       return mesmaTela ? atualizarTela(telaAberta.id, dados) : criarTela(dados)
     },
@@ -227,11 +219,11 @@ export default function CamerasPage() {
     onError: (erro) => toast(getErrorMessage(erro, 'Não foi possível apagar a tela.'), 'error'),
   })
 
-  const totalPaginas = paginas(selecionadas.length, divisao)
+  const totalPaginas = paginas(selecionadas.length, totalQuadros)
   const pagina = Math.min(paginaPedida, totalPaginas - 1)
-  const primeiro = pagina * divisao
-  const quadros = Array.from({ length: divisao }, (_, i) => porId.get(selecionadas[primeiro + i] ?? ''))
-  const n = colunas(divisao)
+  const primeiro = pagina * totalQuadros
+  const quadros = Array.from({ length: totalQuadros }, (_, i) => porId.get(selecionadas[primeiro + i] ?? ''))
+  const medidas = montarGrade(totalQuadros)
 
   return (
     <div className="space-y-5">
@@ -341,12 +333,13 @@ export default function CamerasPage() {
               )}
 
               <div role="group" aria-label="Quantidade de câmeras" className="flex flex-wrap items-center gap-1 sm:ml-auto">
-                {DIVISOES.map((d) => (
+                {(['todas', ...DIVISOES] as const).map((d) => (
                   <button
                     key={d}
                     type="button"
                     aria-pressed={d === divisao}
-                    aria-label={d === 1 ? 'Mostrar 1 câmera' : `Mostrar ${d} câmeras`}
+                    aria-label={d === 'todas' ? 'Mostrar todas as marcadas' : d === 1 ? 'Mostrar 1 câmera' : `Mostrar ${d} câmeras`}
+                    title={d === 'todas' ? 'Um quadro para cada câmera marcada, sem sobrar espaço' : undefined}
                     onClick={() => {
                       setDivisao(d)
                       setPagina(0)
@@ -360,7 +353,7 @@ export default function CamerasPage() {
                         : 'border-border bg-surface-alt text-foreground hover:bg-muted'
                     )}
                   >
-                    {d}
+                    {d === 'todas' ? 'Todas' : d}
                   </button>
                 ))}
                 {podeTelaCheia && (
@@ -442,14 +435,16 @@ export default function CamerasPage() {
                   aria-label="Grade de câmeras"
                   className={cn('grid gap-0.5', telaCheia && 'h-full')}
                   style={{
-                    gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
-                    ...(telaCheia ? { gridTemplateRows: `repeat(${linhas(divisao)}, minmax(0, 1fr))` } : {}),
+                    gridTemplateColumns: `repeat(${medidas.faixas}, minmax(0, 1fr))`,
+                    gridTemplateRows: `repeat(${medidas.linhas}, minmax(0, 1fr))`,
+                    ...(telaCheia ? {} : { aspectRatio: `${16 * medidas.colunas} / ${9 * medidas.linhas}` }),
                   }}
                 >
                   {quadros.map((camera, i) => (
                     <li
                       key={camera ? camera.id : `vazio-${i}`}
-                      className={cn('relative min-h-0', !telaCheia && 'aspect-video')}
+                      className="relative min-h-0 min-w-0"
+                      style={{ gridColumn: `span ${medidas.larguras[i]}` }}
                       onDragOver={(e) => {
                         if (!e.dataTransfer.types.includes(TIPO_ARRASTO)) return
                         e.preventDefault()

@@ -72,7 +72,7 @@ export function QuadroCamera({ src, nome, permiteSom = false, semVideo, online, 
     return () => el.removeEventListener('wheel', aoGirar)
   }, [])
 
-  // Quadro mudou de tamanho (tela cheia, outra divisão): a imagem ampliada volta para dentro dele.
+  // Quadro mudou de tamanho (tela cheia, mais ou menos câmeras): a imagem ampliada volta para dentro dele.
   useEffect(() => {
     const el = caixa.current
     if (!el || typeof ResizeObserver === 'undefined') return

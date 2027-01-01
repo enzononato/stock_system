@@ -35,7 +35,7 @@ function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
-/** Lista das câmeras por cidade, com busca, para marcar as que entram na tela (até 32). */
+/** Lista das câmeras por cidade, com busca, para marcar as que entram na tela (até MAX_CAMERAS). */
 export function SeletorCameras({ cameras, selecionadas, aoMudar, aoExpandir, onlineDe, aoRenomear }: SeletorCamerasProps) {
   const [busca, setBusca] = useState('')
   const marcadas = useMemo(() => new Set(selecionadas), [selecionadas])
