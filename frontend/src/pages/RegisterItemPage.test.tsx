@@ -335,7 +335,8 @@ describe('RegisterItemPage — edição', () => {
     server.use(http.get('/api/items/9', () => HttpResponse.json(itemExistente)))
     renderPage('/edit/9')
 
-    expect(await screen.findByLabelText('Valor de compra (R$)')).toHaveValue('4.599,90')
+    // O campo aparece um instante antes de receber os dados do equipamento.
+    await waitFor(() => expect(screen.getByLabelText('Valor de compra (R$)')).toHaveValue('4.599,90'))
     expect(screen.getByLabelText('Data da compra')).toHaveValue('10/01/2026')
     expect(screen.getByLabelText('Fim da garantia')).toHaveValue('10/01/2027')
   })
@@ -684,7 +685,7 @@ describe('RegisterItemPage — dados do coletor', () => {
     server.use(
       http.post('/api/items', () => HttpResponse.json({ detail: 'ok', id: 42 })),
       http.post('/api/auth/logout', async () => {
-        await delay(150)
+        await delay(600)
         return HttpResponse.json({ detail: 'ok' })
       })
     )
