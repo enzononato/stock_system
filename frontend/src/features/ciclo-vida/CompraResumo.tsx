@@ -26,7 +26,7 @@ export function CompraResumo({ item }: { item: Item }) {
       <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
         {campos.map((c) => (
           <div key={c.rotulo}>
-            <dt className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{c.rotulo}</dt>
+            <dt className="text-xs font-medium text-muted-foreground">{c.rotulo}</dt>
             <dd className="mt-0.5 text-sm font-medium text-foreground">{c.valor}</dd>
           </div>
         ))}

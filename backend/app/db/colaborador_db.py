@@ -311,6 +311,8 @@ class ColaboradorDBManager:
                     "situacao": r.situacao,
                     "gestor_nome_rh": _cortar(r.gestor_nome, "gestor_nome_rh"),
                     "origem": "rh",
+                    "admissao": r.admissao,
+                    "demissao": r.demissao,
                 }
                 email = _cortar(_email_do_rh(r.email), "email")
                 telefone = _telefone_do_rh(r.telefone)
@@ -342,9 +344,11 @@ class ColaboradorDBManager:
                 # Regra para toda linha (do RH ou adotada de cadastro manual): valor vazio do RH não apaga
                 # o que já está gravado em cargo/setor/matrícula, e unidade do RH que não resolve não
                 # apaga `unidade_id` (o texto `unidade_rh` segue o RH). `nome` e `situacao` seguem sempre o RH.
-                for campo in ("cargo", "setor", "matricula"):
+                for campo in ("cargo", "setor", "matricula", "admissao"):
                     if novo[campo] is None:
                         novo[campo] = atual[campo]
+                if r.situacao == "desligado" and novo["demissao"] is None:
+                    novo["demissao"] = atual["demissao"]
                 if novo["unidade_id"] is None:
                     novo["unidade_id"] = atual["unidade_id"]
                 if modo_api:

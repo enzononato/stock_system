@@ -128,3 +128,14 @@ class TestTokens:
         with pytest.raises(HTTPException) as exc_info:
             decode_token("isto-nao-e-um-jwt", expected_type="access")
         assert exc_info.value.status_code == 401
+
+
+def test_lista_de_rotas_da_api_fechada_em_producao():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.main import enderecos_da_documentacao
+
+    for ambiente, esperado in (("production", 404), ("development", 200)):
+        cliente = TestClient(FastAPI(**enderecos_da_documentacao(ambiente)))
+        assert [cliente.get(f"/api/{r}").status_code for r in ("docs", "redoc", "openapi.json")] == [esperado] * 3

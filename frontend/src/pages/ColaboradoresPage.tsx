@@ -143,8 +143,6 @@ export default function ColaboradoresPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Pessoas"
-        eyebrowDetail="Base de colaboradores"
         title="Colaboradores"
         description="Colaboradores sincronizados da base de RH e cadastros manuais, usados nos empréstimos e responsabilidades."
         actions={
@@ -243,7 +241,7 @@ export default function ColaboradoresPage() {
         />
       ) : (
         <div className="surface-panel overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-surface-alt">
                 <tr>

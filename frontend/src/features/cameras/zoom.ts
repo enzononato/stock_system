@@ -31,14 +31,18 @@ function encaixar(z: Zoom, tamanho: Tamanho): Zoom {
   }
 }
 
-/** Um giro da roda: para cima (deltaY < 0) aproxima, para baixo afasta, em volta do cursor. */
-export function aplicarRoda(z: Zoom, deltaY: number, ponto: { x: number; y: number }, tamanho: Tamanho): Zoom {
-  if (deltaY === 0) return z
-  const escala = limitar(deltaY < 0 ? z.escala * PASSO : z.escala / PASSO, 1, ZOOM_MAXIMO)
-  // O ponto da imagem que está sob o cursor continua sob o cursor.
+/** Multiplica a escala por `fator` mantendo parado o ponto da imagem que está em `ponto`. */
+export function aplicarZoom(z: Zoom, fator: number, ponto: { x: number; y: number }, tamanho: Tamanho): Zoom {
+  const escala = limitar(z.escala * fator, 1, ZOOM_MAXIMO)
   const u = (ponto.x - z.x) / z.escala
   const v = (ponto.y - z.y) / z.escala
   return encaixar({ escala, x: ponto.x - u * escala, y: ponto.y - v * escala }, tamanho)
+}
+
+/** Um giro da roda: para cima (deltaY < 0) aproxima, para baixo afasta, em volta do cursor. */
+export function aplicarRoda(z: Zoom, deltaY: number, ponto: { x: number; y: number }, tamanho: Tamanho): Zoom {
+  if (deltaY === 0) return z
+  return aplicarZoom(z, deltaY < 0 ? PASSO : 1 / PASSO, ponto, tamanho)
 }
 
 export function arrastar(z: Zoom, dx: number, dy: number, tamanho: Tamanho): Zoom {

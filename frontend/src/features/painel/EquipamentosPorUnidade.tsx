@@ -10,7 +10,7 @@ export function EquipamentosPorUnidade({ unidades }: { unidades: Unidade[] }) {
     return <p className="py-6 text-center text-body-sm text-muted-foreground">Nenhum equipamento cadastrado.</p>
   }
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[34rem] text-left text-sm">
         <thead>
           <tr className="border-b border-border">

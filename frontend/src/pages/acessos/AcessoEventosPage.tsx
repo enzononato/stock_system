@@ -80,7 +80,6 @@ export default function AcessoEventosPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Acessos"
         title="Eventos de acesso"
         description="Admissões, desligamentos e mudanças de função com as tarefas de criar e desativar acessos."
         actions={
@@ -141,7 +140,7 @@ export default function AcessoEventosPage() {
         <EmptyState title="Nenhum evento encontrado." description="Ajuste os filtros ou registre um evento." />
       ) : (
         <div className="surface-panel overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-surface-alt">
                 <tr>

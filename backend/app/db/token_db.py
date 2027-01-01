@@ -8,7 +8,7 @@ JWT em si não é invalidado no servidor. A tabela funciona como uma blacklist:
 guarda o `jti` (identificador único do token) e sua expiração original, só
 para saber até quando vale a pena mantê-lo na lista.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.db.database_mysql import get_cursor
 
@@ -46,7 +46,7 @@ class TokenDBManager:
     def purge_expired(self) -> int:
         """Remove da blacklist os tokens cuja expiração natural já passou (não
         precisam mais ser checados: o JWT já seria rejeitado por expiração).
-        Retorna quantas linhas foram removidas."""
+        Retorna quantas linhas foram removidas. `expires_at` está em UTC."""
         with get_cursor(dict_cursor=False) as cur:
-            cur.execute("DELETE FROM revoked_tokens WHERE expires_at < %s", (datetime.now(),))
+            cur.execute("DELETE FROM revoked_tokens WHERE expires_at < %s", (datetime.now(timezone.utc),))
             return cur.rowcount

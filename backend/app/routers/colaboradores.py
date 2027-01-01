@@ -32,6 +32,7 @@ from app.schemas.colaboradores import (
     SyncStatus,
 )
 from app.schemas.common import Paginated
+from app.schemas.linha_do_tempo import HistoricoColaboradorResponse
 from app.schemas.validators import normalizar_telefone, validar_email
 from app.services import audit
 from app.services.audit import AuditContext, mascarar_cpf
@@ -42,6 +43,7 @@ from app.services.colaboradores_source import (
     cpf_valido,
     fonte_configurada,
 )
+from app.services.historico_colaborador import montar_historico
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +80,7 @@ def listar_colaboradores(
         # Jovem Aprendiz vê só o necessário para identificar a pessoa: CPF
         # mascarado e nenhum dado de contato.
         itens = [
-            {**i, "cpf": mascarar_cpf(i.get("cpf")), "email": None, "telefone": None}
+            {**i, "cpf": mascarar_cpf(i.get("cpf")), "email": None, "telefone": None, "admissao": None, "demissao": None}
             for i in itens
         ]
     return {"items": itens, "total": total}
@@ -171,6 +173,18 @@ def obter_colaborador(
     if colaborador is None:
         raise HTTPException(status_code=404, detail="Colaborador não encontrado.")
     return colaborador
+
+
+@router.get("/{colaborador_id}/historico", response_model=HistoricoColaboradorResponse)
+def historico_do_colaborador(
+    colaborador_id: int,
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    db: ColaboradorDBManager = Depends(get_colaborador_db),
+):
+    colaborador = db.obter(colaborador_id)
+    if colaborador is None:
+        raise HTTPException(status_code=404, detail="Colaborador não encontrado.")
+    return {"colaborador_id": colaborador_id, **asdict(montar_historico(colaborador))}
 
 
 @router.post("", response_model=ColaboradorResponse, status_code=201)

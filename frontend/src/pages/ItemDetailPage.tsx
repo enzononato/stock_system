@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { ArrowLeft } from 'lucide-react'
 import { getItem } from '@/api/items'
+import { BotaoAnydesk } from '@/components/equipment/BotaoAnydesk'
 import { DetailTabs } from '@/components/ui/DetailTabs'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { StatusPill } from '@/components/ui/StatusPill'
@@ -20,7 +21,7 @@ export default function ItemDetailPage() {
   const tabs = useMemo(() => getItemDetailTabs(user?.role), [user?.role])
   const activeTab = tabs.find((t) => t.id === searchParams.get('aba')) ?? tabs[0]
 
-  const { data: item, isLoading, error } = useQuery({
+  const { data: item, isLoading, error, refetch } = useQuery({
     queryKey: ['item', itemId],
     queryFn: () => getItem(itemId),
     enabled: Number.isFinite(itemId),
@@ -33,7 +34,7 @@ export default function ItemDetailPage() {
       className="inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-brand-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <ArrowLeft className="size-4" aria-hidden />
-      Voltar ao estoque
+      Voltar aos equipamentos
     </Link>
   )
 
@@ -51,7 +52,7 @@ export default function ItemDetailPage() {
       </div>
     )
   }
-  if (error || !item) return <ErrorState error={error} />
+  if (error || !item) return <ErrorState error={error} onRetry={() => void refetch()} />
 
   function selectTab(tabId: string) {
     const next = new URLSearchParams(searchParams)
@@ -62,12 +63,13 @@ export default function ItemDetailPage() {
   const Active = activeTab?.Component
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       {voltar}
 
-      <header className="space-y-1 border-b border-border pb-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="text-caption font-semibold text-muted-foreground">
             {item.tipo}
           </span>
           <StatusPill status={item.status} />
@@ -81,6 +83,8 @@ export default function ItemDetailPage() {
         {item.identificador && (
           <p className="font-mono text-sm text-muted-foreground">{item.identificador}</p>
         )}
+        </div>
+        <BotaoAnydesk anydesk={item.anydesk} />
       </header>
 
       <DetailTabs tabs={tabs} activeId={activeTab?.id} onSelect={selectTab} label="Seções do equipamento">

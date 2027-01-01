@@ -50,6 +50,11 @@ describe('ReportPage', () => {
     papel.atual = 'Gestor'
   })
 
+  it('o campo do ano tem nome para o leitor de tela', () => {
+    renderPage()
+    expect(screen.getByLabelText('Ano')).toHaveAttribute('maxlength', '4')
+  })
+
   it('pagina no cliente com 25 por padrão', async () => {
     renderPage()
     expect(await screen.findByText('Mostrando 1–25 de 30')).toBeInTheDocument()

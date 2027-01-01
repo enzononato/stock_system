@@ -17,9 +17,11 @@ from app.schemas.acessos import (
     AcessoResponse,
     AcessoUpdate,
     EquipamentoResumo,
+    FuncaoResponse,
     PacoteResponse,
     PacoteUpdate,
     SistemaCreate,
+    SistemaCatalogo,
     SistemaResponse,
     SistemaUpdate,
     StatusAcesso,
@@ -38,7 +40,7 @@ def erro_http(e: AcessoErro) -> HTTPException:
 
 # ── Sistemas ────────────────────────────────────────────────────────────────
 
-@router.get("/sistemas", response_model=list[SistemaResponse])
+@router.get("/sistemas", response_model=list[SistemaCatalogo])
 def listar_sistemas(
     include_inactive: bool = False,
     _: CurrentUser = Depends(gestor_or_tecnico),
@@ -55,7 +57,7 @@ def criar_sistema(
     ctx: AuditContext = Depends(get_audit_context),
 ):
     try:
-        return db.criar_sistema(ctx, nome=body.nome, descricao=body.descricao)
+        return db.criar_sistema(ctx, body.model_dump())
     except AcessoErro as e:
         raise erro_http(e)
 
@@ -89,6 +91,14 @@ def listar_pacotes(
     db: AcessoDBManager = Depends(get_acesso_db),
 ):
     return db.listar_pacotes()
+
+
+@router.get("/funcoes", response_model=list[FuncaoResponse])
+def listar_funcoes(
+    _: CurrentUser = Depends(gestor_or_tecnico),
+    db: AcessoDBManager = Depends(get_acesso_db),
+):
+    return db.listar_funcoes()
 
 
 @router.put("/pacotes", response_model=PacoteResponse)

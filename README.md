@@ -169,7 +169,8 @@ segredo vai para o repositório: senhas, tokens e chaves só existem no `.env` d
 | `COLABORADORES_DESLIGAMENTO_DIAS` | Janela, em dias, dos desligamentos que abrem evento automático (padrão `30`). |
 | `COLETOR_RATE_LIMIT` | Limite por IP das rotas públicas do coletor de dados da máquina (padrão `30/minute`). |
 | `COLETOR_VALIDADE_MINUTOS` | Minutos de validade do código do coletor (padrão `15`); cada código aceita um único envio. |
-| `SCHEDULER_ENABLED` | `False` desliga o agendador de tarefas (sincronização, envio agendado de termos, consulta ao RevSign). |
+| `SCHEDULER_ENABLED` | `False` desliga o agendador de tarefas (sincronização, envio agendado de termos, consulta ao RevSign, alertas). |
+| `SCHEDULER_JOBS_DESLIGADOS` | Nomes de tarefas que não devem rodar neste servidor, separados por vírgula (ex.: `visitar_sites`). Vazio = todas rodam. |
 | `TOTP_ENCRYPTION_KEY` | Chave Fernet que cifra o segredo do 2FA no banco. Gere com `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. **Vazia = 2FA desligado.** Trocar a chave invalida os autenticadores já cadastrados. Com a chave definida, todo Gestor é levado a cadastrar o 2FA no primeiro login. |
 | `LOGIN_EMAIL_DOMINIO` | Domínio dos e-mails aceitos no login (padrão `revalle.com.br`). Só entra quem tem e-mail `@` desse domínio; contas antigas confirmam o e-mail no próximo login. |
 | `REVSIGN_ENABLED` | Padrão `False`: a integração com o RevSign fica desligada, e os termos seguem o fluxo manual (baixar, assinar, anexar o PDF). Com `True`, o termo é convertido em PDF e enviado ao RevSign; se faltar CPF válido ou e-mail do colaborador, ou se a conversão ou o envio falharem, o termo cai em assinatura manual com o motivo na tela. |
@@ -179,6 +180,15 @@ segredo vai para o repositório: senhas, tokens e chaves só existem no `.env` d
 | `GO2RTC_URL` | Endereço do go2rtc no computador do CPD, alcançado pelo túnel WireGuard da VPS (em produção: `http://100.70.0.2:1984`). **Vazio = tela de câmeras desligada.** |
 | `GO2RTC_USUARIO` | Usuário da ponte das câmeras (padrão `patrimonio`). |
 | `GO2RTC_SENHA` | Senha da ponte (segredo), mostrada pelo `instalar-ponte.bat` no computador do CPD. |
+| `ZABBIX_URL` | Endereço do Zabbix que abre no navegador, sem `/api_jsonrpc.php`. **Vazio = monitoramento desligado.** |
+| `ZABBIX_TOKEN` | Token de API do Zabbix (segredo). Use um usuário só de leitura. |
+| `ZABBIX_VERIFY_TLS` | Verifica o certificado quando o endereço é `https` (padrão `true`). |
+| `SITES_PROXY` | Proxy por onde saem as visitas aos sites acompanhados. Vazio (padrão) = saída direta. Com usuário e senha no endereço, é segredo. |
+| `CHAMADOS_PORTAL_ENABLED` | `True` liga o portal em que o colaborador abre o próprio chamado (`APP_PUBLIC_URL/ajuda`). Padrão `False`. Precisa do SMTP, porque a entrada é por um código enviado ao e-mail da ficha. |
+| `PORTAL_RATE_LIMIT` | Limite por IP das rotas públicas do portal (padrão `60/minute`; a empresa inteira costuma sair pelo mesmo IP). |
+| `COPIA_HORA`, `COPIA_MANTER` | Horário da cópia de segurança diária (padrão `02:30`) e quantas ficam no servidor (padrão `7`). |
+| `COPIA_PASTA` | Pasta das cópias. Vazio = `copias` dentro da pasta de arquivos do sistema. |
+| `COPIA_S3_BUCKET`, `COPIA_S3_ENDERECO`, `COPIA_S3_REGIAO`, `COPIA_S3_CHAVE`, `COPIA_S3_SEGREDO` | Lugar fora do servidor para guardar as cópias (S3 ou compatível). O bucket precisa ser privado. Chave e segredo só no `.env` do servidor. |
 | `ALERTA_GARANTIA_DIAS` | Garantia que vence em até N dias entra nos alertas do painel (padrão `30`). |
 | `ALERTA_TERMO_PENDENTE_DIAS` | Termo sem assinatura há mais de N dias (padrão `3`). |
 | `ALERTA_DEVOLUCAO_PENDENTE_DIAS` | Devolução pendente há mais de N dias (padrão `7`). |
@@ -305,15 +315,15 @@ No próximo login o Gestor cadastra um autenticador novo.
 
 | Role | Acesso |
 |------|--------|
-| **Gestor** | Tudo o que o Técnico faz, mais: Baixa de ativos, Estorno de lançamentos, Usuários, Unidades, Auditoria, Sistemas e Pacotes por função (acessos), sincronização manual de colaboradores |
-| **Técnico** | Painel (indicadores e alertas), Estoque, Cadastrar/Editar, Periféricos, Vincular, Empréstimos, Devoluções, Termos, Histórico (e a aba Histórico do equipamento), Relatórios, Gráficos, Manutenções, Colaboradores, Locais, Etiquetas, Inventários, Linhas (com edição e relatório), Eventos de acesso |
+| **Gestor** | Tudo o que o Técnico faz, mais: Baixa de ativos, Estorno de lançamentos, Usuários, Unidades, Auditoria, Cópias de segurança, Prazos dos chamados, Sistemas e Pacotes por função (acessos), sincronização manual de colaboradores |
+| **Técnico** | Painel (indicadores e alertas), Estoque, Cadastrar/Editar, Periféricos, Vincular, Empréstimos, Devoluções, Termos, Histórico (e a aba Histórico do equipamento), Relatórios, Gráficos, Manutenções, Colaboradores, Chamados, Monitoramento, Sites, Câmeras, Locais, Etiquetas, Inventários, Linhas (com edição e relatório), Eventos de acesso |
 | **Jovem Aprendiz** | Somente leitura: indicadores do Painel, Estoque (e o detalhe do equipamento, sem a aba Histórico), Gráficos e Linhas. Na lista de colaboradores recebe o CPF mascarado (`***.456.789-**`) e sem e-mail/telefone; não abre o cadastro de colaborador |
 
 ---
 
 ## Endpoints da API
 
-Documentação interativa (Swagger): `http://localhost:8000/api/docs`
+Documentação interativa (Swagger): `http://localhost:8000/api/docs` (fechada quando `ENVIRONMENT=production`)
 
 | Grupo | Base |
 |-------|------|
@@ -328,6 +338,16 @@ Documentação interativa (Swagger): `http://localhost:8000/api/docs`
 | Constantes | `/api/constants/` |
 | Painel: indicadores | `/api/painel/resumo` (todos os papéis) |
 | Painel: alertas | `/api/painel/alertas` (Gestor e Técnico) |
+| Sites acompanhados | `/api/sites`, `/api/sites/quedas`, `/api/sites/{id}/historico` (Gestor e Técnico) |
+| Chamados | `/api/chamados` (Gestor e Técnico) |
+| Prazos dos chamados | `/api/chamados/prazos` (Gestor e Técnico; só o Gestor altera) |
+| Portal do colaborador | `/api/portal/*` (público, desligado por padrão; entrada por código no e-mail) |
+| Cópias de segurança | `/api/copias` (Gestor) |
+| Histórico do colaborador | `/api/colaboradores/{id}/historico` (Gestor e Técnico) |
+| Zabbix (rede, links, servidores, gráficos, quedas, segurança dos PCs) | `/api/zabbix/*` (Gestor e Técnico; o Zabbix é só lido) |
+| Histórico e operadora de um link de internet | `/api/zabbix/links/{id}/historico` e `/api/zabbix/links/{id}` (Gestor e Técnico) |
+| Alertas da rede, limites e e-mails avisados | `/api/alertas/*` (Gestor e Técnico; só o Gestor altera) |
+| Sistemas e acessos por função | `/api/acessos/*` |
 | Exportações Excel/PDF | `/api/exportacoes/*` (`estoque`, `historico`, `manutencoes`, `linhas`, `termos-pendentes`; `relatorio-mensal` só Gestor) |
 
 ---

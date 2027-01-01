@@ -22,6 +22,7 @@ import {
 } from '@/api/peripherals'
 import { listItemsPaginated, type Item } from '@/api/items'
 import { useAuth } from '@/contexts/AuthContext'
+import { useTrazerParaVista } from '@/hooks/useTrazerParaVista'
 import { useConstants } from '@/hooks/useConstants'
 import { usePageSize } from '@/hooks/usePageSize'
 import { getErrorMessage } from '@/lib/api-error'
@@ -97,6 +98,7 @@ export default function PeripheralsPage() {
 
   const { data: peripherals = [], isLoading, isFetching } = useQuery({
     queryKey: ['peripherals', filterTipo, filterStatus],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listPeripherals({
         status: filterStatus !== 'all' ? filterStatus : undefined,
@@ -132,6 +134,8 @@ export default function PeripheralsPage() {
     selectedPeripheralId === null
       ? null
       : (peripherals.find((p) => p.id === selectedPeripheralId) ?? selectedSnapshot)
+
+  const fichaRef = useTrazerParaVista<HTMLDivElement>(selectedPeripheralId)
 
   function handleSelectPeripheral(p: Peripheral) {
     if (selectedPeripheralId === p.id) {
@@ -239,11 +243,9 @@ export default function PeripheralsPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-7xl">
       {/* Cabeçalho */}
       <PageHeader
-        eyebrow="Inventário Relacional"
-        eyebrowDetail="Master / Detail"
         title="Periféricos e Vínculos"
         description="Gestão de periféricos — mouse, teclado, monitor, headset — com rastreabilidade relacional ao ativo principal."
         actions={
@@ -406,9 +408,9 @@ export default function PeripheralsPage() {
             </Select>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-body-sm">
-              <thead className="bg-brand-soft text-brand-soft-foreground text-caption uppercase tracking-wider">
+              <thead className="bg-surface-alt text-muted-foreground text-caption">
                 <tr>
                   <th className="py-2 px-3 font-semibold">ID</th>
                   <th className="py-2 px-3 font-semibold">Tipo</th>
@@ -487,11 +489,11 @@ export default function PeripheralsPage() {
         </div>
 
         {/* DETALHE — Painel de Relações */}
-        <div className="rounded-md border border-border bg-surface p-5 space-y-4 min-h-[400px]">
+        <div ref={fichaRef} className="rounded-md border border-border bg-surface p-5 space-y-4 lg:min-h-[400px]">
           {selectedPeripheral ? (
             <>
               <div className="border-b border-border pb-3">
-                <span className="text-caption font-semibold uppercase tracking-wider text-brand-text block">
+                <span className="text-body font-semibold text-foreground block">
                   Ficha do Periférico
                 </span>
                 <p className="text-body-lg font-semibold text-foreground mt-0.5">
@@ -529,7 +531,7 @@ export default function PeripheralsPage() {
               {/* Ações de Gestão */}
               {canManage && (
                 <div className="space-y-3 pt-3 border-t border-border">
-                  <span className="text-caption font-semibold uppercase tracking-wider text-brand-text block">
+                  <span className="text-body font-semibold text-foreground block">
                     Ações de Gestão
                   </span>
 
@@ -557,6 +559,7 @@ export default function PeripheralsPage() {
                         searchPlaceholder="Buscar ativo…"
                         search={itemSearch}
                         onSearchChange={setItemSearch}
+                        haMais={linkableQueries.some((q) => (q.data?.total ?? 0) > (q.data?.items.length ?? 0))}
                       />
                       {selectedItemId && (
                         <Button

@@ -36,7 +36,15 @@ managers em `app/db/`; as migrações partem delas.
 | 0800-0899 | Fase 8 (acessos) |
 | 0900-0999 | Login por e-mail (confirmação do e-mail corporativo) |
 | 1000-1099 | Coletor de dados da máquina |
-| 1100-1199 | Câmeras (Agente de portaria, telas salvas) |
+| 1100-1199 | Câmeras (Agente de portaria, telas salvas, nomes) |
+| 1200-1299 | Monitoramento (níveis de falha do Zabbix) |
+| 1300-1399 | Sites acompanhados, histórico de visitas e validade do certificado e do domínio |
+| 1400-1499 | Sistemas (tipo, endereço e suporte) |
+| 1500-1599 | Colaboradores: datas do RH |
+| 1600-1699 | Chamados da TI (prazo e portal do colaborador) |
+| 1700-1799 | Limites e alertas do monitoramento |
+| 1800-1899 | Links de internet (operadora, contato, endereço e fora da lista) |
+| 1900-1999 | Cópias de segurança |
 
 ## Como roda
 

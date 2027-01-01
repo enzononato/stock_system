@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
-import { cn } from '@/lib/utils'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { ChevronDown } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
-import { ChevronRight } from 'lucide-react'
-import { getVisibleNavGroups } from './navigation'
+import { cn } from '@/lib/utils'
+import { getVisibleNavGroups, localizarRota } from './navigation'
 
 interface SidebarProps {
   className?: string
@@ -11,128 +11,104 @@ interface SidebarProps {
   onNavigate?: () => void
 }
 
-// Chave de persistência do estado de colapso dos grupos — um objeto
-// `{ [título do grupo]: aberto }`. Grupo ausente do objeto salvo (primeira
-// visita, ou grupo novo adicionado depois) é tratado como aberto por padrão.
-const STORAGE_KEY = 'sidebar-groups-abertos'
+const linha =
+  'flex w-full items-center gap-3 rounded px-3 text-left text-body transition-colors duration-micro hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-[var(--lime)]'
 
-function lerGruposAbertosSalvos(): Record<string, boolean> {
-  try {
-    const salvo = localStorage.getItem(STORAGE_KEY)
-    if (salvo) return JSON.parse(salvo) as Record<string, boolean>
-  } catch {
-    // Storage indisponível (modo privado, quota etc.) — segue com tudo aberto.
-  }
-  return {}
-}
-
+/** Menu por área, com uma área aberta por vez: a da tela atual ou a que a pessoa abriu. */
 export default function Sidebar({ className, onNavigate }: SidebarProps) {
   const { user } = useAuth()
-  const visibleGroups = getVisibleNavGroups(user?.role)
-  const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>(lerGruposAbertosSalvos)
+  const { pathname } = useLocation()
+  const atual = localizarRota(pathname)
+  const areaAtual = atual?.grupo.title ?? null
+  const [aberta, setAberta] = useState<string | null>(areaAtual)
 
-  function alternarGrupo(titulo: string) {
-    setGruposAbertos((prev) => {
-      const aberto = prev[titulo] ?? true
-      const atualizado = { ...prev, [titulo]: !aberto }
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(atualizado))
-      } catch {
-        // Ignora erro de storage — o colapso ainda funciona nesta sessão.
-      }
-      return atualizado
-    })
-  }
+  // Mudou de área: o menu acompanha.
+  useEffect(() => setAberta(areaAtual), [areaAtual])
 
   return (
-    <aside className={cn('flex flex-col w-64 h-full bg-sidebar border-r border-sidebar-border select-none shrink-0', className)}>
-      {/* Bloco de marca igual ao da origin/FT_STC: o logo é a palavra
-          "revalle" branca com fundo transparente — `brightness-0` a deixa
-          preta no tema claro e `dark:brightness-100` devolve o branco no
-          escuro. Só o ponto de status troca o verde cru dela pelo token
-          `--status-available` (mesmo usado pelo StatusBadge). */}
+    <aside
+      className={cn('flex h-full w-60 shrink-0 select-none flex-col bg-sidebar text-sidebar-muted', className)}
+    >
       <Link
         to="/"
         onClick={onNavigate}
-        className="flex flex-col items-start justify-center py-5 px-4 border-b border-border shrink-0 gap-2.5 transition-colors hover:bg-surface-alt group"
-        title="Início - Revalle Controle de Patrimônio"
+        title="Início"
+        className="flex shrink-0 flex-col gap-1 px-6 pb-5 pt-6 focus-visible:outline-[var(--lime)]"
       >
-        <div className="w-full flex items-center justify-start overflow-hidden">
-          <img
-            src="/logo-revalle.png"
-            alt="Revalle"
-            className="h-14 w-auto max-w-[205px] object-contain filter brightness-0 dark:brightness-100 drop-shadow-md transition-transform duration-200 group-hover:scale-[1.02]"
-          />
-        </div>
-        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-brand-soft">
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-available)] motion-safe:animate-pulse" />
-          <span className="text-[10px] font-semibold text-brand-soft-foreground tracking-widest uppercase font-mono">
-            Controle de Patrimônio
-          </span>
-        </div>
+        <img src="/logo-revalle.png" alt="Revalle" className="h-9 w-auto self-start object-contain" />
+        <span className="text-body-sm">Gestão de TI</span>
       </Link>
 
-      {/* Navigation Groups — colapsáveis, com o estado persistido em
-          localStorage (T7). A LISTA em si vem inteira de `navigation.ts`
-          (`getVisibleNavGroups`): nunca duplicar os destinos aqui, senão a
-          paleta de comandos (Ctrl+K), que consome a mesma fonte, ficaria
-          divergente da Sidebar. */}
-      <nav className="flex-1 overflow-y-auto py-4 px-2.5 space-y-4">
-        {visibleGroups.map((group) => {
-          const aberto = gruposAbertos[group.title] ?? true
+      <nav aria-label="Principal" className="flex-1 space-y-1 overflow-y-auto px-3 pb-6">
+        {getVisibleNavGroups(user?.role).map((grupo) => {
+          const naArea = grupo.title === areaAtual
+          const Icone = grupo.icon
+          // Área de uma tela só é a própria tela: não há o que abrir.
+          if (grupo.items.length === 1 && grupo.items[0].label === grupo.title) {
+            return (
+              <Link
+                key={grupo.title}
+                to={grupo.items[0].to}
+                onClick={onNavigate}
+                aria-current={naArea ? 'page' : undefined}
+                className={cn(linha, 'relative h-10 font-medium', naArea && 'bg-sidebar-accent text-sidebar-foreground')}
+              >
+                {naArea && <MarcaAtual />}
+                <Icone size={18} aria-hidden="true" />
+                {grupo.title}
+              </Link>
+            )
+          }
+          const expandida = aberta === grupo.title
           return (
-            <div key={group.title} className="space-y-1">
+            <div key={grupo.title}>
               <button
                 type="button"
-                onClick={() => alternarGrupo(group.title)}
-                className="flex w-full items-center justify-between px-2.5 py-1 text-caption text-brand-text hover:text-foreground transition-colors cursor-pointer group/hdr"
-                aria-expanded={aberto}
+                aria-expanded={expandida}
+                onClick={() => setAberta(expandida ? null : grupo.title)}
+                className={cn(linha, 'h-10 font-medium', naArea && 'text-sidebar-foreground')}
               >
-                <span className="font-semibold tracking-wider">{group.title}</span>
-                <ChevronRight
-                  className={cn(
-                    'size-3.5 text-brand-text transition-transform duration-micro group-hover/hdr:text-foreground',
-                    aberto && 'rotate-90'
-                  )}
+                <Icone size={18} aria-hidden="true" />
+                <span className="flex-1 truncate">{grupo.title}</span>
+                <ChevronDown
+                  size={14}
                   aria-hidden="true"
+                  className={cn('transition-transform duration-micro', !expandida && '-rotate-90')}
                 />
               </button>
-
-              {aberto && (
-                <div className="space-y-0.5">
-                  {group.items.map((item) => (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      // `end` nos itens cujo caminho é prefixo de outro item (/ e /register), para não ficarem ativos juntos.
-                      end={item.to === '/' || item.to === '/register'}
-                      onClick={onNavigate}
-                      className={({ isActive }) =>
-                        cn(
-                          // `group`: permite que os ícones animados (ver
-                          // animated-sidebar-icons.css) disparem a animação a
-                          // partir do hover/focus do item inteiro, não só do SVG.
-                          'group flex items-center gap-2.5 px-2.5 py-1.5 rounded text-body-sm transition-colors duration-micro',
-                          isActive
-                            ? 'bg-lime text-lime-foreground font-semibold'
-                            : 'text-muted-foreground hover:text-foreground hover:bg-surface-alt'
-                        )
-                      }
-                    >
-                      <span aria-hidden="true" className="inline-flex shrink-0">
-                        <item.icon size={18} />
-                      </span>
-                      <span className="truncate">{item.label}</span>
-                    </NavLink>
-                  ))}
-                </div>
+              {expandida && (
+                <ul className="mb-2 space-y-0.5">
+                  {grupo.items.map((item) => {
+                    const ativo = atual?.item.to === item.to
+                    return (
+                      <li key={item.to}>
+                        <Link
+                          to={item.to}
+                          onClick={onNavigate}
+                          aria-current={ativo ? 'page' : undefined}
+                          className={cn(
+                            linha,
+                            'relative h-8 pl-[42px]',
+                            ativo && 'bg-sidebar-accent font-medium text-sidebar-foreground'
+                          )}
+                        >
+                          {ativo && <MarcaAtual />}
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
               )}
             </div>
           )
         })}
       </nav>
-      {/* Sem bloco de usuário no rodapé: o perfil (nome e papel) aparece só
-          no TopBar, para não repetir a mesma informação em dois lugares. */}
     </aside>
   )
+}
+
+/** O verde-limão da marca aparece só aqui: "você está nesta tela". */
+function MarcaAtual() {
+  return <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-1 rounded-full bg-lime" />
 }

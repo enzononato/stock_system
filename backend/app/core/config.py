@@ -97,6 +97,21 @@ class Settings(BaseSettings):
 
     # Agendador de tarefas em segundo plano (sincronização, alertas)
     SCHEDULER_ENABLED: bool = True
+    # Nomes de jobs que não devem rodar neste servidor, separados por vírgula
+    SCHEDULER_JOBS_DESLIGADOS: str = ""
+
+    # Cópia de segurança diária do banco e dos arquivos (horário de Brasília)
+    COPIA_HORA: str = "02:30"
+    # Quantas cópias ficam guardadas no servidor; as mais antigas são apagadas
+    COPIA_MANTER: int = 7
+    # Pasta das cópias. Vazio = "copias" dentro da pasta de arquivos do sistema
+    COPIA_PASTA: str = ""
+    # Lugar fora do servidor (S3 ou compatível). Sem o nome do bucket, a cópia fica só aqui
+    COPIA_S3_BUCKET: str = ""
+    COPIA_S3_ENDERECO: str = ""
+    COPIA_S3_REGIAO: str = "us-east-1"
+    COPIA_S3_CHAVE: str = ""
+    COPIA_S3_SEGREDO: str = ""
 
     # Chave para cifrar o segredo TOTP (2FA) no banco
     TOTP_ENCRYPTION_KEY: str = ""
@@ -115,6 +130,22 @@ class Settings(BaseSettings):
     GO2RTC_URL: str = ""
     GO2RTC_USUARIO: str = "patrimonio"
     GO2RTC_SENHA: str = ""
+
+    # Proxy por onde saem as visitas aos sites acompanhados. Vazio = saída direta.
+    # Com usuário e senha (http://usuario:senha@proxy:3128), é segredo.
+    SITES_PROXY: str = ""
+
+    # Portal do colaborador (/ajuda): a pessoa abre o próprio chamado com um código enviado ao
+    # e-mail da ficha. Precisa do SMTP. O limite vale por IP, e a empresa inteira sai por poucos.
+    CHAMADOS_PORTAL_ENABLED: bool = False
+    PORTAL_RATE_LIMIT: str = "60/minute"
+
+    # Zabbix (somente leitura): endereço que abre no navegador e token de API.
+    # Vazio = monitoramento desligado (a API responde 503 com uma mensagem clara).
+    ZABBIX_URL: str = ""
+    ZABBIX_TOKEN: str = ""
+    # Verifica o certificado quando o endereço é https
+    ZABBIX_VERIFY_TLS: bool = True
 
     # Limiares dos alertas do painel, em dias
     ALERTA_GARANTIA_DIAS: int = 30

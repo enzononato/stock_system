@@ -34,9 +34,11 @@ import socket
 import time
 from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
+import bcrypt
 import pymysql
 import pymysql.cursors
 import pytest
@@ -102,10 +104,14 @@ def pytest_configure(config):
     já enxergue o banco de teste. A verificação final de que isso funcionou está
     em `_assegurar_app_apontando_para_teste`.
     """
+    # O mesmo bcrypt, com o custo mínimo: no custo de produção cada senha leva meio segundo.
+    bcrypt.gensalt = partial(bcrypt.gensalt, 4)
+
     # Nunca enviar e-mail de verdade nem iniciar o agendador durante os testes,
     # mesmo que o backend/.env do desenvolvedor diga o contrário.
     os.environ["MAIL_BACKEND"] = "memory"
     os.environ["SCHEDULER_ENABLED"] = "false"
+    os.environ["SCHEDULER_JOBS_DESLIGADOS"] = ""
     os.environ["TOTP_ENCRYPTION_KEY"] = ""
     # A suíte usa a base fictícia de RH (Postgres); nunca as APIs reais do Tangerino/Sólides,
     # mesmo com tokens no backend/.env. Testes do modo api ligam a fonte com monkeypatch.
@@ -115,6 +121,10 @@ def pytest_configure(config):
     # Mesmo que um teste ligue o token sem trocar a leitura, nada sai para os hosts reais.
     os.environ["TANGERINO_EMPLOYER_BASE"] = "http://tangerino.invalid"
     os.environ["SOLIDES_BASE"] = "http://solides.invalid"
+    # Nem o Zabbix nem a ponte das câmeras: os testes trocam o endereço e o transporte.
+    os.environ["ZABBIX_URL"] = ""
+    os.environ["ZABBIX_TOKEN"] = ""
+    os.environ["GO2RTC_URL"] = ""
 
     host = (os.environ.get("TEST_DB_HOST") or "").strip()
     name = (os.environ.get("TEST_DB_NAME") or "").strip()
@@ -133,6 +143,7 @@ def pytest_configure(config):
     os.environ["DB_CHARSET"] = "utf8mb4"
     os.environ["LOGIN_RATE_LIMIT"] = "10000/minute"
     os.environ["COLETOR_RATE_LIMIT"] = "10000/minute"
+    os.environ["PORTAL_RATE_LIMIT"] = "10000/minute"
 
 
 def _assegurar_app_apontando_para_teste(cfg: "_TestDBConfig") -> None:
@@ -213,6 +224,7 @@ def _ambiente_de_teste(tmp_path_factory):
     # este valor no escopo dele.
     os.environ["LOGIN_RATE_LIMIT"] = "10000/minute"
     os.environ["COLETOR_RATE_LIMIT"] = "10000/minute"
+    os.environ["PORTAL_RATE_LIMIT"] = "10000/minute"
     os.environ["STORAGE_BACKEND"] = "local"
     os.environ["LOCAL_STORAGE_PATH"] = str(tmp_path_factory.mktemp("storage"))
 
@@ -337,6 +349,21 @@ def _test_schema(_ambiente_de_teste):
     return cfg
 
 
+def _tabelas_usadas(cur, tabelas: list[str]) -> list[str]:
+    """As que têm linha ou contador de id fora do 1. Zerar só estas deixa o banco igual a zerar
+    todas, e cada TRUNCATE custa dezenas de milissegundos."""
+    # Sem isto o MySQL devolve o AUTO_INCREMENT guardado de até 24 horas atrás.
+    cur.execute("SET SESSION information_schema_stats_expiry = 0")
+    cur.execute(
+        "SELECT table_name AS nome FROM information_schema.tables "
+        "WHERE table_schema = DATABASE() AND auto_increment > 1"
+    )
+    usadas = {linha["nome"] for linha in cur.fetchall()}
+    cur.execute(" UNION ALL ".join(f"(SELECT '{tabela}' AS nome FROM `{tabela}` LIMIT 1)" for tabela in tabelas))
+    usadas |= {linha["nome"] for linha in cur.fetchall()}
+    return [tabela for tabela in tabelas if tabela in usadas]
+
+
 @pytest.fixture
 def limpar_banco(_test_schema):
     """Trunca todas as tabelas antes de cada teste, para isolamento total entre testes.
@@ -361,7 +388,7 @@ def limpar_banco(_test_schema):
             )
             tabelas = [linha["nome"] for linha in cur.fetchall()]
             cur.execute("SET FOREIGN_KEY_CHECKS=0")
-            for tabela in tabelas:
+            for tabela in _tabelas_usadas(cur, tabelas):
                 cur.execute(f"TRUNCATE TABLE `{tabela}`")
             cur.execute("SET FOREIGN_KEY_CHECKS=1")
         conn.commit()

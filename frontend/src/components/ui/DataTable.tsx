@@ -58,18 +58,16 @@ export function DataTable<TData>({
   // Página atual da paginação client-side (só usada quando `pagination` não é passada).
   const [clientPage, setClientPage] = useState(0)
 
-  // Se `data` mudar de tamanho por fora (item criado/removido, recarregado
-  // etc.), a página em que o usuário está pode deixar de existir — por
-  // exemplo, a lista encolhe de 5 para 2 páginas enquanto ele está na página
-  // 5, e a tabela renderizaria vazia sem nenhuma pista do motivo. Volta à
-  // primeira página sempre que o tamanho do array mudar.
+  // Se `data` mudar de tamanho por fora (item removido, lista relida), a página em
+  // que a pessoa está pode deixar de existir: vai para a última que existe. Quem está
+  // numa página válida continua nela (o monitoramento relê os dados a cada minuto).
   const previousDataLength = useRef(data.length)
   useEffect(() => {
     if (previousDataLength.current !== data.length) {
       previousDataLength.current = data.length
-      setClientPage(0)
+      setClientPage((p) => Math.min(p, Math.max(0, Math.ceil(data.length / clientPageSize) - 1)))
     }
-  }, [data.length])
+  }, [data.length, clientPageSize])
 
   const table = useReactTable({
     data,
@@ -149,7 +147,7 @@ export function DataTable<TData>({
       <div className="surface-panel overflow-hidden">
         {/* overflow-x-auto fica só ao redor de <table> — preserva a correção
             anterior de tabela larga rolar sem arrastar busca/paginação para fora da tela. */}
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-surface-alt border-b border-border">
               {table.getHeaderGroups().map((headerGroup) => (
@@ -220,7 +218,7 @@ export function DataTable<TData>({
 
         {/* Pagination Footer — dentro do painel da tabela, com padding próprio já que o painel não tem mais p-5. */}
         {pagination ? (
-          <div className="flex items-center justify-between gap-4 px-4 py-3 border-t border-border">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 border-t border-border">
             <p className="text-caption text-muted-foreground whitespace-nowrap">
               {pagination.total === 0 ? (
                 <>
@@ -261,7 +259,7 @@ export function DataTable<TData>({
           // Paginação client-side — o contador aparece sempre; os botões de
           // navegação só quando há mais de uma página, para não poluir listas
           // curtas que já cabem inteiras na tela.
-          <div className="flex items-center justify-between gap-4 px-4 py-3 border-t border-border">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 border-t border-border">
             <p className="text-caption text-muted-foreground whitespace-nowrap">
               <span className="num">{allRows.length}</span> de{' '}
               <span className="num">{data.length}</span> registros

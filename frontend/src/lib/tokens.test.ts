@@ -96,30 +96,30 @@ function listarArquivosFonte(dir: string): string[] {
 }
 
 describe('tokens de design', () => {
-  it('define a paleta de base neutra com azul da marca no modo claro', () => {
-    expect(css).toContain('--canvas: #F5F7FB')
+  it('define a paleta de base a partir do azul da marca no modo claro', () => {
+    expect(css).toContain('--canvas: #F2F5FB')
     expect(css).toContain('--surface: #FFFFFF')
-    expect(css).toContain('--surface-alt: #F0F0ED')
-    expect(css).toContain('--border: #D9D9D4')
-    expect(css).toContain('--border-strong: #BDBDB7')
-    expect(css).toContain('--text-primary: #111111')
+    expect(css).toContain('--surface-alt: #E8EDF7')
+    expect(css).toContain('--border: #D3DAE8')
+    expect(css).toContain('--border-strong: #8794AE')
+    expect(css).toContain('--text-primary: #0E1730')
     expect(css).toContain('--primary: #0131CD')
     expect(css).toContain('--lime: #B9FC01')
   })
 
   it('define a paleta do modo escuro', () => {
-    expect(css).toContain('--canvas: #050505')
-    expect(css).toContain('--surface: #0C0C0C')
-    expect(css).toContain('--text-primary: #F2F2F0')
+    expect(css).toContain('--canvas: #0D1322')
+    expect(css).toContain('--surface: #161F34')
+    expect(css).toContain('--text-primary: #EEF2FB')
     expect(css).toContain('--ring: #B9FC01')
-    expect(css).toContain('--brand-text: #7D97FF')
+    expect(css).toContain('--brand-text: #93ABFF')
   })
 
-  it('define os raios editoriais (2/4/6/8px)', () => {
-    expect(css).toContain('--radius-sm: 2px')
-    expect(css).toContain('--radius: 4px')
-    expect(css).toContain('--radius-md: 6px')
-    expect(css).toContain('--radius-lg: 8px')
+  it('define os raios (4/6/10/14px)', () => {
+    expect(css).toContain('--radius-sm: 4px')
+    expect(css).toContain('--radius: 6px')
+    expect(css).toContain('--radius-md: 10px')
+    expect(css).toContain('--radius-lg: 14px')
   })
 
   it('mantém os tokens de status (cor funcional) além da marca azul e do destaque lime', () => {

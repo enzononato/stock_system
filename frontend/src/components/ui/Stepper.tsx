@@ -51,7 +51,7 @@ export function Stepper({ steps, currentStep, onStepClick, className }: StepperP
                   <div className="hidden sm:flex flex-col min-w-0">
                     <span
                       className={cn(
-                        'text-caption font-semibold uppercase tracking-wider',
+                        'text-caption font-semibold',
                         isCurrent && 'text-foreground',
                         isCompleted && 'text-foreground',
                         !isCompleted && !isCurrent && 'text-muted-foreground'
@@ -60,7 +60,7 @@ export function Stepper({ steps, currentStep, onStepClick, className }: StepperP
                       {step.label}
                     </span>
                     {step.description && (
-                      <span className="text-[11px] text-muted-foreground truncate">
+                      <span className="text-xs text-muted-foreground truncate">
                         {step.description}
                       </span>
                     )}

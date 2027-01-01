@@ -50,6 +50,11 @@ describe('ChartsPage', () => {
     expect(await screen.findByRole('option', { name: 'REVALLE JUAZEIRO' })).toBeInTheDocument()
   })
 
+  it('o campo do ano tem nome para o leitor de tela', () => {
+    renderPage()
+    expect(screen.getByLabelText('Ano')).toHaveAttribute('maxlength', '4')
+  })
+
   it('indicadores em caixas azuis', async () => {
     renderPage()
     const rotulo = await screen.findByText('Empréstimos no mês')

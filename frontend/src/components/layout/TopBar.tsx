@@ -1,9 +1,17 @@
 import { useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
-import { useNavigate } from 'react-router-dom'
-import { LogOut, Menu, Moon, Search, Sun } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { LogOut, Menu, Moon, Plus, Search, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { SinoAlertas } from '@/features/alertas/SinoAlertas'
 import { useTheme } from '@/lib/theme'
+import { getVisibleAcoes, localizarRota } from './navigation'
 
 interface TopBarProps {
   /** Abre a gaveta de navegação mobile (abaixo do breakpoint `lg`). */
@@ -12,16 +20,15 @@ interface TopBarProps {
   onOpenCommandPalette: () => void
 }
 
-/**
- * Cabeçalho igual ao da origin/FT_STC: sem campo de busca nem breadcrumbs,
- * só o perfil (nome e papel), a troca de tema e o botão de sair, alinhados à
- * direita. É o ÚNICO lugar que mostra o perfil — a Sidebar não repete.
- */
+/** Onde a pessoa está, a busca, o que ela pode criar e a conta dela. */
 export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBarProps) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const { theme, toggle } = useTheme()
   const [saindo, setSaindo] = useState(false)
+  const lugar = localizarRota(pathname)
+  const acoes = getVisibleAcoes(user?.role)
 
   async function handleLogout() {
     if (saindo) return
@@ -35,37 +42,73 @@ export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBar
   }
 
   return (
-    <header className="h-14 bg-surface border-b border-border px-4 sm:px-6 flex items-center justify-between lg:justify-end gap-3 shrink-0 z-30">
-      {/* Abre a gaveta de navegação — só existe abaixo de lg, onde a sidebar fixa some */}
+    <header className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-4 sm:gap-3 sm:px-6 lg:px-8">
+      {/* Abre a gaveta de navegação — só existe abaixo de lg, onde o menu fixo some */}
       <Button
         variant="ghost"
         size="icon"
         onClick={onOpenMobileNav}
         aria-label="Abrir menu de navegação"
-        className="lg:hidden text-muted-foreground hover:text-foreground shrink-0"
+        className="shrink-0 text-muted-foreground hover:text-foreground lg:hidden"
       >
         <Menu size={18} />
       </Button>
 
-      {user && (
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="truncate max-w-[40vw] text-body-sm text-foreground">{user.email ?? user.username}</span>
-            <span className="hidden sm:inline text-[11px] text-muted-foreground font-mono uppercase">
-              {user.role}
-            </span>
-          </div>
+      {lugar && (
+        <nav aria-label="Você está em" className="min-w-0 text-body text-muted-foreground">
+          <ol className="flex items-center gap-2">
+            {lugar.grupo.title !== lugar.item.label && (
+              <li className="hidden shrink-0 items-center gap-2 sm:flex">
+                {lugar.grupo.title}
+                <span aria-hidden="true">/</span>
+              </li>
+            )}
+            <li className="truncate font-medium text-foreground">
+              {pathname === lugar.item.to ? (
+                lugar.item.label
+              ) : (
+                <Link to={lugar.item.to} className="hover:underline">
+                  {lugar.item.label}
+                </Link>
+              )}
+            </li>
+          </ol>
+        </nav>
+      )}
 
-          <Button
-            variant="ghost"
-            size="icon"
+      {user && (
+        <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+          <button
+            type="button"
             onClick={onOpenCommandPalette}
             aria-label="Buscar tela (Ctrl+K)"
-            title="Buscar tela (Ctrl+K)"
-            className="text-muted-foreground hover:text-foreground"
+            className="flex h-9 items-center gap-2 rounded px-2.5 text-body-sm text-muted-foreground transition-colors hover:text-foreground md:w-56 md:border md:border-input md:bg-canvas"
           >
-            <Search size={16} />
-          </Button>
+            <Search size={16} aria-hidden="true" />
+            <span className="hidden flex-1 text-left md:inline">Buscar tela ou ação</span>
+            <kbd className="hidden text-xs md:inline">Ctrl K</kbd>
+          </button>
+
+          {acoes.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="default" aria-label="Novo" className="px-2.5 sm:px-4">
+                  <Plus aria-hidden="true" />
+                  <span className="hidden sm:inline">Novo</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {acoes.map((a) => (
+                  <DropdownMenuItem key={a.to} onSelect={() => navigate(a.to)}>
+                    <a.icon aria-hidden="true" />
+                    {a.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          <SinoAlertas />
 
           <Button
             variant="ghost"
@@ -77,6 +120,17 @@ export default function TopBar({ onOpenMobileNav, onOpenCommandPalette }: TopBar
           >
             {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </Button>
+
+          <Link
+            to="/perfil"
+            title="Meu perfil"
+            className="hidden min-w-0 flex-col rounded px-2 py-1 leading-tight hover:bg-surface-alt sm:flex"
+          >
+            <span className="max-w-44 truncate text-body-sm font-medium text-foreground">
+              {user.email ?? user.username}
+            </span>
+            <span className="text-xs text-muted-foreground">{user.role}</span>
+          </Link>
 
           <Button
             variant="ghost"

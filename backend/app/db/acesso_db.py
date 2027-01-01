@@ -78,11 +78,18 @@ def mapear_deadlock(funcao):
     return interna
 
 
+CAMPOS_SISTEMA = ("nome", "descricao", "tipo", "endereco", "suporte", "ativo")
+_COLUNAS_SISTEMA = ", ".join(f"s.{c}" for c in ("id", *CAMPOS_SISTEMA))
+
+
 def _sistema(linha: dict) -> dict:
     return {
         "id": linha["id"],
         "nome": linha["nome"],
         "descricao": linha["descricao"],
+        "tipo": linha["tipo"],
+        "endereco": linha["endereco"],
+        "suporte": linha["suporte"],
         "ativo": bool(linha["ativo"]),
     }
 
@@ -97,15 +104,22 @@ class AcessoDBManager:
     # ── Sistemas ────────────────────────────────────────────────────────────
 
     def listar_sistemas(self, *, include_inactive: bool = False) -> list[dict]:
-        sql = "SELECT id, nome, descricao, ativo FROM sistemas"
+        """Catálogo com o uso de cada sistema (acessos ativos e funções que o recebem)."""
+        sql = (
+            f"SELECT {_COLUNAS_SISTEMA}, "
+            "(SELECT COUNT(DISTINCT a.colaborador_id) FROM colaborador_acessos a "
+            " WHERE a.sistema_id = s.id AND a.status = 'ativo') AS pessoas, "
+            "(SELECT COUNT(*) FROM pacotes_funcao p WHERE p.sistema_id = s.id) AS funcoes "
+            "FROM sistemas s"
+        )
         if not include_inactive:
-            sql += " WHERE ativo = 1"
+            sql += " WHERE s.ativo = 1"
         with get_cursor(commit=False) as cur:
-            cur.execute(sql + " ORDER BY nome")
-            return [_sistema(l) for l in cur.fetchall()]
+            cur.execute(sql + " ORDER BY s.nome")
+            return [{**_sistema(l), "pessoas": l["pessoas"], "funcoes": l["funcoes"]} for l in cur.fetchall()]
 
     def obter_sistema(self, sistema_id: int, cur=None, *, travar: bool = False) -> Optional[dict]:
-        sql = "SELECT id, nome, descricao, ativo FROM sistemas WHERE id = %s"
+        sql = f"SELECT {_COLUNAS_SISTEMA} FROM sistemas s WHERE s.id = %s"
         if travar:
             sql += " FOR UPDATE"
         with cursor_ou_novo(cur, commit=False) as c:
@@ -121,14 +135,15 @@ class AcessoDBManager:
         return cur.fetchone() is not None
 
     @mapear_deadlock
-    def criar_sistema(self, ctx: AuditContext, *, nome: str, descricao: Optional[str]) -> dict:
+    def criar_sistema(self, ctx: AuditContext, dados: dict) -> dict:
         with get_cursor() as cur:
-            if self._nome_em_uso(cur, nome):
+            if self._nome_em_uso(cur, dados["nome"]):
                 raise Conflito("Já existe um sistema com esse nome.")
             try:
                 cur.execute(
-                    "INSERT INTO sistemas (nome, descricao, ativo) VALUES (%s, %s, 1)",
-                    (nome, descricao),
+                    "INSERT INTO sistemas (nome, descricao, tipo, endereco, suporte, ativo) "
+                    "VALUES (%(nome)s, %(descricao)s, %(tipo)s, %(endereco)s, %(suporte)s, 1)",
+                    dados,
                 )
             except pymysql.err.IntegrityError as e:
                 if e.args and e.args[0] == 1062:
@@ -144,7 +159,7 @@ class AcessoDBManager:
             antes = self.obter_sistema(sistema_id, cur, travar=True)
             if antes is None:
                 raise NaoEncontrado("Sistema não encontrado.")
-            dados = {k: v for k, v in dados.items() if k in ("nome", "descricao", "ativo")}
+            dados = {k: v for k, v in dados.items() if k in CAMPOS_SISTEMA}
             if "nome" in dados and self._nome_em_uso(cur, dados["nome"], sistema_id):
                 raise Conflito("Já existe um sistema com esse nome.")
             if dados:
@@ -172,7 +187,7 @@ class AcessoDBManager:
 
     def _linhas_de_pacotes(self, cur) -> list[dict]:
         cur.execute(
-            "SELECT p.id AS pacote_id, p.cargo, s.id, s.nome, s.descricao, s.ativo "
+            f"SELECT p.id AS pacote_id, p.cargo, {_COLUNAS_SISTEMA} "
             "FROM pacotes_funcao p JOIN sistemas s ON s.id = p.sistema_id "
             "ORDER BY p.cargo, s.nome"
         )
@@ -190,6 +205,37 @@ class AcessoDBManager:
         for grupo in grupos.values():
             grupo["sistemas"].sort(key=lambda s: s["nome"].casefold())
         return sorted(grupos.values(), key=lambda g: chave_cargo(g["cargo"]))
+
+    def listar_funcoes(self) -> list[dict]:
+        """Cada função com pessoas ativas ou pacote: quantas são e a quem falta algum sistema do pacote."""
+        with get_cursor(commit=False) as cur:
+            linhas = self._linhas_de_pacotes(cur)
+            cur.execute(
+                "SELECT id, nome, cargo FROM colaboradores "
+                "WHERE situacao = 'ativo' AND cargo IS NOT NULL AND cargo <> '' ORDER BY nome"
+            )
+            pessoas = cur.fetchall()
+            cur.execute("SELECT colaborador_id, sistema_id FROM colaborador_acessos WHERE status = 'ativo'")
+            tem = {(l["colaborador_id"], l["sistema_id"]) for l in cur.fetchall()}
+        funcoes: dict[str, dict] = {}
+        pacotes: dict[str, dict[int, str]] = {}
+        for l in linhas:
+            chave = chave_cargo(l["cargo"])
+            funcoes.setdefault(chave, {"cargo": normalizar_cargo(l["cargo"]), "pessoas": 0, "sem_acesso": []})
+            if l["ativo"]:
+                pacotes.setdefault(chave, {})[l["id"]] = l["nome"]
+        for p in pessoas:
+            chave = chave_cargo(p["cargo"])
+            funcao = funcoes.setdefault(
+                chave, {"cargo": normalizar_cargo(p["cargo"]), "pessoas": 0, "sem_acesso": []}
+            )
+            funcao["pessoas"] += 1
+            faltam = [nome for sid, nome in pacotes.get(chave, {}).items() if (p["id"], sid) not in tem]
+            if faltam:
+                funcao["sem_acesso"].append({
+                    "colaborador_id": p["id"], "nome": p["nome"], "faltam": sorted(faltam, key=str.casefold),
+                })
+        return [funcoes[c] for c in sorted(funcoes)]
 
     def sistemas_do_pacote(
         self, cargo: str, *, somente_ativos: bool = True, cur=None
@@ -242,7 +288,7 @@ class AcessoDBManager:
 
     def _linhas_de_pacotes_travadas(self, cur) -> list[dict]:
         cur.execute(
-            "SELECT p.id AS pacote_id, p.cargo, s.id, s.nome, s.descricao, s.ativo "
+            f"SELECT p.id AS pacote_id, p.cargo, {_COLUNAS_SISTEMA} "
             "FROM pacotes_funcao p JOIN sistemas s ON s.id = p.sistema_id "
             "ORDER BY p.cargo, s.nome FOR UPDATE"
         )

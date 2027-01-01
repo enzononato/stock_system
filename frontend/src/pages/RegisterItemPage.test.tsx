@@ -335,7 +335,8 @@ describe('RegisterItemPage — edição', () => {
     server.use(http.get('/api/items/9', () => HttpResponse.json(itemExistente)))
     renderPage('/edit/9')
 
-    expect(await screen.findByLabelText('Valor de compra (R$)')).toHaveValue('4.599,90')
+    // O campo aparece um instante antes de receber os dados do equipamento.
+    await waitFor(() => expect(screen.getByLabelText('Valor de compra (R$)')).toHaveValue('4.599,90'))
     expect(screen.getByLabelText('Data da compra')).toHaveValue('10/01/2026')
     expect(screen.getByLabelText('Fim da garantia')).toHaveValue('10/01/2027')
   })
@@ -370,6 +371,21 @@ describe('RegisterItemPage — edição', () => {
     expect(
       await screen.findByText('Equipamento transferido de Revalle Juazeiro para Revalle Petrolina.')
     ).toBeInTheDocument()
+  })
+
+  it('o formulário só aparece já preenchido', async () => {
+    mockBase()
+    server.use(http.get('/api/items/9', () => HttpResponse.json(itemExistente)))
+    const aoSurgir: string[] = []
+    const vigia = new MutationObserver(() => {
+      const campo = screen.queryByLabelText<HTMLInputElement>('Valor de compra (R$)')
+      if (campo) aoSurgir.push(campo.value)
+    })
+    vigia.observe(document.body, { childList: true, subtree: true })
+    renderPage('/edit/9')
+    await screen.findByLabelText('Valor de compra (R$)')
+    vigia.disconnect()
+    expect(aoSurgir[0]).not.toBe('')
   })
 
   it('envia null ao limpar o valor de compra', async () => {
@@ -589,6 +605,35 @@ describe('RegisterItemPage — dados do coletor', () => {
     expect(screen.getByTestId('rota')).toHaveTextContent('/coletor/concluido?id=42&saiu=0')
   })
 
+  it('achado pelo Zabbix: vem com a unidade e o Host, e salvar não sai da conta', async () => {
+    mockBase()
+    let corpo: Record<string, unknown> = {}
+    let logouts = 0
+    server.use(
+      http.post('/api/items', async ({ request }) => {
+        corpo = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({ detail: 'ok', id: 45 })
+      }),
+      http.post('/api/auth/logout', () => {
+        logouts += 1
+        return HttpResponse.json({ detail: 'ok' })
+      })
+    )
+    const user = userEvent.setup()
+    renderPage({ pathname: '/register', state: { origem: 'zabbix', local: 'PETROLINA', campos: { host: 'PL-0042' }, tipoSugerido: null } })
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Revenda/ })).toHaveTextContent('REVALLE PETROLINA'))
+    expect(screen.getByText('Dados lidos da rede pelo Zabbix. Confira e complete antes de salvar.')).toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: /Tipo/ }))
+    await user.click(await screen.findByRole('option', { name: 'Notebook' }))
+    expect(await screen.findByLabelText('Host')).toHaveAccessibleDescription('do Zabbix')
+    await user.type(screen.getByLabelText(/Marca/), 'Dell')
+    await user.type(screen.getByLabelText(/Modelo/), 'Latitude')
+    await user.click(screen.getByRole('button', { name: /Cadastrar Equipamento/ }))
+    expect(await screen.findByText('Estoque')).toBeInTheDocument()
+    expect(corpo).toMatchObject({ tipo: 'Notebook', host: 'PL-0042', revenda: 'Revalle Petrolina' })
+    expect(logouts).toBe(0)
+  })
+
   it('fora do coletor não sai da conta', async () => {
     mockBase()
     let logouts = 0
@@ -684,7 +729,7 @@ describe('RegisterItemPage — dados do coletor', () => {
     server.use(
       http.post('/api/items', () => HttpResponse.json({ detail: 'ok', id: 42 })),
       http.post('/api/auth/logout', async () => {
-        await delay(150)
+        await delay(600)
         return HttpResponse.json({ detail: 'ok' })
       })
     )

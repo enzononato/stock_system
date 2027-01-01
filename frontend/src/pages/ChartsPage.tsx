@@ -291,6 +291,10 @@ export default function ChartsPage() {
   const totalDevolucoes = loansChartData.reduce((acc, d) => acc + d.Devoluções, 0)
   const totalCadastros = regChartData.reduce((acc, d) => acc + d.Cadastros, 0)
 
+  // Enquanto não carrega, traço: zero pareceria um mês sem movimento.
+  const carregouEmprestimos = filtrado ? monthlyQuery.isSuccess : loansQuery.isSuccess
+  const carregouCadastros = filtrado ? monthlyQuery.isSuccess : regQuery.isSuccess
+
   const periodoLegenda = `${MONTHS[params.month - 1] ?? 'Mês'} / ${params.year}${
     filtrado ? ` · ${upper(params.unidade)}` : ''
   }`
@@ -309,7 +313,6 @@ export default function ChartsPage() {
   return (
     <div className="page-container-dense space-y-6">
       <PageHeader
-        eyebrow="Inteligência de Operações · Análise Comparativa"
         title="Indicadores Operacionais"
         description="Movimentação patrimonial comparativa por período, filial e tipo de operação."
       />
@@ -317,13 +320,14 @@ export default function ChartsPage() {
       {/* Barra de filtro */}
       <div className="rounded-md border border-border bg-surface p-5">
         <div className="grid grid-cols-1 gap-4 sm:flex sm:flex-wrap sm:items-end">
-          <span className="text-caption font-semibold uppercase tracking-wider text-brand-text self-end pb-1">
+          <span className="text-body font-semibold text-foreground self-end pb-1">
             Período
           </span>
 
           <div className="space-y-1">
-            <Label className="text-caption font-medium">Ano</Label>
+            <Label htmlFor="graficos-ano" className="text-caption font-medium">Ano</Label>
             <Input
+              id="graficos-ano"
               inputMode="numeric"
               maxLength={4}
               value={year}
@@ -391,12 +395,12 @@ export default function ChartsPage() {
       {/* KPIs numéricos */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: 'Empréstimos no mês', value: totalEmprestimos, symbol: '↑' },
-          { label: 'Devoluções no mês', value: totalDevolucoes, symbol: '↓' },
-          { label: 'Cadastros no mês', value: totalCadastros, symbol: '+' },
+          { label: 'Empréstimos no mês', value: carregouEmprestimos ? totalEmprestimos : '—', symbol: '↑' },
+          { label: 'Devoluções no mês', value: carregouEmprestimos ? totalDevolucoes : '—', symbol: '↓' },
+          { label: 'Cadastros no mês', value: carregouCadastros ? totalCadastros : '—', symbol: '+' },
         ].map((stat) => (
           <div key={stat.label} className="rounded-md bg-brand-soft p-4">
-            <span className="text-caption font-semibold uppercase tracking-wider text-brand-soft-foreground block">
+            <span className="text-caption font-semibold text-brand-soft-foreground block">
               {stat.label}
             </span>
             <div className="flex items-baseline gap-2 mt-2">
@@ -429,7 +433,7 @@ export default function ChartsPage() {
             description="Tente selecionar outro mês ou ano no filtro acima."
           />
         ) : (
-          <div className="min-w-0 overflow-x-auto">
+          <div className="relative min-w-0 overflow-x-auto">
             <div className="min-w-[540px]">
               <ResponsiveContainer width="100%" height={320}>
                 <AreaChart data={loansChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -512,7 +516,7 @@ export default function ChartsPage() {
           ) : regVazio ? (
             <EmptyState title="Nenhum cadastro neste período." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <div className="min-w-[300px]">
                 <ResponsiveContainer width="100%" height={230}>
                   <AreaChart data={regChartData} margin={{ top: 5, right: 5, left: -25, bottom: 0 }}>

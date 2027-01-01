@@ -291,6 +291,7 @@ export default function ThreeLogoCanvas({ onError }: ThreeLogoCanvasProps) {
       <div
         ref={containerRef}
         className="size-full flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
+        role="img"
         title="Arraste para girar o modelo 3D ou mova o mouse para efeito parallax"
         aria-label="Visualização tridimensional interativa do logo institucional"
       />

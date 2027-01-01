@@ -36,7 +36,7 @@ type AcaoComSenha = 'ativar' | 'desativar' | 'codigos'
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">{rotulo}</dt>
+      <dt className="text-caption font-semibold text-muted-foreground">{rotulo}</dt>
       <dd className="text-body-sm text-foreground">{children}</dd>
     </div>
   )
@@ -104,8 +104,6 @@ export default function PerfilPage() {
   return (
     <div className="page-container-reading space-y-8">
       <PageHeader
-        eyebrow="Conta"
-        eyebrowDetail="Segurança"
         title="Meu perfil"
         description="Seus dados de acesso e a verificação em duas etapas."
       />

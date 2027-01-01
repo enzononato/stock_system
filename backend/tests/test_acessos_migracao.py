@@ -67,8 +67,29 @@ def test_down_remove_e_up_recria(limpar_banco):
     _executar_arquivo("0801_acessos.down.sql")
     assert not (set(TABELAS) & _tabelas_existentes())
     _executar_arquivo("0801_acessos.sql")
+    # As colunas da 1400 foram junto com a tabela: os próximos testes precisam delas.
+    _executar_arquivo("1400_sistemas_endereco.sql")
     assert set(TABELAS) <= _tabelas_existentes()
     assert contar("sistemas") == 6
+
+
+def test_1400_reaplica_e_reverte_sem_perder_sistemas(limpar_banco):
+    from app.db.database_mysql import get_cursor
+
+    def colunas() -> set:
+        with get_cursor(commit=False) as cur:
+            cur.execute("SHOW COLUMNS FROM sistemas")
+            return {l["Field"] for l in cur.fetchall()}
+
+    criar_sistema("AD")
+    novas = {"tipo", "endereco", "suporte"}
+    _executar_arquivo("1400_sistemas_endereco.sql")
+    assert novas <= colunas()
+    _executar_arquivo("1400_sistemas_endereco.down.sql")
+    assert not novas & colunas()
+    _executar_arquivo("1400_sistemas_endereco.sql")
+    assert novas <= colunas()
+    assert contar("sistemas") == 1
 
 
 def test_login_unico_ignora_caixa(limpar_banco):

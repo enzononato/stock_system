@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { type Item, updateItem } from '@/api/items'
 import { listItemPeripherals, type Peripheral } from '@/api/peripherals'
 import { downloadSignedTerm } from '@/api/loans'
+import { BotaoAnydesk } from './BotaoAnydesk'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -46,7 +47,7 @@ interface ItemDetailsModalProps {
 function ReadOnlyField({ label, value, mono }: { label: string; value?: string | null; mono?: boolean }) {
   return (
     <div className="min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className={`text-sm font-medium text-foreground mt-0.5 ${mono ? 'font-mono' : ''}`}>{value || '—'}</p>
     </div>
   )
@@ -74,7 +75,7 @@ function EditableField({
 }) {
   return (
     <div className="min-w-0 flex flex-col gap-1">
-      <Label htmlFor={id} className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
         {label}
       </Label>
       <Input
@@ -127,7 +128,7 @@ function ContextCard({
         <Icon className="size-4" aria-hidden />
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-brand-soft-foreground">{label}</p>
+        <p className="text-xs font-medium text-brand-soft-foreground">{label}</p>
         <p className={`text-xs font-medium text-brand-soft-foreground truncate ${mono ? 'font-mono' : ''}`}>{value}</p>
       </div>
     </div>
@@ -167,7 +168,7 @@ export function ItemDetailsModal({ item, onClose }: ItemDetailsModalProps) {
   const [baixandoTermoResp, setBaixandoTermoResp] = useState(false)
 
   // Busca os periféricos vinculados caso existam
-  const { data: peripherals = [] } = useQuery({
+  const { data: peripherals = [], isLoading: carregandoPerifericos } = useQuery({
     queryKey: ['item-peripherals', item?.id],
     queryFn: () => listItemPeripherals(item!.id),
     enabled: Boolean(item?.id && item.peripheral_count && item.peripheral_count > 0),
@@ -310,7 +311,7 @@ export function ItemDetailsModal({ item, onClose }: ItemDetailsModalProps) {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/50 animate-fade-in select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/50 animate-fade-in">
       <div className="relative w-full max-w-2xl max-h-[85vh] flex flex-col surface-panel shadow-overlay overflow-hidden">
         {/* Cabeçalho */}
         <div className="flex items-start justify-between px-5 py-4 border-b border-border shrink-0">
@@ -542,14 +543,18 @@ export function ItemDetailsModal({ item, onClose }: ItemDetailsModalProps) {
                           {p.tipo}: {p.brand} {p.model}
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 bg-surface text-brand-text rounded-full shrink-0">
+                      <span className="text-xs font-mono font-semibold px-1.5 py-0.5 bg-surface text-brand-text rounded-full shrink-0">
                         #{p.id}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">Carregando periféricos...</p>
+                <p className="text-xs text-muted-foreground">
+                  {carregandoPerifericos
+                    ? 'Carregando periféricos...'
+                    : 'Não foi possível carregar os periféricos. Feche e abra a ficha para tentar de novo.'}
+                </p>
               )}
             </div>
           )}
@@ -574,6 +579,7 @@ export function ItemDetailsModal({ item, onClose }: ItemDetailsModalProps) {
                 Fechar
               </Button>
               <div className="flex flex-wrap items-center gap-2">
+                <BotaoAnydesk anydesk={item.anydesk} />
                 {/* Página de detalhe com abas (dados, histórico, ...), aberta para todos os papéis. */}
                 <Button
                   size="sm"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_CAMERAS, montarGrade } from './layout'
+import { DIVISOES, MAX_CAMERAS, colocarNoQuadro, divisaoSalva, montarGrade, paginas, quantosQuadros } from './layout'
 
 /** Quantas câmeras ficam em cada linha, pela largura que cada quadro ocupa. */
 function porLinha(quantidade: number): number[] {
@@ -47,5 +47,33 @@ describe('grade de câmeras', () => {
 
   it('sem câmeras, não tem quadros', () => {
     expect(montarGrade(0).larguras).toEqual([])
+  })
+})
+
+describe('quantidade de quadros', () => {
+  it('"todas" tem um quadro por câmera; sem nenhuma, sobra um para soltar a primeira', () => {
+    expect([0, 1, 7, 32].map((n) => quantosQuadros('todas', n))).toEqual([1, 1, 7, 32])
+    expect(quantosQuadros(9, 2)).toBe(9)
+  })
+
+  it('a tela salva volta como foi deixada', () => {
+    expect(divisaoSalva(7, 7)).toBe('todas')
+    expect(divisaoSalva(4, 3)).toBe(4)
+    expect(divisaoSalva(4, 10)).toBe(4)
+    // 6 e 12 existiam em telas antigas.
+    expect(divisaoSalva(6, 5)).toBe('todas')
+    expect(DIVISOES).toEqual([1, 4, 9, 16, 25, 32])
+  })
+
+  it('mais câmeras do que quadros viram páginas', () => {
+    expect([0, 4, 5, 32].map((n) => paginas(n, 4))).toEqual([1, 1, 2, 8])
+  })
+
+  it('a câmera puxada para um quadro entra nele', () => {
+    expect(colocarNoQuadro(['a', 'b'], 'c', 0)).toEqual(['c', 'b'])
+    expect(colocarNoQuadro(['a', 'b'], 'b', 0)).toEqual(['b', 'a'])
+    expect(colocarNoQuadro(['a', 'b'], 'c', 5)).toEqual(['a', 'b', 'c'])
+    // Quadro vazio: a câmera que já está na tela vai para o fim.
+    expect(colocarNoQuadro(['a', 'b', 'c'], 'a', 5)).toEqual(['b', 'c', 'a'])
   })
 })

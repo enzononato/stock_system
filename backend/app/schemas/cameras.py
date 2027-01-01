@@ -1,14 +1,17 @@
 from datetime import datetime
+from typing import Optional
 
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, field_validator
 
-from app.services.cameras import ID_CAMERA
+from app.services.cameras import ID_CAMERA, LIMITE_TEXTO
 
 MAX_CAMERAS = 32
 
 
 class TelaCameras(BaseModel):
-    """Tela salva: nome (1 a 60 caracteres), quadros da grade e câmeras (1 a 32, sem `_hd`)."""
+    """Tela salva: nome (1 a 60 caracteres), quadros da grade e câmeras (1 a 32, sem `_hd`).
+
+    Pode haver mais câmeras do que quadros: a tela mostra uma página por vez."""
 
     nome: str
     divisao: int
@@ -44,11 +47,24 @@ class TelaCameras(BaseModel):
             raise ValueError("Câmera inválida.")
         return v
 
-    @model_validator(mode="after")
-    def _cabe(self) -> "TelaCameras":
-        if len(self.cameras) > self.divisao:
-            raise ValueError("Há mais câmeras do que quadros na tela.")
-        return self
+
+class NomeCamera(BaseModel):
+    """Nome novo da câmera; vazio volta ao nome que vem da ponte."""
+
+    nome: Optional[str] = None
+
+    @field_validator("nome")
+    @classmethod
+    def _nome(cls, v: Optional[str]) -> Optional[str]:
+        v = (v or "").strip()
+        if len(v) > LIMITE_TEXTO:
+            raise ValueError(f"O nome da câmera tem no máximo {LIMITE_TEXTO} caracteres.")
+        return v or None
+
+
+class NomeCameraResponse(BaseModel):
+    id: str
+    nome: Optional[str] = None
 
 
 class TelaCamerasResponse(BaseModel):

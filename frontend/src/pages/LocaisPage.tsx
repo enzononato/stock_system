@@ -15,14 +15,13 @@ export default function LocaisPage() {
 
   const { data: unidades = [] } = useQuery({
     queryKey: ['unidades', { includeInactive: false }],
+    meta: { avisarFalha: true },
     queryFn: () => listUnidades(),
   })
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Inventário"
-        eyebrowDetail="Locais por unidade"
         title="Locais"
         description="Cadastre e organize os locais físicos (salas, almoxarifados...) de cada unidade."
       />

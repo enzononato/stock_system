@@ -20,7 +20,7 @@ import logging
 import re
 import unicodedata
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 import psycopg
@@ -54,7 +54,7 @@ class ColaboradoresIndisponivel(ColaboradoresSourceError):
 
 CAMPOS = (
     "cpf", "nome", "cargo", "setor", "unidade", "matricula",
-    "email", "telefone", "situacao", "gestor", "demissao",
+    "email", "telefone", "situacao", "gestor", "demissao", "admissao",
 )
 
 SINONIMOS: dict[str, tuple[str, ...]] = {
@@ -69,6 +69,7 @@ SINONIMOS: dict[str, tuple[str, ...]] = {
     "situacao": ("situacao", "status", "status_rh", "situacao_rh", "ativo"),
     "gestor": ("gestor", "superior", "gestor_imediato", "lider", "nome_gestor", "superior_imediato"),
     "demissao": ("demissao", "data_demissao", "dt_demissao", "desligamento", "data_desligamento"),
+    "admissao": ("admissao", "data_admissao", "dt_admissao", "data_de_admissao"),
 }
 
 _OBRIGATORIOS = ("cpf", "nome")
@@ -87,6 +88,7 @@ class ColaboradorRH:
     situacao: str
     gestor_nome: str | None
     demissao: date | None = None
+    admissao: date | None = None
 
 
 # ────────────────────────────────────────────────────────────────────────────
@@ -107,6 +109,21 @@ def _texto_ou_none(valor: object) -> str | None:
         return None
     texto = str(valor).strip()
     return texto or None
+
+
+def dia(valor: object) -> date | None:
+    """Data vinda da base de RH (data, data e hora ou texto). O que não for data vira None."""
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    texto = str(valor).strip()[:10] if isinstance(valor, str) else ""
+    for formato in ("%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(texto, formato).date()
+        except ValueError:
+            continue
+    return None
 
 
 def _so_digitos(valor: object) -> str:
@@ -277,6 +294,8 @@ def _consultar(conn: psycopg.Connection, mapa: dict[str, str], cpf_digitos: str 
                 telefone=_texto_ou_none(bruto.get("telefone")),
                 situacao=normalizar_situacao(bruto.get("situacao"), bruto.get("demissao")),
                 gestor_nome=_texto_ou_none(bruto.get("gestor")),
+                demissao=dia(bruto.get("demissao")),
+                admissao=dia(bruto.get("admissao")),
             )
         )
     if cpf_ruim or nome_vazio:

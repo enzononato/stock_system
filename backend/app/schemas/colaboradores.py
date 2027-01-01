@@ -1,5 +1,5 @@
 """Schemas do cadastro de colaboradores (sincronizado com a base de RH)."""
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, field_validator
@@ -69,6 +69,9 @@ class ColaboradorResponse(BaseModel):
     superior_nome: Optional[str] = None
     superior_manual: bool = False
     origem: Literal["rh", "manual"]
+    # Do RH; None quando a base não informa.
+    admissao: Optional[date] = None
+    demissao: Optional[date] = None
     sincronizado_em: Optional[datetime] = None
     criado_em: datetime
     atualizado_em: datetime

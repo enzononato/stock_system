@@ -472,6 +472,44 @@ class InventoryDBManager:
             logger.exception("Erro de banco de dados")
             return False, "Erro ao processar a operação. Tente novamente."
 
+    @staticmethod
+    def _filtro_items(
+        *, tipo: str | None, status: str | None, revenda: str | None, search: str | None,
+        colaborador_id: int | None,
+    ) -> tuple[str, list, int | None]:
+        """WHERE dos equipamentos ativos: `(sql, parâmetros, id exato digitado na busca)`."""
+        where = ["i.is_active = 1"]
+        params: list = []
+        if tipo:
+            where.append("i.tipo = %s")
+            params.append(tipo)
+        if status:
+            where.append("i.status = %s")
+            params.append(status)
+        if revenda:
+            where.append("i.revenda = %s")
+            params.append(revenda)
+        if colaborador_id is not None:
+            where.append("i.colaborador_id = %s")
+            params.append(colaborador_id)
+        busca_sql, busca_params, id_exato = montar_busca_items(search)
+        if busca_sql:
+            where.append(busca_sql)
+            params.extend(busca_params)
+        return " AND ".join(where), params, id_exato
+
+    def contar_por_status(
+        self, *, tipo: str | None = None, revenda: str | None = None, search: str | None = None,
+        colaborador_id: int | None = None,
+    ) -> dict[str, int]:
+        """Equipamentos ativos por situação, com os mesmos filtros da lista (menos a própria situação)."""
+        where_sql, params, _ = self._filtro_items(
+            tipo=tipo, status=None, revenda=revenda, search=search, colaborador_id=colaborador_id,
+        )
+        with get_cursor(commit=False) as cur:
+            cur.execute(f"SELECT i.status, COUNT(*) AS total FROM items i WHERE {where_sql} GROUP BY i.status", params)
+            return {l["status"]: l["total"] for l in cur.fetchall()}
+
     def list_items(
         self,
         *,
@@ -494,25 +532,9 @@ class InventoryDBManager:
         com o ID, e o ID exato vem primeiro. Sempre com placeholders `%s`, nunca
         f-string de valor, para não abrir brecha de SQL injection.
         """
-        where = ["i.is_active = 1"]
-        params: list = []
-        if tipo:
-            where.append("i.tipo = %s")
-            params.append(tipo)
-        if status:
-            where.append("i.status = %s")
-            params.append(status)
-        if revenda:
-            where.append("i.revenda = %s")
-            params.append(revenda)
-        if colaborador_id is not None:
-            where.append("i.colaborador_id = %s")
-            params.append(colaborador_id)
-        busca_sql, busca_params, id_exato = montar_busca_items(search)
-        if busca_sql:
-            where.append(busca_sql)
-            params.extend(busca_params)
-        where_sql = " AND ".join(where)
+        where_sql, params, id_exato = self._filtro_items(
+            tipo=tipo, status=status, revenda=revenda, search=search, colaborador_id=colaborador_id,
+        )
         order_by = montar_order_by_items(sort, direcao)
         order_params: list = []
         if id_exato is not None:

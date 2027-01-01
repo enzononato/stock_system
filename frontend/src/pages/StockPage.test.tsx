@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -18,14 +18,6 @@ vi.mock('@/contexts/AuthContext', () => ({
     hasRole: (...roles: string[]) => roles.includes(papel.atual),
   }),
 }))
-
-// jsdom não implementa a Pointer Events API que o Select (Radix) usa.
-beforeAll(() => {
-  Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture ?? (() => false)
-  Element.prototype.setPointerCapture = Element.prototype.setPointerCapture ?? (() => {})
-  Element.prototype.releasePointerCapture = Element.prototype.releasePointerCapture ?? (() => {})
-  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {})
-})
 
 const maria = {
   id: 7,
@@ -83,6 +75,10 @@ function mockServidor(opts: { total?: () => number; items?: unknown[] } = {}) {
       const items = opts.items ?? [itemComColaborador, itemSemColaborador]
       return HttpResponse.json({ items, total: items.length })
     }),
+    http.get('/api/items/situacoes', ({ request }) => {
+      contagens.push(new URL(request.url).searchParams)
+      return HttpResponse.json({ Disponível: 4, Indisponível: 9 })
+    }),
     http.get('/api/unidades', () =>
       HttpResponse.json([{ id: 1, nome: 'Revalle Juazeiro', razao_social: 'X', cnpj: '1', is_active: true }])
     ),
@@ -96,10 +92,11 @@ function mockServidor(opts: { total?: () => number; items?: unknown[] } = {}) {
   )
 }
 let colaboradoresPedidos: URLSearchParams[] = []
+let contagens: URLSearchParams[] = []
 
-function renderPage() {
+function renderPage(endereco = '/stock') {
   return renderWithClient(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[endereco]}>
       <StockPage />
     </MemoryRouter>
   )
@@ -111,6 +108,7 @@ describe('StockPage', () => {
   beforeEach(() => {
     localStorage.clear()
     colaboradoresPedidos = []
+    contagens = []
     papel.atual = 'Gestor'
   })
 
@@ -129,6 +127,30 @@ describe('StockPage', () => {
     expect(celulas[4]).toHaveTextContent('—')
     expect(celulas[5]).toHaveTextContent('—')
     expect(celulas[6]).toHaveTextContent('—')
+  })
+
+  it('separa o que está em estoque do que está em uso, com as quantidades', async () => {
+    mockServidor()
+    renderPage()
+    const user = userEvent.setup()
+    expect(await screen.findByRole('button', { name: /13\s*Todos/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /9\s*Em uso/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /0\s*Em manutenção/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /4\s*Em estoque/ }))
+    await waitFor(() => expect(ultimo().get('status')).toBe('Disponível'))
+    expect(contagens.every((p) => p.get('status') === null)).toBe(true)
+  })
+
+  it('abre já filtrado pelo endereço, e limpar volta a mostrar tudo', async () => {
+    mockServidor()
+    renderPage('/stock?status=Em%20Manuten%C3%A7%C3%A3o&tipo=Notebook')
+    const user = userEvent.setup()
+    await screen.findByRole('link', { name: /#10/ })
+    expect(pedidos[0].get('status')).toBe('Em Manutenção')
+    expect(pedidos[0].get('tipo')).toBe('Notebook')
+    await user.click(screen.getByRole('button', { name: /Limpar/ }))
+    await waitFor(() => expect(ultimo().get('status')).toBeNull())
+    expect(ultimo().get('tipo')).toBeNull()
   })
 
   it('pede 25 por página e lembra a troca para 50', async () => {
@@ -302,8 +324,7 @@ describe('StockPage', () => {
       renderPage()
       const user = userEvent.setup()
       await screen.findByRole('link', { name: /#10/ })
-      await user.click(screen.getByRole('combobox', { name: 'Status' }))
-      await user.click(await screen.findByRole('option', { name: 'Disponível' }))
+      await user.click(screen.getByRole('button', { name: /Em estoque/ }))
       await waitFor(() => expect(ultimo().get('status')).toBe('Disponível'))
       await user.click(screen.getByRole('button', { name: 'Colaborador' }))
       await waitFor(() => expect(ultimo().get('sort')).toBe('colaborador'))

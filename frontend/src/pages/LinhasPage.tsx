@@ -104,7 +104,6 @@ export default function LinhasPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Telefonia"
         title="Linhas telefônicas"
         description="Linhas com operadora, plano, custo mensal e vínculo a aparelho e colaborador. Trocas e mudanças de status ficam no histórico."
         actions={
@@ -215,7 +214,7 @@ export default function LinhasPage() {
         />
       ) : (
         <div className="surface-panel overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="border-b border-border bg-surface-alt">
                 <tr>

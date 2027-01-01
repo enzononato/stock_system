@@ -263,6 +263,7 @@ def ler_todos(*, transport: httpx.BaseTransport | None = None, hoje: date | None
             situacao = "desligado" if da_lista_de_demitidos else "ativo"
         cargo = bruto.get("jobRoleDTO")
         filial = bruto.get("company")
+        admissao = _dia(bruto.get("admissionDate"))
         colaborador = ColaboradorRH(
             cpf=cpf,
             nome=nome,
@@ -275,9 +276,10 @@ def ler_todos(*, transport: httpx.BaseTransport | None = None, hoje: date | None
             situacao=situacao,
             gestor_nome=None,
             demissao=demissao,
+            admissao=admissao,
         )
         escolhidos[cpf] = _escolher(
-            escolhidos.get(cpf), (colaborador, _dia(bruto.get("admissionDate")), _id_tangerino(bruto.get("id")))
+            escolhidos.get(cpf), (colaborador, admissao, _id_tangerino(bruto.get("id")))
         )
     if ignorados:
         # Só a contagem, nunca dados pessoais.

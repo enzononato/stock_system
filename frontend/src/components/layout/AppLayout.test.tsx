@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/server'
+import { renderWithClient } from '@/test/render'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '@/lib/theme'
 import AppLayout from './AppLayout'
@@ -21,13 +24,20 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }))
 
+function TelaQuebrada(): JSX.Element {
+  throw new Error('quebrou')
+}
+
 function renderLayout(caminho = '/stock') {
-  return render(
+  return renderWithClient(
     <ThemeProvider>
       <MemoryRouter initialEntries={[caminho]}>
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="/stock" element={<p>conteúdo</p>} />
+            <Route path="/" element={<p>painel</p>} />
+            <Route path="/peripherals" element={<p>periféricos</p>} />
+            <Route path="/quebrada" element={<TelaQuebrada />} />
             <Route path="/register" element={<p>cadastro</p>} />
             <Route path="/register/coletor" element={<p>coletor</p>} />
           </Route>
@@ -43,21 +53,45 @@ describe('AppLayout', () => {
     liberarLogout()
   })
 
-  it('item ativo da navegação usa o destaque verde-limão', () => {
+  it('o sininho conta os alertas de agora e leva até eles', async () => {
+    server.use(
+      http.get('/api/alertas', () =>
+        HttpResponse.json({ alertas: [{ id: 1, gravidade: 'critico' }, { id: 2, gravidade: 'atencao' }], conferido_em: null })
+      )
+    )
     renderLayout()
-    expect(screen.getAllByRole('link', { name: 'Estoque' })[0]).toHaveClass('bg-lime', 'text-lime-foreground')
+    expect(await screen.findByRole('link', { name: '2 alertas agora' })).toHaveAttribute('href', '/monitoramento?aba=alertas')
   })
 
-  it('em /register/coletor só "Cadastrar esta máquina" fica ativo, não "Cadastro"', () => {
-    renderLayout('/register/coletor')
-    expect(screen.getAllByRole('link', { name: 'Cadastrar esta máquina' })[0]).toHaveClass('bg-lime')
-    expect(screen.getAllByRole('link', { name: 'Cadastro' })[0]).not.toHaveClass('bg-lime')
+  it.each(['/stock', '/register', '/register/coletor'])('em %s o menu mostra "Estoque e em uso" como a tela atual', (caminho) => {
+    renderLayout(caminho)
+    const menu = within(screen.getByRole('navigation', { name: 'Principal' }))
+    expect(menu.getByRole('link', { name: 'Estoque e em uso' })).toHaveAttribute('aria-current', 'page')
+    expect(menu.getByRole('link', { name: 'Periféricos' })).not.toHaveAttribute('aria-current')
   })
 
-  it('em /register "Cadastro" fica ativo', () => {
-    renderLayout('/register')
-    expect(screen.getAllByRole('link', { name: 'Cadastro' })[0]).toHaveClass('bg-lime')
-    expect(screen.getAllByRole('link', { name: 'Cadastrar esta máquina' })[0]).not.toHaveClass('bg-lime')
+  it('abre uma área do menu por vez', async () => {
+    renderLayout()
+    await userEvent.click(screen.getByRole('button', { name: 'Movimentações' }))
+    expect(screen.getByRole('link', { name: 'Manutenções' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Periféricos' })).not.toBeInTheDocument()
+  })
+
+  it('a tela nova abre do começo, não na altura em que a anterior estava', async () => {
+    renderLayout()
+    const rolar = vi.fn()
+    screen.getByRole('main').scrollTo = rolar
+    await userEvent.click(screen.getByRole('link', { name: 'Periféricos' }))
+    expect(rolar).toHaveBeenCalledWith(0, 0)
+  })
+
+  it('erro numa tela mostra um aviso e mantém o menu', async () => {
+    const silencio = vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderLayout('/quebrada')
+    expect(screen.getByRole('alert')).toHaveTextContent('Esta tela parou de funcionar')
+    await userEvent.click(screen.getByRole('link', { name: /Gestão de TI/ }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    silencio.mockRestore()
   })
 
   it('gaveta abre como diálogo e fecha pelo botão', () => {

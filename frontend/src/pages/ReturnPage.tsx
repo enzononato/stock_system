@@ -232,6 +232,7 @@ export default function ReturnPage() {
 
   const { data: activeData, isFetching: activeFetching } = useQuery({
     queryKey: ['items', 'devolucao-ativos', indisponivelPage, emCampoPageSize, searchActiveAplicado],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listItemsPaginated({
         status: 'Indisponível',
@@ -267,6 +268,7 @@ export default function ReturnPage() {
   }
   const { data: pendentesData, isFetching: pendentesFetching } = useQuery({
     queryKey: ['items', 'devolucao-pendentes', pendentesPage, pendentesPageSize],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listItemsPaginated({
         status: 'Pendente Devolução',
@@ -334,18 +336,11 @@ export default function ReturnPage() {
   })
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
+    <div className="space-y-6 max-w-6xl">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground">
-              Operações de Campo
-            </span>
-            <span className="text-muted-foreground">•</span>
-            <span className="text-caption text-foreground font-medium">Conferência Física</span>
-          </div>
-          <h1 className="text-heading-lg font-semibold tracking-tight text-foreground mt-0.5">
+          <h1 className="text-heading-lg text-foreground">
             Devolução de Equipamentos
           </h1>
           <p className="text-body-sm text-muted-foreground mt-1">
@@ -420,7 +415,7 @@ export default function ReturnPage() {
 
           {/* Checklist físico */}
           <div className="space-y-3 pt-2 border-t border-border">
-            <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground block">
+            <span className="text-caption font-semibold text-muted-foreground block">
               Checklist de Inspeção Física
             </span>
 
@@ -444,7 +439,7 @@ export default function ReturnPage() {
 
           {/* Upload do termo assinado */}
           <div className="space-y-2 pt-3 border-t border-border">
-            <span className="text-caption font-semibold uppercase tracking-wider text-muted-foreground block">
+            <span className="text-caption font-semibold text-muted-foreground block">
               Termo de Devolução Assinado (PDF) *
             </span>
             <FileUpload
@@ -489,9 +484,9 @@ export default function ReturnPage() {
             <StatusPill status="Pendente Devolução" />
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-body-sm">
-              <thead className="border-b border-border text-caption uppercase tracking-wider text-muted-foreground">
+              <thead className="border-b border-border text-caption text-muted-foreground">
                 <tr>
                   <th className="py-2 px-3 font-semibold">ID</th>
                   <th className="py-2 px-3 font-semibold">Equipamento</th>
@@ -571,9 +566,9 @@ export default function ReturnPage() {
             Nenhum equipamento em campo encontrado para os critérios de busca.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-body-sm">
-              <thead className="border-b border-border text-caption uppercase tracking-wider text-muted-foreground">
+              <thead className="border-b border-border text-caption text-muted-foreground">
                 <tr>
                   <th className="py-2 px-3 font-semibold">ID</th>
                   <th className="py-2 px-3 font-semibold">Tipo / Modelo</th>

@@ -31,6 +31,8 @@ interface SearchableSelectProps {
   onSearchChange?: (termo: string) => void
   /** Texto do estado vazio. Sem ele, mantém "Nenhum equipamento encontrado com ...". */
   emptyText?: string
+  /** Há mais resultados do que os listados: convida a digitar. */
+  haMais?: boolean
 }
 
 export function SearchableSelect({
@@ -44,6 +46,7 @@ export function SearchableSelect({
   search: searchControlado,
   onSearchChange,
   emptyText,
+  haMais = false,
 }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [searchInterno, setSearchInterno] = useState('')
@@ -184,7 +187,7 @@ export function SearchableSelect({
                     <div className="truncate pr-2">
                       <p className="truncate font-semibold">{opt.label}</p>
                       {opt.subtitle && (
-                        <p className={cn('truncate text-[10px] font-normal', isSelected ? 'text-border-strong' : 'text-muted-foreground')}>
+                        <p className={cn('truncate text-xs font-normal', isSelected ? 'text-primary-foreground' : 'text-muted-foreground')}>
                           {opt.subtitle}
                         </p>
                       )}
@@ -195,6 +198,11 @@ export function SearchableSelect({
               })
             )}
           </div>
+          {haMais && (
+            <p className="shrink-0 border-t border-border px-1 pt-2 text-xs text-muted-foreground">
+              Há mais resultados. Digite para achar os outros.
+            </p>
+          )}
         </div>
       )}
     </div>

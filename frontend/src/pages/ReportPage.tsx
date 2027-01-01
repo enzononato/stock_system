@@ -77,6 +77,7 @@ export default function ReportPage() {
     refetch,
   } = useQuery({
     queryKey: ['report', queryParams.year, queryParams.month],
+    meta: { avisarFalha: true },
     queryFn: () => getMonthlyReport(queryParams.year, queryParams.month),
   })
 
@@ -173,10 +174,9 @@ export default function ReportPage() {
   const periodo = `${MONTHS[queryParams.month - 1]}/${queryParams.year}`
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-7xl">
       {/* Barra superior de configuração */}
       <PageHeader
-        eyebrow="Relatórios Corporativos"
         title="Relatório Mensal de Operações"
         description="Consolidação de movimentações, ativos alocados e histórico do período."
       />
@@ -185,8 +185,9 @@ export default function ReportPage() {
         <div>
           <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
             <div className="space-y-1">
-              <Label className="text-caption font-medium">Ano</Label>
+              <Label htmlFor="relatorio-ano" className="text-caption font-medium">Ano</Label>
               <Input
+                id="relatorio-ano"
                 value={year}
                 onChange={(e) => setYear(e.target.value)}
                 className="w-full sm:w-20 h-8 num text-body-sm"
@@ -304,7 +305,7 @@ export default function ReportPage() {
             { label: 'Colaboradores Únicos', value: uniqueUsers, symbol: '◯' },
           ].map((stat) => (
             <div key={stat.label} className="rounded-md bg-brand-soft p-4">
-              <span className="text-caption font-semibold uppercase tracking-wider text-brand-soft-foreground block">
+              <span className="text-caption font-semibold text-brand-soft-foreground block">
                 {stat.label}
               </span>
               <div className="flex items-baseline gap-2 mt-1">
@@ -321,7 +322,7 @@ export default function ReportPage() {
       <div className="rounded-md border border-border bg-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-border">
           <div>
-            <span className="text-caption font-semibold uppercase tracking-wider text-brand-text">
+            <span className="text-body font-semibold text-foreground">
               Preview do Relatório
             </span>
             <p className="text-body-sm font-medium text-foreground mt-0.5">
@@ -363,9 +364,9 @@ export default function ReportPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full text-left text-body-sm min-w-[900px]">
-                <thead className="bg-brand-soft text-brand-soft-foreground text-caption uppercase tracking-wider">
+                <thead className="bg-surface-alt text-muted-foreground text-caption">
                   <tr>
                     <th className="py-2.5 px-3 font-semibold">ID</th>
                     <th className="py-2.5 px-3 font-semibold">Operador</th>

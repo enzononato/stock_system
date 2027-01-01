@@ -8,6 +8,7 @@ import { renderWithClient } from '@/test/render'
 import { ThemeProvider } from '@/lib/theme'
 import DashboardPage from '@/pages/DashboardPage'
 import type { Alerta, AlertasPainel, ResumoPainel } from '@/api/painel'
+import type { ResumoZabbix } from '@/api/zabbix'
 
 const papel = vi.hoisted(() => ({ atual: 'Gestor' }))
 
@@ -87,10 +88,32 @@ function alertas(lista: Alerta[]): AlertasPainel {
   }
 }
 
-const chamadas = { alertas: 0, resumo: 0 }
+const chamadas = { alertas: 0, resumo: 0, zabbix: 0 }
+
+const ZABBIX: ResumoZabbix = {
+  lido_em: '2026-11-12T10:30:00-03:00',
+  problemas: [
+    {
+      id: '1',
+      nome: 'Antivírus desligado',
+      severidade: 3,
+      nivel: { id: 2, nome: 'Média', descricao: null, tom: 'pending', severidade_min: 3 },
+      seguranca: true, outro_antivirus: null,
+      reconhecido: false,
+      desde: '2026-11-12T09:00:00-03:00',
+      equipamento: { id: '4', nome: 'JZ-1', tipo: 'PCs', local: 'JUAZEIRO' },
+    },
+  ],
+  equipamentos: [
+    {
+      id: '9', nome: 'Internet Google', tipo: 'Links', local: null, ip: '8.8.8.8',
+      situacao: 'no_ar', latencia_ms: 33.4, problemas: 0,
+    },
+  ],
+}
 
 function montar(
-  opcoes: { resumo?: ResumoPainel; alertas?: AlertasPainel; respostaResumo?: () => Response } = {}
+  opcoes: { resumo?: ResumoPainel; alertas?: AlertasPainel; respostaResumo?: () => Response; respostaZabbix?: () => Response } = {}
 ) {
   server.use(
     http.get('/api/painel/resumo', () => {
@@ -101,6 +124,41 @@ function montar(
       chamadas.alertas += 1
       return HttpResponse.json(opcoes.alertas ?? alertas([]))
     }),
+    http.get('/api/zabbix/resumo', () => {
+      chamadas.zabbix += 1
+      return opcoes.respostaZabbix?.() ?? HttpResponse.json(ZABBIX)
+    }),
+    http.get('/api/zabbix/links', () =>
+      HttpResponse.json([{ equipamento: ZABBIX.equipamentos[0], disponibilidade_pct: 100, serie: [] }])
+    ),
+    http.get('/api/zabbix/servidores', () => HttpResponse.json([])),
+    http.get('/api/zabbix/quedas', () =>
+      HttpResponse.json({
+        por_dia: [],
+        equipamentos: [{ equipamento: { ...ZABBIX.equipamentos[0], id: '12', nome: 'Internet Bonfim' }, quedas: 47, minutos_fora: 90 }],
+      })
+    ),
+    http.get('/api/chamados', () =>
+      HttpResponse.json({
+        total: 7,
+        items: [
+          {
+            id: 12, titulo: 'Sem internet no caixa', categoria: 'rede', prioridade: 'urgente', status: 'aberto',
+            colaborador_id: 7, colaborador_nome: 'Ana Souza', item_id: null, item_descricao: null, unidade_id: null,
+            unidade_nome: null, responsavel: null, aberto_por: 'x', aberto_em: '2026-11-12T09:00:00', encerrado_em: null,
+            atualizado_em: '2026-11-12T09:00:00',
+          },
+        ],
+      })
+    ),
+    http.get('/api/sites', () =>
+      HttpResponse.json([
+        {
+          id: 1, nome: 'Portal', url: 'https://portal.teste', ativo: true, situacao: 'no_ar', verificado_em: null,
+          http_status: 200, tempo_ms: 90, erro: null, aviso: null, disponibilidade_pct: 100, serie: [],
+        },
+      ])
+    ),
     http.get('/api/reports/charts/loans', () =>
       HttpResponse.json({ days: [1, 2, 3], values: [1, 0, 2], values2: [0, 1, 0] })
     )
@@ -123,9 +181,44 @@ beforeEach(() => {
   papel.atual = 'Gestor'
   chamadas.alertas = 0
   chamadas.resumo = 0
+  chamadas.zabbix = 0
 })
 
 describe('DashboardPage', () => {
+  it('mostra os links de internet e os problemas lidos do Zabbix', async () => {
+    montar()
+    const bloco = within(await screen.findByRole('region', { name: 'Monitoramento' }))
+    expect(await bloco.findByText('Internet Google')).toBeInTheDocument()
+    expect(await bloco.findByText(/33,4 ms/)).toBeInTheDocument()
+    expect(bloco.getByText('Antivírus desligado em 1 computador')).toBeInTheDocument()
+    expect(bloco.getByRole('button', { name: /^Links/ })).toBeInTheDocument()
+    expect(await bloco.findByRole('button', { name: 'Histórico de Portal' })).toBeInTheDocument()
+    expect(bloco.getByRole('link', { name: 'Adicionar site' })).toHaveAttribute('href', '/sites?novo=1')
+  })
+
+  it('mostra os primeiros chamados da fila e quem mais caiu', async () => {
+    montar()
+    const chamados = within(await screen.findByRole('region', { name: 'Chamados em aberto' }))
+    expect(await chamados.findByRole('link', { name: 'Sem internet no caixa' })).toHaveAttribute('href', '/chamados/12')
+    expect(chamados.getByText('Urgente')).toBeInTheDocument()
+    expect(chamados.getByText('E mais 6 na fila.')).toBeInTheDocument()
+    expect(await screen.findByText('47 quedas')).toBeInTheDocument()
+  })
+
+  it('com o Zabbix fora do ar, o resto do painel continua', async () => {
+    montar({ respostaZabbix: () => HttpResponse.json({ detail: 'Não foi possível falar com o Zabbix.' }, { status: 503 }) })
+    expect(await screen.findByText('Não foi possível falar com o Zabbix.')).toBeInTheDocument()
+    expect(await screen.findByText('812')).toBeInTheDocument()
+  })
+
+  it('o Jovem Aprendiz não consulta o Zabbix', async () => {
+    papel.atual = 'Jovem Aprendiz'
+    montar()
+    await screen.findByText('812')
+    expect(screen.queryByRole('region', { name: 'Monitoramento' })).not.toBeInTheDocument()
+    expect(chamadas.zabbix).toBe(0)
+  })
+
   it('mostra os indicadores do resumo (sem o limite de 500 do cliente)', async () => {
     montar()
     const indicadores = within(await screen.findByRole('region', { name: 'Indicadores' }))
@@ -230,7 +323,7 @@ describe('DashboardPage', () => {
     papel.atual = 'Jovem Aprendiz'
     montar()
     expect(await screen.findByText('812')).toBeInTheDocument()
-    expect(screen.queryByText('Alertas')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pendências dos equipamentos')).not.toBeInTheDocument()
     expect(screen.queryByText('Nenhum alerta no momento.')).not.toBeInTheDocument()
     expect(chamadas.alertas).toBe(0)
     expect(screen.queryByRole('link', { name: /Manutenções/ })).not.toBeInTheDocument()
@@ -284,9 +377,4 @@ describe('DashboardPage', () => {
     await vi.waitFor(() => expect(chamadas.resumo).toBe(antes + 1))
   })
 
-  it('o gestor vê o atalho para Manutenções nos fluxos rápidos', async () => {
-    montar()
-    await screen.findByText('812')
-    expect(screen.getByRole('link', { name: /Manutenções/ })).toHaveAttribute('href', '/manutencoes')
-  })
 })

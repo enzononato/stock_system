@@ -6,11 +6,18 @@ export interface Camera {
   id: string
   nome: string
   grupo: string
+  /** Só nas câmeras renomeadas pela equipe: o nome que vem da ponte. */
+  nome_original?: string
 }
 
 export async function listarCameras(): Promise<Camera[]> {
   const { data } = await api.get<{ cameras: Camera[] }>('/cameras')
   return data.cameras
+}
+
+/** Troca o nome da câmera para todos; vazio volta ao nome original. */
+export async function renomearCamera(id: string, nome: string): Promise<void> {
+  await api.put(`/cameras/nomes/${id}`, { nome })
 }
 
 /** Passe de 60 s para abrir o vídeo (o WebSocket não leva o header Authorization). */
@@ -34,7 +41,7 @@ export function urlVideo(
 export interface TelaCameras {
   id: number
   nome: string
-  /** Quadros da grade: a quantidade de câmeras (telas antigas podem ter mais; a página ignora). */
+  /** Quadros da grade, de 1 a 32. Igual à quantidade de câmeras: um quadro para cada, sem quadro vazio. */
   divisao: number
   /** Ids das câmeras (sem `_hd`), na ordem dos quadros. */
   cameras: string[]

@@ -253,11 +253,18 @@ describe('DataTable — paginação client-side (sem a prop pagination)', () => 
     // caber em só 2 páginas — a página 3 deixou de existir.
     rerender(<DataTable data={gerarPessoas(12)} columns={columns} />)
 
-    // A tabela não pode ficar vazia: volta para a página 1 automaticamente.
+    // A tabela não pode ficar vazia: vai para a última página que existe.
     expect(
-      screen.getByText((_, el) => el instanceof HTMLSpanElement && el.textContent === 'Página 1 de 2')
+      screen.getByText((_, el) => el instanceof HTMLSpanElement && el.textContent === 'Página 2 de 2')
     ).toBeInTheDocument()
-    expect(screen.getByText('Pessoa 1')).toBeInTheDocument()
+    expect(screen.getByText('Pessoa 11')).toBeInTheDocument()
     expect(screen.queryByText('Nenhum resultado encontrado.')).not.toBeInTheDocument()
+  })
+
+  it('uma releitura com mais linhas não tira a pessoa da página em que está', async () => {
+    const { rerender } = render(<DataTable data={gerarPessoas(25)} columns={columns} />)
+    await userEvent.click(screen.getByRole('button', { name: /Próxima/i }))
+    rerender(<DataTable data={gerarPessoas(26)} columns={columns} />)
+    expect(screen.getByText('Pessoa 11')).toBeInTheDocument()
   })
 })

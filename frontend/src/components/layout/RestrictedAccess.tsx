@@ -33,7 +33,7 @@ export function RestrictedAccess({ roles, currentRole }: RestrictedAccessProps) 
         </p>
       </div>
       <Button asChild variant="outline" size="sm">
-        <Link to="/">Voltar ao Dashboard</Link>
+        <Link to="/">Voltar ao Painel</Link>
       </Button>
     </div>
   )

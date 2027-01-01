@@ -11,11 +11,32 @@ export type AcaoTarefa = 'criar' | 'desativar'
 export type StatusTarefa = 'pendente' | 'feito' | 'nao_se_aplica'
 export type StatusAcesso = 'ativo' | 'desativado'
 
+export type TipoSistema = 'site' | 'programa' | 'servico'
+
 export interface Sistema {
   id: number
   nome: string
   descricao: string | null
+  tipo: TipoSistema | null
+  /** Link do site, ou caminho do programa ou do instalador. */
+  endereco: string | null
+  suporte: string | null
   ativo: boolean
+}
+
+/** Sistema com o uso: pessoas com acesso ativo e funções que o recebem. */
+export interface SistemaCatalogo extends Sistema {
+  pessoas: number
+  funcoes: number
+}
+
+export type DadosSistema = Pick<Sistema, 'nome' | 'descricao' | 'tipo' | 'endereco' | 'suporte'>
+
+export interface Funcao {
+  cargo: string
+  pessoas: number
+  /** Quem ainda não tem algum sistema da função. */
+  sem_acesso: { colaborador_id: number; nome: string; faltam: string[] }[]
 }
 
 export interface Pacote {
@@ -93,19 +114,19 @@ export interface EventoDetalhe extends EventoResumo {
 
 // ── Catálogo e pacotes ───────────────────────────────────────────────────────
 
-export async function listSistemas(params: { include_inactive?: boolean } = {}): Promise<Sistema[]> {
+export async function listSistemas(params: { include_inactive?: boolean } = {}): Promise<SistemaCatalogo[]> {
   const res = await api.get('/acessos/sistemas', { params })
-  return res.data as Sistema[]
+  return res.data as SistemaCatalogo[]
 }
 
-export async function createSistema(data: { nome: string; descricao: string | null }): Promise<Sistema> {
+export async function createSistema(data: DadosSistema): Promise<Sistema> {
   const res = await api.post('/acessos/sistemas', data)
   return res.data as Sistema
 }
 
 export async function updateSistema(
   id: number,
-  data: { nome?: string; descricao?: string | null; ativo?: boolean }
+  data: Partial<DadosSistema> & { ativo?: boolean }
 ): Promise<Sistema> {
   const res = await api.put(`/acessos/sistemas/${id}`, data)
   return res.data as Sistema
@@ -114,6 +135,11 @@ export async function updateSistema(
 export async function listPacotes(): Promise<Pacote[]> {
   const res = await api.get('/acessos/pacotes')
   return res.data as Pacote[]
+}
+
+export async function listFuncoes(): Promise<Funcao[]> {
+  const res = await api.get('/acessos/funcoes')
+  return res.data as Funcao[]
 }
 
 export async function savePacote(data: { cargo: string; sistema_ids: number[] }): Promise<Pacote> {

@@ -136,6 +136,14 @@ def id_base(src: str) -> str:
     return src[: -len("_hd")] if src.endswith("_hd") else src
 
 
+def aplicar_nomes(cameras: list[dict], nomes: dict[str, str]) -> list[dict]:
+    """Troca o nome das câmeras renomeadas pela equipe; o da ponte vai em `nome_original`."""
+    return [
+        {**c, "nome": nomes[c["id"]], "nome_original": c["nome"]} if c["id"] in nomes else c
+        for c in cameras
+    ]
+
+
 def filtrar_por_grupos(cameras: list[dict], grupos: Optional[set[str]]) -> list[dict]:
     """`grupos` None = sem restrição (Gestor e Técnico)."""
     if grupos is None:

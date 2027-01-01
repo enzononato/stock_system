@@ -113,9 +113,11 @@ interface TypeSpecificFieldsProps {
   disabled?: boolean
   /** Campos preenchidos pelo coletor de dados da máquina (ver `MarcaColetor`). */
   marcados?: CamposMarcados
+  /** De onde eles vieram, na marca de cada campo. */
+  origem?: string
 }
 
-export function TypeSpecificFields({ tipo, values, onChange, disabled, marcados }: TypeSpecificFieldsProps) {
+export function TypeSpecificFields({ tipo, values, onChange, disabled, marcados, origem }: TypeSpecificFieldsProps) {
   const fields = TYPE_FIELDS[tipo] ?? []
   if (fields.length === 0) return null
 
@@ -124,7 +126,7 @@ export function TypeSpecificFields({ tipo, values, onChange, disabled, marcados 
       {fields.map((field) => (
         <div key={field.key} className="flex flex-col gap-1.5">
           <Label htmlFor={field.key}>{field.label}</Label>
-          <MarcaColetor marcados={marcados} campo={field.key} />
+          <MarcaColetor marcados={marcados} campo={field.key} origem={origem} />
           {field.type === 'select' ? (
             <Select
               value={values[field.key] ?? ''}

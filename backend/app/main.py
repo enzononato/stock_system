@@ -27,15 +27,24 @@ from app.routers import painel
 from app.routers import exportacoes
 from app.routers import coletor
 from app.routers import cameras
+from app.routers import zabbix
+from app.routers import sites
+from app.routers import alertas
+from app.routers import chamados
+from app.routers import copias
+from app.routers import portal
 
 logger = logging.getLogger(__name__)
 
+def enderecos_da_documentacao(ambiente: str) -> dict:
+    """Em produção a lista de rotas da API não fica aberta na internet."""
+    if ambiente == "production":
+        return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    return {"docs_url": "/api/docs", "redoc_url": "/api/redoc", "openapi_url": "/api/openapi.json"}
+
+
 app = FastAPI(
-    title="Controle de Estoque Revalle",
-    version="2.0.0",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    title="Controle de Estoque Revalle", version="2.0.0", **enderecos_da_documentacao(settings.ENVIRONMENT)
 )
 
 # Rate limiting (T2): estado do limiter + handler da exceção de 429.
@@ -138,6 +147,8 @@ _ROTULOS_POR_ROTA = {
     # "identificador" e "codigo" têm outro sentido no login/2FA (F2) que nos equipamentos e no inventário (F6).
     "/api/auth": {"identificador": "Usuário ou e-mail", "codigo": "Código"},
     "/api/perfil": {"codigo": "Código"},
+    "/api/sites": {"nome": "Nome", "url": "Endereço", "ativo": "Acompanhar"},
+    "/api/zabbix": {"nome": "Nome", "tom": "Cor", "severidade_min": "Gravidade no Zabbix"},
 }
 
 
@@ -221,6 +232,12 @@ app.include_router(painel.router)
 app.include_router(exportacoes.router)
 app.include_router(coletor.router)
 app.include_router(cameras.router)
+app.include_router(zabbix.router)
+app.include_router(sites.router)
+app.include_router(chamados.router)
+app.include_router(portal.router)
+app.include_router(alertas.router)
+app.include_router(copias.router)
 
 
 @app.on_event("startup")

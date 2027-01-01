@@ -71,3 +71,8 @@ export function useTheme(): ThemeContextValue {
   if (!ctx) throw new Error('useTheme deve ser usado dentro de ThemeProvider')
   return ctx
 }
+
+/** O recharts recebe cor por prop, não por classe: lê o valor do token no tema atual. */
+export function corDoToken(token: string): string {
+  return typeof window === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(token).trim()
+}

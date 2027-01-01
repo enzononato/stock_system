@@ -207,10 +207,8 @@ export default function ColetorPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <PageHeader
-        eyebrow="Inventário"
-        eyebrowDetail="Coletor"
         title="Cadastrar esta máquina"
         description="Leia automaticamente os dados deste computador e leve para o cadastro."
         actions={

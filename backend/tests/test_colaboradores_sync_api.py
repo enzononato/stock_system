@@ -572,3 +572,20 @@ def test_suite_presa_a_fonte_postgres():
     assert fonte_configurada() == "postgres"
     assert _config.settings.TANGERINO_TOKEN == ""
     assert _config.settings.SOLIDES_TOKEN == ""
+
+
+def test_datas_do_rh_ficam_na_ficha(colab_db):
+    """Admissão e demissão acompanham a fonte; admissão ausente não apaga a gravada."""
+    base = _base(8)
+    base[0] = _reg(1, admissao=date(2020, 3, 2))
+    colab_db.sincronizar(base, fonte="api")
+    assert (_por_cpf(colab_db, 1)["admissao"], _por_cpf(colab_db, 1)["demissao"]) == (date(2020, 3, 2), None)
+
+    base[0] = _reg(1, situacao="desligado", demissao=date(2026, 12, 1))
+    colab_db.sincronizar(base, fonte="api")
+    assert (_por_cpf(colab_db, 1)["admissao"], _por_cpf(colab_db, 1)["demissao"]) == (date(2020, 3, 2), date(2026, 12, 1))
+
+    # Voltou para a empresa: vale a admissão nova e some a demissão antiga.
+    base[0] = _reg(1, admissao=date(2027, 1, 5))
+    colab_db.sincronizar(base, fonte="api")
+    assert (_por_cpf(colab_db, 1)["admissao"], _por_cpf(colab_db, 1)["demissao"]) == (date(2027, 1, 5), None)

@@ -48,11 +48,13 @@ interface PlayerCameraProps {
   className?: string
   /** Mostra o botão de som (só na câmera ampliada: na grade, várias falariam ao mesmo tempo). */
   permiteSom?: boolean
+  /** O vídeo diz se a câmera está online (ao vivo), offline (sem sinal) ou se não dá para saber. */
+  aoMudarSinal?: (online: boolean | undefined) => void
   /** Estilo extra do vídeo (o zoom do quadro aplica `transform` aqui). */
   estiloVideo?: React.CSSProperties
 }
 
-export function PlayerCamera({ src, titulo, className, permiteSom = false, estiloVideo }: PlayerCameraProps) {
+export function PlayerCamera({ src, titulo, className, permiteSom = false, aoMudarSinal, estiloVideo }: PlayerCameraProps) {
   const caixa = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const visivel = useVisivel(caixa)
@@ -63,6 +65,15 @@ export function PlayerCamera({ src, titulo, className, permiteSom = false, estil
   // O vídeo sempre começa mudo: o navegador só deixa tocar sozinho sem som,
   // e o som só liga com um clique da pessoa.
   const [somLigado, setSomLigado] = useState(false)
+
+  const avisarSinal = useRef(aoMudarSinal)
+  avisarSinal.current = aoMudarSinal
+  useEffect(() => {
+    // Entre uma tentativa e outra vale o último sinal.
+    if (estado === 'conectando') return
+    avisarSinal.current?.(estado === 'ao_vivo' ? true : codigo === CODIGO_SEM_SINAL ? false : undefined)
+  }, [estado, codigo])
+  useEffect(() => () => avisarSinal.current?.(undefined), [])
 
   // O atributo `muted` do React só vale na primeira renderização; o som é
   // controlado direto no elemento (também depois de reconectar).
@@ -131,7 +142,7 @@ export function PlayerCamera({ src, titulo, className, permiteSom = false, estil
         </div>
       )}
       {estado === 'ao_vivo' && (
-        <span className="absolute left-2 top-2 rounded-sm bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+        <span className="absolute left-2 top-2 rounded-sm bg-red-600 px-1.5 py-0.5 text-xs font-medium text-white">
           Ao vivo
         </span>
       )}

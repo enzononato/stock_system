@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label'
 import { Pagination } from '@/components/ui/Pagination'
 import { StatBlock } from '@/components/ui/StatBlock'
 import { StatusPill } from '@/components/ui/StatusPill'
+import { useTrazerParaVista } from '@/hooks/useTrazerParaVista'
 import { usePageSize } from '@/hooks/usePageSize'
 import { statusTone } from '@/lib/status'
 import { toast } from '@/components/ui/toast'
@@ -197,14 +198,19 @@ export default function UnidadesPage() {
 
   const { data: unidades = [], isLoading } = useQuery({
     queryKey: ['unidades', { includeInactive: showInactive }],
+    meta: { avisarFalha: true },
     queryFn: () => listUnidades(showInactive ? { include_inactive: true } : undefined),
   })
 
   const { data: indicadores, isLoading: indicadoresLoading } = useQuery({
     queryKey: ['unidades', indicadoresUnidadeId, 'indicadores'],
+    meta: { avisarFalha: true },
     queryFn: () => getIndicadoresUnidade(indicadoresUnidadeId as number),
     enabled: indicadoresUnidadeId !== null,
   })
+
+  const formRef = useTrazerParaVista<HTMLFormElement>(editingId)
+  const indicadoresRef = useTrazerParaVista<HTMLDivElement>(indicadoresUnidadeId)
 
   // Criar, editar e inativar uma unidade muda o que os seletores de
   // Cadastrar/Emprestar oferecem (GET /api/constants → revendas) — sem esta
@@ -440,14 +446,12 @@ export default function UnidadesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Estrutura Organizacional"
-        eyebrowDetail="Unidades e Revendas"
         title="Unidades"
         description='Dados jurídicos e fiscais das unidades (antigas "revendas") e indicadores por unidade.'
       />
 
       {/* Criar / editar unidade */}
-      <form onSubmit={handleSubmit} className="rounded-md border border-border bg-surface p-5 space-y-4 max-w-3xl">
+      <form ref={formRef} onSubmit={handleSubmit} className="rounded-md border border-border bg-surface p-5 space-y-4 max-w-3xl">
         <PanelHeader
           title={editingId !== null ? `Editar Unidade #${editingId}` : 'Nova Unidade'}
           description="Dados jurídicos, fiscais e de localização da unidade."
@@ -515,7 +519,7 @@ export default function UnidadesPage() {
             <div className="flex items-center gap-2">
               <Label htmlFor="unidade-cep">CEP</Label>
               {editingId !== null && !form.cep && (
-                <StatusPill status="Não informado" tone="pending" className="text-[10px]" />
+                <StatusPill status="Não informado" tone="pending" className="text-xs" />
               )}
             </div>
             <Input
@@ -619,9 +623,9 @@ export default function UnidadesPage() {
           </div>
 
           <div className="rounded-md border border-border bg-surface">
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[720px] text-left text-body-sm">
-                <thead className="bg-brand-soft text-brand-soft-foreground">
+                <thead className="bg-surface-alt text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-4 py-2.5 text-caption font-semibold">Nome</th>
                     <th scope="col" className="px-4 py-2.5 text-caption font-semibold">Razão Social</th>
@@ -694,7 +698,7 @@ export default function UnidadesPage() {
 
       {/* Indicadores */}
       {indicadoresUnidadeId !== null && (
-        <div className="rounded-md border border-border bg-surface p-5 space-y-4">
+        <div ref={indicadoresRef} className="rounded-md border border-border bg-surface p-5 space-y-4">
           <PanelHeader
             title={`Indicadores — ${unidadeSelecionadaIndicadores?.nome ?? `Unidade #${indicadoresUnidadeId}`}`}
             actions={

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SEM_ZOOM, aplicarRoda, arrastar } from './zoom'
+import { SEM_ZOOM, aplicarRoda, aplicarZoom, arrastar } from './zoom'
 
 const tamanho = { largura: 400, altura: 300 }
 
@@ -40,5 +40,19 @@ describe('arrastar a imagem ampliada', () => {
 
   it('sem zoom não move', () => {
     expect(arrastar(SEM_ZOOM, 30, 30, tamanho)).toEqual(SEM_ZOOM)
+  })
+})
+
+describe('zoom pelos botões e pelo clique', () => {
+  it('multiplica a escala mantendo o ponto no lugar', () => {
+    const z = aplicarZoom(SEM_ZOOM, 2.5, { x: 100, y: 60 }, tamanho)
+    expect(z.escala).toBeCloseTo(2.5)
+    expect(100 * z.escala + z.x).toBeCloseTo(100)
+    expect(60 * z.escala + z.y).toBeCloseTo(60)
+  })
+
+  it('respeita os limites', () => {
+    expect(aplicarZoom(SEM_ZOOM, 100, { x: 0, y: 0 }, tamanho).escala).toBe(8)
+    expect(aplicarZoom(SEM_ZOOM, 0.5, { x: 0, y: 0 }, tamanho)).toEqual(SEM_ZOOM)
   })
 })

@@ -94,6 +94,8 @@ describe('RemovePage — checkbox de ciência de irreversibilidade', () => {
     // Rótulo do botão segue a FT_STC ("Confirmar Baixa Definitiva").
     const botaoConfirmar = await screen.findByRole('button', { name: /Confirmar Baixa Definitiva/i })
     expect(botaoConfirmar).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: /Motivo Formal da Remoção/ })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Estou ciente/ })).not.toBeChecked()
 
     await selecionarEquipamentoEMotivo(user)
     // Equipamento e motivo escolhidos, mas a ciência ainda não foi marcada.

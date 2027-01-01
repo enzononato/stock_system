@@ -2,7 +2,9 @@
 import pytest
 
 from app.schemas.acessos import MSG_SEM_SENHA
-from tests.acessos_helpers import auditoria, contar, criar_sistema
+from tests.acessos_helpers import (
+    CPF_JOAO, auditoria, contar, criar_acesso, criar_colaborador, criar_sistema, definir_pacote,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -91,6 +93,59 @@ def test_senha_no_corpo_do_sistema_422(client_gestor):
     assert r.status_code == 422
     assert r.json()["detail"] == MSG_SEM_SENHA
     assert contar("sistemas", "nome='X'") == 0
+
+
+def test_sistema_com_site_programa_e_suporte(client_gestor):
+    r = client_gestor.post("/api/acessos/sistemas", json={
+        "nome": "Vendas", "tipo": "site", "endereco": "vendas.teste/login", "suporte": " Fornecedor, ramal 10 ",
+    })
+    assert r.status_code == 201, r.text
+    assert (r.json()["endereco"], r.json()["suporte"]) == ("https://vendas.teste/login", "Fornecedor, ramal 10")
+    r = client_gestor.put(f"/api/acessos/sistemas/{r.json()['id']}", json={
+        "tipo": "programa", "endereco": r"\\servidor\instaladores\vendas.msi",
+    })
+    assert (r.json()["tipo"], r.json()["endereco"]) == ("programa", r"\\servidor\instaladores\vendas.msi")
+    assert client_gestor.get("/api/acessos/sistemas").json()[0]["tipo"] == "programa"
+
+
+@pytest.mark.parametrize("endereco", [
+    "javascript:alert(1)", "file:///c:/x", "https://", "https://maria:segredo@site.teste", "x" * 501,
+])
+def test_endereco_de_sistema_invalido_422(client_gestor, endereco):
+    r = client_gestor.post("/api/acessos/sistemas", json={"nome": "X", "tipo": "site", "endereco": endereco})
+    assert r.status_code == 422
+
+
+def test_catalogo_mostra_o_uso(client_tecnico):
+    ad, vpn = criar_sistema("AD"), criar_sistema("VPN")
+    maria, joao = criar_colaborador(), criar_colaborador("João", CPF_JOAO)
+    criar_acesso(maria, ad, "maria")
+    criar_acesso(maria, ad, "maria2")
+    criar_acesso(joao, ad, "joao", status="desativado")
+    definir_pacote("Vendedor", ad)
+    uso = {s["nome"]: (s["pessoas"], s["funcoes"]) for s in client_tecnico.get("/api/acessos/sistemas").json()}
+    assert uso == {"AD": (1, 1), "VPN": (0, 0)}
+    assert vpn
+
+
+def test_funcoes_dizem_a_quem_falta_acesso(client_tecnico, client_aprendiz):
+    ad, vpn = criar_sistema("AD"), criar_sistema("VPN")
+    antigo = criar_sistema("Antigo", ativo=False)
+    maria = criar_colaborador(cargo="VENDEDOR")
+    joao = criar_colaborador("João", CPF_JOAO, cargo="Vendedor ")
+    criar_colaborador("Ana", "39053344705", cargo="Vendedor", situacao="desligado")
+    definir_pacote("Vendedor", ad, vpn, antigo)
+    definir_pacote("Motorista", ad)
+    for s in (ad, vpn):
+        criar_acesso(maria, s, "maria")
+    criar_acesso(joao, vpn, "joao")
+    r = client_tecnico.get("/api/acessos/funcoes")
+    assert r.status_code == 200, r.text
+    assert r.json() == [
+        {"cargo": "Motorista", "pessoas": 0, "sem_acesso": []},
+        {"cargo": "Vendedor", "pessoas": 2, "sem_acesso": [{"colaborador_id": joao, "nome": "João", "faltam": ["AD"]}]},
+    ]
+    assert client_aprendiz.get("/api/acessos/funcoes").status_code == 403
 
 
 def test_definir_pacote_normaliza_e_substitui(client_gestor):

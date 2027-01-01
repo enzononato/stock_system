@@ -38,7 +38,7 @@ export function DetailTabs({ tabs, activeId, onSelect, label, children }: Detail
 
   return (
     <div>
-      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
+      <div role="tablist" aria-label={label} className="relative flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
         {tabs.map((tab, index) => {
           const selected = tab.id === activeId
           return (

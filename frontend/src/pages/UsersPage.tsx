@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { NiveisDeAcesso } from '@/components/usuarios/NiveisDeAcesso'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   listUsers,
@@ -93,7 +94,11 @@ export default function UsersPage() {
   const [emailEdicao, setEmailEdicao] = useState('')
   const [erroEdicao, setErroEdicao] = useState('')
 
-  const { data: users = [] } = useQuery({ queryKey: ['users'], queryFn: listUsers })
+  const { data: users = [] } = useQuery({
+    queryKey: ['users'],
+    queryFn: listUsers,
+    meta: { avisarFalha: true },
+  })
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -192,8 +197,6 @@ export default function UsersPage() {
   return (
     <div className="page-container-reading space-y-8">
       <PageHeader
-        eyebrow="Administração"
-        eyebrowDetail="Controle de Acesso"
         title="Usuários"
         description="Gerencie os usuários do sistema, seus e-mails e níveis de acesso."
       />
@@ -262,6 +265,8 @@ export default function UsersPage() {
         </div>
       </form>
 
+      <NiveisDeAcesso usuarios={users} />
+
       {/* Lista de usuários */}
       <section className="surface-panel p-6 space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -305,10 +310,10 @@ export default function UsersPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-body-sm">
             <thead>
-              <tr className="border-b border-border text-caption uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border text-caption text-muted-foreground">
                 <th className="py-2 pr-4 font-semibold">E-mail</th>
                 <th className="py-2 pr-4 font-semibold">Situação</th>
                 <th className="py-2 pr-4 font-semibold">Função</th>
@@ -329,7 +334,7 @@ export default function UsersPage() {
                   <tr key={u.id} className="border-b border-border last:border-0">
                     <td className="py-2.5 pr-4">
                       <span className="block font-medium text-foreground">{u.email ?? '—'}</span>
-                      <span className="block text-[11px] font-mono text-muted-foreground">#{u.id}</span>
+                      <span className="block text-xs font-mono text-muted-foreground">#{u.id}</span>
                     </td>
                     <td className="py-2.5 pr-4">
                       <PilulaDaConta user={u} />

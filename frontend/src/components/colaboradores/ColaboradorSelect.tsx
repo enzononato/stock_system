@@ -43,6 +43,7 @@ export function ColaboradorSelect({
 
   const { data } = useQuery({
     queryKey: ['colaboradores', 'select', { busca, somenteAtivos }],
+    meta: { avisarFalha: true },
     queryFn: () =>
       listColaboradores({
         busca: busca || undefined,
@@ -80,6 +81,7 @@ export function ColaboradorSelect({
         placeholder={placeholder}
         searchPlaceholder="Buscar por nome, CPF ou matrícula..."
         disabled={disabled}
+        haMais={(data?.total ?? 0) > items.length}
         emptyText="Nenhum colaborador encontrado."
         search={search}
         onSearchChange={setSearch}
