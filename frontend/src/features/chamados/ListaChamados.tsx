@@ -4,7 +4,8 @@ import { StatusPill } from '@/components/ui/StatusPill'
 import { haQuanto } from '@/features/monitoramento/monitoramento'
 import { upper } from '@/lib/format'
 import { formatDateTime } from '@/lib/utils'
-import { CATEGORIAS, PRIORIDADES, STATUS } from './rotulos'
+import { textoPrazo } from './prazo'
+import { CATEGORIAS, PRIORIDADES, STATUS, estaAberto } from './rotulos'
 
 /** Um chamado por linha. A prioridade só aparece quando foge do normal. */
 export function ListaChamados({ chamados }: { chamados: ChamadoResumo[] }) {
@@ -12,6 +13,7 @@ export function ListaChamados({ chamados }: { chamados: ChamadoResumo[] }) {
     <ul aria-label="Chamados" className="divide-y divide-border">
       {chamados.map((c) => {
         const prioridade = PRIORIDADES[c.prioridade]
+        const prazo = estaAberto(c.status) ? textoPrazo(c) : null
         const quem = [c.colaborador_nome && upper(c.colaborador_nome), upper(c.unidade_nome), c.item_descricao]
         return (
           <li key={c.id} className="relative flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-5 py-3.5 hover:bg-surface-alt">
@@ -29,6 +31,7 @@ export function ListaChamados({ chamados }: { chamados: ChamadoResumo[] }) {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
               {prioridade.tom !== 'neutral' && <StatusPill status={prioridade.rotulo} tone={prioridade.tom} />}
               <StatusPill status={STATUS[c.status].rotulo} tone={STATUS[c.status].tom} />
+              {prazo && (prazo.tom === 'neutral' ? <span className="num text-body-sm">{prazo.texto}</span> : <StatusPill status={prazo.texto} tone={prazo.tom} />)}
               <span className="text-body-sm text-muted-foreground">
                 {c.responsavel ? `com ${c.responsavel}` : c.encerrado_em ? '' : 'sem responsável'}
               </span>

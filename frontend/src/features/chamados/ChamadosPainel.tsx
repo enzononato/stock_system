@@ -4,6 +4,7 @@ import { listarChamados } from '@/api/chamados'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { haQuanto } from '@/features/monitoramento/monitoramento'
 import { upper } from '@/lib/format'
+import { textoPrazo } from './prazo'
 import { CHAVE_CHAMADOS, PRIORIDADES, STATUS } from './rotulos'
 
 const FILTROS = { situacao: 'abertos', limit: 5 } as const
@@ -37,7 +38,10 @@ export function ChamadosPainel() {
     <>
       <ul className="divide-y divide-border">
         {data.items.map((c) => {
-          const pill = PRIORIDADES[c.prioridade].tom === 'neutral' ? STATUS[c.status] : PRIORIDADES[c.prioridade]
+          const prazo = textoPrazo(c)
+          const pill =
+            prazo && prazo.tom !== 'neutral' ? { rotulo: prazo.texto, tom: prazo.tom }
+            : PRIORIDADES[c.prioridade].tom === 'neutral' ? STATUS[c.status] : PRIORIDADES[c.prioridade]
           return (
             <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
               <div className="min-w-0">

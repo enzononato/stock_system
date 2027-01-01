@@ -29,6 +29,13 @@ export const handlers = [
   http.get('/api/alertas', () => HttpResponse.json({ alertas: [], conferido_em: new Date().toISOString() })),
   http.get('/api/alertas/limites', () => HttpResponse.json([])),
 
+  // O Painel conta os chamados que passaram do prazo.
+  http.get('/api/chamados/resumo', () =>
+    HttpResponse.json({
+      abertos: 0, urgentes: 0, sem_responsavel: 0, atrasados: 0, resolvidos_30d: 0, no_prazo_pct: null, tempo_medio_horas: null, por_categoria: [],
+    })
+  ),
+
   // O Painel do Gestor confere se a cópia de segurança está em dia.
   http.get('/api/copias', () =>
     HttpResponse.json({ horario: '02:30', manter: 7, lugar_externo: true, problema: null, copias: [] })

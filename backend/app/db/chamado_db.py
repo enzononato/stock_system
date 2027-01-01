@@ -1,11 +1,12 @@
 """Chamados da TI. Datas em horário de Brasília, como nos termos e acessos."""
 import re
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from typing import Optional
 
+from app.core.expediente import Expediente, prazo
 from app.core.tempo import agora_local
 from app.db.database_mysql import get_cursor
-from app.schemas.chamados import STATUS_ABERTOS, STATUS_ENCERRADOS
+from app.schemas.chamados import STATUS_ABERTOS, STATUS_ATIVOS, STATUS_ENCERRADOS
 from app.services import audit
 from app.services.audit import AuditContext
 
@@ -23,6 +24,9 @@ _VINCULOS = {
     "unidade_id": ("unidades", "Unidade não encontrada."),
 }
 _JANELA_RESUMO = timedelta(days=30)
+# Prioridade → horas e se conta também à noite e no fim de semana
+_PRAZOS_PADRAO = {"urgente": (4, True), "alta": (8, False), "normal": (24, False), "baixa": (40, False)}
+_EXPEDIENTE_PADRAO = {"inicio": "08:00", "fim": "18:00", "dias": "12345", "avisar_antes_min": 60}
 
 
 class VinculoInvalido(ValueError):
@@ -46,6 +50,62 @@ def _travar(cur, chamado_id: int) -> Optional[dict]:
     return cur.fetchone()
 
 
+def _ler_prazos(cur) -> dict:
+    """O que o Gestor cadastrou; no que ele nunca mexeu, vale o padrão."""
+    cur.execute("SELECT prioridade, horas, corrido FROM chamado_prazos")
+    trocados = {linha["prioridade"]: (linha["horas"], bool(linha["corrido"])) for linha in cur.fetchall()}
+    prazos = [
+        {"prioridade": prioridade, "horas": horas, "corrido": corrido}
+        for prioridade, (horas, corrido) in {**_PRAZOS_PADRAO, **trocados}.items()
+    ]
+    cur.execute("SELECT inicio, fim, dias, avisar_antes_min FROM chamado_expediente WHERE id = 1")
+    linha = cur.fetchone() or _EXPEDIENTE_PADRAO
+    return {
+        "prazos": prazos,
+        "expediente": {"inicio": linha["inicio"], "fim": linha["fim"], "dias": [int(d) for d in linha["dias"]]},
+        "avisar_antes_min": linha["avisar_antes_min"],
+    }
+
+
+def _paradas(cur, chamado_id: int, agora: datetime) -> list[tuple[datetime, datetime]]:
+    """Quando o chamado ficou aguardando ou encerrado: nesse tempo o relógio não anda."""
+    cur.execute(
+        "SELECT para_status, ocorrido_em FROM chamado_andamentos "
+        "WHERE chamado_id = %s AND para_status IS NOT NULL ORDER BY id",
+        (chamado_id,),
+    )
+    paradas, parou_em = [], None
+    for passo in cur.fetchall():
+        if passo["para_status"] not in STATUS_ATIVOS:
+            parou_em = parou_em or passo["ocorrido_em"]
+        elif parou_em:
+            paradas.append((parou_em, passo["ocorrido_em"]))
+            parou_em = None
+    return [*paradas, (parou_em, agora)] if parou_em else paradas
+
+
+def _calcular_prazo(regras: dict, prioridade: str, aberto_em: datetime, paradas=()) -> datetime:
+    regra = next(p for p in regras["prazos"] if p["prioridade"] == prioridade)
+    quando = regras["expediente"]
+    expediente = None if regra["corrido"] else Expediente(
+        time.fromisoformat(quando["inicio"]), time.fromisoformat(quando["fim"]), frozenset(quando["dias"])
+    )
+    return prazo(aberto_em, regra["horas"], expediente, paradas)
+
+
+def _mudar_prazo(cur, regras: dict, chamado: dict, prioridade: str, agora: datetime) -> None:
+    """Refaz a conta desde a abertura. Prazo novo volta a avisar antes de vencer."""
+    novo = _calcular_prazo(regras, prioridade, chamado["aberto_em"], _paradas(cur, chamado["id"], agora))
+    if novo != chamado["prazo_em"]:
+        cur.execute("UPDATE chamados SET prazo_em = %s, prazo_avisado_em = NULL WHERE id = %s", (novo, chamado["id"]))
+
+
+def _com_atraso(chamado: dict, agora: datetime) -> dict:
+    fim = chamado["encerrado_em"] or agora
+    atrasado = chamado["status"] != "aguardando" and chamado["prazo_em"] is not None and chamado["prazo_em"] < fim
+    return {**chamado, "atrasado": atrasado}
+
+
 class ChamadoDBManager:
     def obter(self, chamado_id: int) -> Optional[dict]:
         with get_cursor(commit=False) as cur:
@@ -58,7 +118,7 @@ class ChamadoDBManager:
                 "WHERE chamado_id = %s ORDER BY id",
                 (chamado_id,),
             )
-            return {**chamado, "andamentos": list(cur.fetchall())}
+            return {**_com_atraso(chamado, agora_local()), "andamentos": list(cur.fetchall())}
 
     def listar(
         self,
@@ -75,7 +135,11 @@ class ChamadoDBManager:
         """Abertos: do mais urgente ao mais antigo. Encerrados e todos: do mais recente ao mais antigo."""
         condicoes: list[str] = []
         params: list = []
-        grupo = {"abertos": STATUS_ABERTOS, "encerrados": STATUS_ENCERRADOS}.get(situacao)
+        agora = agora_local()
+        grupo = {"abertos": STATUS_ABERTOS, "encerrados": STATUS_ENCERRADOS, "atrasados": STATUS_ATIVOS}.get(situacao)
+        if situacao == "atrasados":
+            condicoes.append("ch.prazo_em < %s")
+            params.append(agora)
         if grupo:
             condicoes.append(f"ch.status IN ({', '.join(['%s'] * len(grupo))})")
             params += grupo
@@ -99,7 +163,7 @@ class ChamadoDBManager:
         where = f" WHERE {' AND '.join(condicoes)}" if condicoes else ""
         ordem = (
             "FIELD(ch.prioridade, 'urgente', 'alta', 'normal', 'baixa'), ch.aberto_em, ch.id"
-            if situacao == "abertos"
+            if situacao in ("abertos", "atrasados")
             else "COALESCE(ch.encerrado_em, ch.aberto_em) DESC, ch.id DESC"
         )
         with get_cursor(commit=False) as cur:
@@ -109,10 +173,11 @@ class ChamadoDBManager:
             )
             total = cur.fetchone()["total"]
             cur.execute(f"{_SELECT}{where} ORDER BY {ordem} LIMIT %s OFFSET %s", [*params, limit, offset])
-            return list(cur.fetchall()), total
+            return [_com_atraso(linha, agora) for linha in cur.fetchall()], total
 
     def resumo(self) -> dict:
-        desde = agora_local() - _JANELA_RESUMO
+        agora = agora_local()
+        desde = agora - _JANELA_RESUMO
         abertos = ", ".join(["%s"] * len(STATUS_ABERTOS))
         with get_cursor(commit=False) as cur:
             cur.execute(
@@ -123,7 +188,13 @@ class ChamadoDBManager:
             )
             resumo = dict(cur.fetchone())
             cur.execute(
-                "SELECT COUNT(*) AS total, AVG(TIMESTAMPDIFF(MINUTE, aberto_em, encerrado_em)) AS minutos "
+                f"SELECT COUNT(*) AS atrasados FROM chamados WHERE prazo_em < %s AND status IN ({', '.join(['%s'] * len(STATUS_ATIVOS))})",
+                (agora, *STATUS_ATIVOS),
+            )
+            resumo.update(cur.fetchone())
+            cur.execute(
+                "SELECT COUNT(*) AS total, AVG(TIMESTAMPDIFF(MINUTE, aberto_em, encerrado_em)) AS minutos, "
+                "100 * AVG(encerrado_em <= prazo_em) AS no_prazo "
                 "FROM chamados WHERE status = 'resolvido' AND encerrado_em >= %s",
                 (desde,),
             )
@@ -139,8 +210,67 @@ class ChamadoDBManager:
             **resumo,
             "resolvidos_30d": resolvidos["total"],
             "tempo_medio_horas": None if minutos is None else round(float(minutos) / 60, 1),
+            "no_prazo_pct": None if resolvidos["no_prazo"] is None else round(float(resolvidos["no_prazo"])),
             "por_categoria": por_categoria,
         }
+
+    # ---------- prazos ----------
+
+    def prazos(self) -> dict:
+        with get_cursor(commit=False) as cur:
+            return _ler_prazos(cur)
+
+    def salvar_prazos(self, ctx: AuditContext, novos: dict) -> dict:
+        """Vale para os próximos e para os que estão em aberto."""
+        agora, quando = agora_local(), novos["expediente"]
+        with get_cursor() as cur:
+            antes = _ler_prazos(cur)
+            for p in novos["prazos"]:
+                cur.execute(
+                    "REPLACE INTO chamado_prazos (prioridade, horas, corrido) VALUES (%s, %s, %s)",
+                    (p["prioridade"], p["horas"], p["corrido"]),
+                )
+            cur.execute(
+                "REPLACE INTO chamado_expediente (id, inicio, fim, dias, avisar_antes_min) VALUES (1, %s, %s, %s, %s)",
+                (quando["inicio"], quando["fim"], "".join(map(str, quando["dias"])), novos["avisar_antes_min"]),
+            )
+            regras = _ler_prazos(cur)
+            self._refazer(cur, regras, agora)
+            audit.record(ctx, "chamado_prazos", 1, "editar", antes=antes, depois=regras, cur=cur)
+            return regras
+
+    def preencher_prazos(self) -> None:
+        """Chamado aberto antes de existir prazo ganha o dele."""
+        with get_cursor() as cur:
+            self._refazer(cur, _ler_prazos(cur), agora_local(), so_sem_prazo=True)
+
+    @staticmethod
+    def _refazer(cur, regras: dict, agora: datetime, *, so_sem_prazo: bool = False) -> None:
+        cur.execute(
+            "SELECT id, prioridade, aberto_em, prazo_em FROM chamados "
+            f"WHERE status IN ({', '.join(['%s'] * len(STATUS_ABERTOS))}){' AND prazo_em IS NULL' if so_sem_prazo else ''} FOR UPDATE",
+            STATUS_ABERTOS,
+        )
+        for chamado in cur.fetchall():
+            _mudar_prazo(cur, regras, chamado, chamado["prioridade"], agora)
+
+    def vencendo(self, ate: datetime) -> list[dict]:
+        """Em atendimento, com prazo até `ate` e sem aviso ainda, com o e-mail de quem cuida."""
+        with get_cursor(commit=False) as cur:
+            cur.execute(
+                "SELECT ch.id, ch.titulo, ch.prazo_em, us.email FROM chamados ch "
+                "LEFT JOIN usuarios us ON us.username = ch.responsavel "
+                f"WHERE ch.status IN ({', '.join(['%s'] * len(STATUS_ATIVOS))}) "
+                "AND ch.prazo_em <= %s AND ch.prazo_avisado_em IS NULL ORDER BY ch.prazo_em, ch.id",
+                (*STATUS_ATIVOS, ate),
+            )
+            return list(cur.fetchall())
+
+    def marcar_avisados(self, ids: list[int], agora: datetime) -> None:
+        with get_cursor() as cur:
+            cur.execute(
+                f"UPDATE chamados SET prazo_avisado_em = %s WHERE id IN ({', '.join(['%s'] * len(ids))})", (agora, *ids)
+            )
 
     def criar(self, ctx: AuditContext, dados: dict) -> int:
         agora = agora_local()
@@ -149,7 +279,10 @@ class ChamadoDBManager:
             if dados.get("unidade_id") is None and dados.get("colaborador_id") is not None:
                 cur.execute("SELECT unidade_id FROM colaboradores WHERE id = %s", (dados["colaborador_id"],))
                 dados = {**dados, "unidade_id": cur.fetchone()["unidade_id"]}
-            linha = {**dados, "aberto_por": ctx.username, "aberto_em": agora, "atualizado_em": agora}
+            linha = {
+                **dados, "aberto_por": ctx.username, "aberto_em": agora, "atualizado_em": agora,
+                "prazo_em": _calcular_prazo(_ler_prazos(cur), dados.get("prioridade", "normal"), agora),
+            }
             cur.execute(
                 f"INSERT INTO chamados ({', '.join(linha)}) VALUES ({', '.join(['%s'] * len(linha))})",
                 list(linha.values()),
@@ -164,11 +297,14 @@ class ChamadoDBManager:
             if antes is None:
                 return False
             _exigir_vinculos(cur, dados)
+            agora = agora_local()
             sets = ", ".join(f"{campo} = %s" for campo in dados)
             cur.execute(
                 f"UPDATE chamados SET {sets}, atualizado_em = %s WHERE id = %s",
-                [*dados.values(), agora_local(), chamado_id],
+                [*dados.values(), agora, chamado_id],
             )
+            if antes["status"] in STATUS_ABERTOS and dados.get("prioridade", antes["prioridade"]) != antes["prioridade"]:
+                _mudar_prazo(cur, _ler_prazos(cur), antes, dados["prioridade"], agora)
             audit.record(
                 ctx, "chamado", chamado_id, "editar", antes={k: antes[k] for k in dados}, depois=dados, cur=cur
             )
@@ -207,6 +343,9 @@ class ChamadoDBManager:
                 f"UPDATE chamados SET {sets}atualizado_em = %s WHERE id = %s",
                 [*mudancas.values(), agora, chamado_id],
             )
+            if para_status:
+                # Antes de gravar o passo: a parada que termina agora ainda está aberta no histórico.
+                _mudar_prazo(cur, _ler_prazos(cur), antes, antes["prioridade"], agora)
             if texto or para_status:
                 cur.execute(
                     "INSERT INTO chamado_andamentos (chamado_id, texto, para_status, por_usuario, ocorrido_em) "

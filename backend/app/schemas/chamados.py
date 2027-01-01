@@ -1,8 +1,8 @@
 """Schemas dos chamados da TI."""
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.validators import blank_to_none
 
@@ -12,6 +12,9 @@ StatusChamado = Literal["aberto", "em_atendimento", "aguardando", "resolvido", "
 
 STATUS_ABERTOS = ("aberto", "em_atendimento", "aguardando")
 STATUS_ENCERRADOS = ("resolvido", "cancelado")
+# O prazo só corre nestes: aguardando a pessoa, a peça ou o fornecedor, o relógio para.
+STATUS_ATIVOS = ("aberto", "em_atendimento")
+PRIORIDADES = ("urgente", "alta", "normal", "baixa")
 LIMITE_TEXTO = 2000
 
 
@@ -117,6 +120,10 @@ class ChamadoResumo(BaseModel):
     aberto_em: datetime
     encerrado_em: Optional[datetime]
     atualizado_em: datetime
+    # `None` = aberto antes de existir prazo
+    prazo_em: Optional[datetime]
+    # Passou do prazo, ou foi encerrado depois dele
+    atrasado: bool
 
 
 class Chamado(ChamadoResumo):
@@ -135,8 +142,53 @@ class ResumoChamados(BaseModel):
     abertos: int
     urgentes: int
     sem_responsavel: int
+    # Passaram do prazo e ninguém está esperando resposta de fora
+    atrasados: int
     resolvidos_30d: int
+    # Dos resolvidos nos últimos 30 dias. None = nenhum com prazo.
+    no_prazo_pct: Optional[int]
     # Da abertura à solução, nos resolvidos dos últimos 30 dias. None = nenhum.
     tempo_medio_horas: Optional[float]
     # Abertos nos últimos 30 dias, da categoria com mais chamados para a com menos.
     por_categoria: list[TotalCategoria]
+
+
+class PrazoPrioridade(BaseModel):
+    prioridade: Prioridade
+    horas: int = Field(ge=1, le=720)
+    # Conta também à noite e no fim de semana
+    corrido: bool
+
+
+Hora = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+
+
+class ExpedienteTI(BaseModel):
+    inicio: Hora
+    fim: Hora
+    # 1 = segunda a 7 = domingo
+    dias: list[Annotated[int, Field(ge=1, le=7)]] = Field(min_length=1)
+
+    @field_validator("dias")
+    @classmethod
+    def _v_dias(cls, v: list[int]) -> list[int]:
+        return sorted(set(v))
+
+    @model_validator(mode="after")
+    def _v_ordem(self):
+        if self.inicio >= self.fim:
+            raise ValueError("O fim do expediente precisa ser depois do início.")
+        return self
+
+
+class PrazosChamados(BaseModel):
+    prazos: list[PrazoPrioridade]
+    expediente: ExpedienteTI
+    avisar_antes_min: int = Field(ge=0, le=1440)
+
+    @field_validator("prazos")
+    @classmethod
+    def _v_prazos(cls, v: list[PrazoPrioridade]) -> list[PrazoPrioridade]:
+        if sorted(p.prioridade for p in v) != sorted(PRIORIDADES):
+            raise ValueError("Informe um prazo para cada prioridade.")
+        return v

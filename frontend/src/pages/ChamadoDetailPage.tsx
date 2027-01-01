@@ -20,6 +20,7 @@ import { StatusPill } from '@/components/ui/StatusPill'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { textareaClass } from '@/features/chamados/NovoChamadoDialog'
+import { textoPrazo } from '@/features/chamados/prazo'
 import { CATEGORIAS, CHAVE_CHAMADOS, PRIORIDADES, STATUS, estaAberto } from '@/features/chamados/rotulos'
 import { selectClass } from '@/features/monitoramento/FiltroSelect'
 import { haQuanto } from '@/features/monitoramento/monitoramento'
@@ -82,6 +83,7 @@ export default function ChamadoDetailPage() {
   if (error || !chamado) return <ErrorState error={error} onRetry={() => void refetch()} />
 
   const aberto = estaAberto(chamado.status)
+  const prazo = textoPrazo(chamado)
   const comigo = chamado.responsavel === user?.username
 
   return (
@@ -94,6 +96,7 @@ export default function ChamadoDetailPage() {
             {PRIORIDADES[chamado.prioridade].tom !== 'neutral' && (
               <StatusPill status={PRIORIDADES[chamado.prioridade].rotulo} tone={PRIORIDADES[chamado.prioridade].tom} />
             )}
+            {prazo && <StatusPill status={prazo.texto} tone={prazo.tom} />}
           </div>
           <h1 className="text-heading-lg font-semibold tracking-tight">
             <span className="num font-normal text-muted-foreground">#{chamado.id}</span> {chamado.titulo}
@@ -150,6 +153,7 @@ export default function ChamadoDetailPage() {
             </select>
           </div>
           <dl className="space-y-3">
+            {chamado.prazo_em && chamado.status !== 'aguardando' && <Dado rotulo="Prazo">{formatDateTime(chamado.prazo_em)}</Dado>}
             <Dado rotulo="Responsável">{chamado.responsavel ?? 'Ninguém ainda'}</Dado>
             <Dado rotulo="Quem pediu">
               {chamado.colaborador_id !== null ? (

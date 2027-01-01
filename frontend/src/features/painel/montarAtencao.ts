@@ -24,6 +24,8 @@ interface Fontes {
   alertas?: Alerta[]
   /** O que passou dos limites cadastrados. */
   ativos?: AlertaRede[]
+  /** Chamados que passaram do prazo. */
+  chamadosAtrasados?: number
   /** O que há de errado com a cópia de segurança (só o Gestor recebe). */
   copia?: string | null
 }
@@ -38,7 +40,7 @@ const CAUSAS = 4
 const rede = (tipo: string) => `/monitoramento?aba=equipamentos&tipo=${encodeURIComponent(tipo)}`
 
 /** O que a TI precisa olhar agora, de todas as áreas: primeiro o que parou, depois o que vai parar. */
-export function montarAtencao({ zabbix, links = [], servidores = [], sites = [], alertas = [], ativos = [], copia }: Fontes): ItemAtencao[] {
+export function montarAtencao({ zabbix, links = [], servidores = [], sites = [], alertas = [], ativos = [], chamadosAtrasados = 0, copia }: Fontes): ItemAtencao[] {
   const passouDoLimite = ativos.map((a): ItemAtencao => ({
     chave: `limite-${a.id}`,
     texto: a.alvo_nome,
@@ -79,6 +81,14 @@ export function montarAtencao({ zabbix, links = [], servidores = [], sites = [],
       detalhe: `Ficou no ar ${pct.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do tempo`,
       link: '/sites',
       tom: 'maintenance',
+    })
+  }
+  if (chamadosAtrasados > 0) {
+    vaiParar.push({
+      chave: 'chamados-atrasados',
+      texto: chamadosAtrasados === 1 ? '1 chamado passou do prazo' : `${chamadosAtrasados} chamados passaram do prazo`,
+      link: '/chamados?situacao=atrasados',
+      tom: 'danger',
     })
   }
   for (const s of servidores) {

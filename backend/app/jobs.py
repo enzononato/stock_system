@@ -10,7 +10,7 @@ from app.db.colaborador_db import (
     executar_sincronizacao,
 )
 from app.db.token_db import TokenDBManager
-from app.services import alertas, copia_seguranca, scheduler, sites
+from app.services import alertas, copia_seguranca, prazos, scheduler, sites
 from app.services.audit import AuditContext
 from app.services.colaboradores_source import ColaboradoresSourceError, fonte_configurada
 
@@ -69,6 +69,7 @@ def registrar_jobs() -> None:
     registrar(copia_seguranca.JOB, copia_seguranca.tarefa_diaria, diariamente_as=cfg.COPIA_HORA)
     registrar("visitar_sites", sites.visitar_todos, a_cada_segundos=sites.INTERVALO_SEGUNDOS)
     registrar(JOB_ALERTAS, alertas.avaliar, a_cada_segundos=alertas.INTERVALO_SEGUNDOS)
+    registrar("prazos_chamados", prazos.conferir, a_cada_segundos=prazos.INTERVALO_SEGUNDOS)
     if fonte_configurada() == "api":
         # APIs do Tangerino/Sólides: a cada COLABORADORES_SYNC_MINUTOS (não depende da URL do Postgres).
         registrar(

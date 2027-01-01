@@ -66,6 +66,12 @@ describe('montarAtencao', () => {
     ])
   })
 
+  it('chamado atrasado entra na lista e leva à fila deles', () => {
+    expect(montarAtencao({ chamadosAtrasados: 0 })).toEqual([])
+    expect(montarAtencao({ chamadosAtrasados: 1 })[0].texto).toBe('1 chamado passou do prazo')
+    expect(montarAtencao({ chamadosAtrasados: 3 })[0]).toMatchObject({ texto: '3 chamados passaram do prazo', link: '/chamados?situacao=atrasados' })
+  })
+
   it('cópia de segurança com problema entra na lista e leva à tela dela', () => {
     expect(montarAtencao({ copia: null })).toEqual([])
     expect(montarAtencao({ copia: 'Sem cópia de segurança há 3 dia(s)' })).toEqual([

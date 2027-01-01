@@ -31,6 +31,8 @@ const chamado: Chamado = {
   aberto_em: '2026-12-20T09:00:00',
   encerrado_em: null,
   atualizado_em: '2026-12-20T09:00:00',
+  prazo_em: '2026-12-20T13:00:00',
+  atrasado: true,
   descricao: 'Faz barulho e para.',
   encerrado_por: null,
   solucao: null,
@@ -41,7 +43,9 @@ const resumo = {
   abertos: 4,
   urgentes: 1,
   sem_responsavel: 2,
+  atrasados: 3,
   resolvidos_30d: 9,
+  no_prazo_pct: 78,
   tempo_medio_horas: 60,
   por_categoria: [
     { categoria: 'impressora', total: 6 },
@@ -96,8 +100,53 @@ describe('ChamadosPage', () => {
     expect(within(linha).getByText('Impressora, ANA SOUZA, JUAZEIRO, Impressora HP M404')).toBeInTheDocument()
     expect(within(linha).getByText('Urgente')).toBeInTheDocument()
     expect(within(linha).getByText('sem responsável')).toBeInTheDocument()
+    expect(within(linha).getByText(/^Atrasado há/)).toBeInTheDocument()
     expect(consultas[0].get('situacao')).toBe('abertos')
     expect(within(await screen.findByRole('region', { name: 'Números dos chamados' })).getByText('2,5 dias')).toBeInTheDocument()
+  })
+
+  it('abre já nos atrasados quando vem do aviso do Painel', async () => {
+    abrir('/chamados?situacao=atrasados')
+    expect(await screen.findByLabelText('Situação')).toHaveValue('atrasados')
+    await waitFor(() => expect(consultas[0].get('situacao')).toBe('atrasados'))
+    expect(screen.getByText('78% no prazo, 30 dias')).toBeInTheDocument()
+  })
+
+  it('o Gestor muda os prazos; expediente sem dia não salva', async () => {
+    const prazos = {
+      prazos: [
+        { prioridade: 'urgente', horas: 4, corrido: true }, { prioridade: 'alta', horas: 8, corrido: false },
+        { prioridade: 'normal', horas: 24, corrido: false }, { prioridade: 'baixa', horas: 40, corrido: false },
+      ],
+      expediente: { inicio: '08:00', fim: '18:00', dias: [1] },
+      avisar_antes_min: 60,
+    }
+    let enviado: unknown
+    server.use(
+      http.get('/api/chamados/prazos', () => HttpResponse.json(prazos)),
+      http.put('/api/chamados/prazos', async ({ request }) => {
+        enviado = await request.json()
+        return HttpResponse.json(enviado as object)
+      })
+    )
+    const user = userEvent.setup()
+    abrir()
+    await user.click(await screen.findByRole('button', { name: 'Prazos' }))
+    const janela = within(await screen.findByRole('dialog'))
+    const alta = await janela.findByLabelText('Alta')
+    await user.clear(alta)
+    await user.type(alta, '6')
+    await user.click(janela.getByRole('button', { name: 'Seg' }))
+    expect(janela.getByRole('alert')).toHaveTextContent('Marque pelo menos um dia de trabalho.')
+    expect(janela.getByRole('button', { name: 'Salvar prazos' })).toBeDisabled()
+    await user.click(janela.getByRole('button', { name: 'Sáb' }))
+    await user.click(janela.getByRole('button', { name: 'Salvar prazos' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(enviado).toEqual({
+      ...prazos,
+      prazos: prazos.prazos.map((p) => (p.prioridade === 'alta' ? { ...p, horas: 6 } : p)),
+      expediente: { inicio: '08:00', fim: '18:00', dias: [6] },
+    })
   })
 
   it('filtra pelos meus, pela situação e pelo assunto mais pedido', async () => {

@@ -2,6 +2,7 @@
 
 - GET  /api/chamados            lista com filtros; sem `situacao`, só os abertos
 - GET  /api/chamados/resumo     números dos últimos 30 dias
+- GET e PUT /api/chamados/prazos   prazo por prioridade e expediente; só o Gestor altera
 - POST /api/chamados, GET e PUT /api/chamados/{id}
 - POST /api/chamados/{id}/andamentos   comentário, mudança de situação ou assumir
 """
@@ -10,9 +11,10 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.db.chamado_db import ChamadoDBManager, VinculoInvalido
-from app.dependencies import CurrentUser, get_audit_context, gestor_or_tecnico
+from app.dependencies import CurrentUser, get_audit_context, gestor_only, gestor_or_tecnico
 from app.schemas.chamados import (
-    AndamentoCreate, Categoria, Chamado, ChamadoCreate, ChamadoResumo, ChamadoUpdate, ResumoChamados,
+    AndamentoCreate, Categoria, Chamado, ChamadoCreate, ChamadoResumo, ChamadoUpdate, PrazosChamados,
+    ResumoChamados,
 )
 from app.schemas.common import Paginated
 from app.services.audit import AuditContext
@@ -35,7 +37,7 @@ def _obter(db: ChamadoDBManager, chamado_id: int) -> dict:
 
 @router.get("", response_model=Paginated[ChamadoResumo])
 def listar_chamados(
-    situacao: Literal["abertos", "encerrados", "todos"] = "abertos",
+    situacao: Literal["abertos", "atrasados", "encerrados", "todos"] = "abertos",
     meus: bool = False,
     categoria: Optional[Categoria] = None,
     colaborador_id: Optional[int] = None,
@@ -56,6 +58,20 @@ def listar_chamados(
 @router.get("/resumo", response_model=ResumoChamados)
 def resumo_dos_chamados(db: ChamadoDBManager = Depends(get_chamado_db)):
     return db.resumo()
+
+
+@router.get("/prazos", response_model=PrazosChamados)
+def ler_prazos(db: ChamadoDBManager = Depends(get_chamado_db)):
+    return db.prazos()
+
+
+@router.put("/prazos", response_model=PrazosChamados, dependencies=[Depends(gestor_only)])
+def mudar_prazos(
+    body: PrazosChamados,
+    db: ChamadoDBManager = Depends(get_chamado_db),
+    ctx: AuditContext = Depends(get_audit_context),
+):
+    return db.salvar_prazos(ctx, body.model_dump())
 
 
 @router.get("/{chamado_id}", response_model=Chamado)

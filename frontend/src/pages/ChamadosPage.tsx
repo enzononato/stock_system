@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
+import { Plus, Timer } from 'lucide-react'
 import {
   getResumoChamados,
   listarChamados,
@@ -19,8 +19,10 @@ import { StatBlock } from '@/components/ui/StatBlock'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { ListaChamados } from '@/features/chamados/ListaChamados'
 import { NovoChamadoDialog } from '@/features/chamados/NovoChamadoDialog'
+import { PrazosDialog } from '@/features/chamados/PrazosDialog'
 import { CATEGORIAS, CHAVE_CHAMADOS } from '@/features/chamados/rotulos'
 import { FiltroSelect, selectClass } from '@/features/monitoramento/FiltroSelect'
+import { useAuth } from '@/contexts/AuthContext'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { usePageSize } from '@/hooks/usePageSize'
 import { formatarDuracao } from '@/lib/format'
@@ -30,7 +32,10 @@ import { cn } from '@/lib/utils'
 export default function ChamadosPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const [situacao, setSituacao] = useState<SituacaoChamados>('abertos')
+  const { hasRole } = useAuth()
+  const [prazosAbertos, setPrazosAbertos] = useState(false)
+  // `?situacao=atrasados` vem do aviso do Painel.
+  const [situacao, setSituacao] = useState<SituacaoChamados>(params.get('situacao') === 'atrasados' ? 'atrasados' : 'abertos')
   const [categoria, setCategoria] = useState<CategoriaChamado | ''>('')
   const [meus, setMeus] = useState(false)
   const [busca, setBusca] = useState('')
@@ -85,7 +90,21 @@ export default function ChamadosPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Chamados" description="O que foi pedido à TI, quem está cuidando e desde quando." actions={botaoNovo} />
+      <PageHeader
+        title="Chamados"
+        description="O que foi pedido à TI, quem está cuidando e até quando."
+        actions={
+          <>
+            {hasRole('Gestor') && (
+              <Button variant="outline" onClick={() => setPrazosAbertos(true)}>
+                <Timer aria-hidden="true" />
+                Prazos
+              </Button>
+            )}
+            {botaoNovo}
+          </>
+        }
+      />
 
       {resumo.data && <Numeros resumo={resumo.data} />}
 
@@ -101,6 +120,7 @@ export default function ChamadosPage() {
                 onChange={(e) => filtrar(() => setSituacao(e.target.value as SituacaoChamados))}
               >
                 <option value="abertos">Em aberto</option>
+                <option value="atrasados">Atrasados</option>
                 <option value="encerrados">Encerrados</option>
                 <option value="todos">Todos</option>
               </select>
@@ -132,9 +152,9 @@ export default function ChamadosPage() {
             <ErrorState error={lista.error} onRetry={() => lista.refetch()} />
           ) : total === 0 ? (
             <EmptyState
-              title={filtrado ? 'Nenhum chamado com estes filtros' : situacao === 'abertos' ? 'Nenhum chamado em aberto' : 'Nenhum chamado ainda'}
-              description={filtrado ? 'Mude o assunto, a situação ou a busca.' : 'Quando alguém pedir ajuda, registre aqui para não se perder.'}
-              action={filtrado ? undefined : botaoNovo}
+              title={filtrado ? 'Nenhum chamado com estes filtros' : situacao === 'atrasados' ? 'Nenhum chamado atrasado' : situacao === 'abertos' ? 'Nenhum chamado em aberto' : 'Nenhum chamado ainda'}
+              description={filtrado ? 'Mude o assunto, a situação ou a busca.' : situacao === 'atrasados' ? 'Tudo o que está em aberto ainda está no prazo.' : 'Quando alguém pedir ajuda, registre aqui para não se perder.'}
+              action={filtrado || situacao === 'atrasados' ? undefined : botaoNovo}
             />
           ) : (
             <>
@@ -164,6 +184,7 @@ export default function ChamadosPage() {
         )}
       </div>
 
+      {prazosAbertos && <PrazosDialog onClose={() => setPrazosAbertos(false)} />}
       <NovoChamadoDialog open={novo} onOpenChange={abrirForm} onCreated={(c) => navigate(`/chamados/${c.id}`)} />
     </div>
   )
@@ -171,11 +192,12 @@ export default function ChamadosPage() {
 
 function Numeros({ resumo }: { resumo: ResumoChamados }) {
   return (
-    <section aria-label="Números dos chamados" className="surface-panel grid grid-cols-2 gap-x-6 gap-y-5 p-4 sm:grid-cols-3 sm:p-5 xl:grid-cols-5">
+    <section aria-label="Números dos chamados" className="surface-panel grid grid-cols-2 gap-x-6 gap-y-5 p-4 sm:grid-cols-3 sm:p-5 xl:grid-cols-6">
       <StatBlock label="Em aberto" value={resumo.abertos} />
+      <StatBlock label="Atrasados" value={resumo.atrasados} />
       <StatBlock label="Urgentes" value={resumo.urgentes} />
       <StatBlock label="Sem responsável" value={resumo.sem_responsavel} />
-      <StatBlock label="Resolvidos" value={resumo.resolvidos_30d} hint="nos últimos 30 dias" />
+      <StatBlock label="Resolvidos" value={resumo.resolvidos_30d} hint={resumo.no_prazo_pct === null ? 'nos últimos 30 dias' : `${resumo.no_prazo_pct}% no prazo, 30 dias`} />
       <StatBlock label="Tempo até resolver" value={formatarDuracao(resumo.tempo_medio_horas)} hint="em média, 30 dias" />
     </section>
   )
