@@ -41,7 +41,7 @@ function montar({ equipamentos, links = [], sites = [], atrasados = 0 }: { equip
     http.get('/api/zabbix/servidores', () => HttpResponse.json([])),
     http.get('/api/sites', () => HttpResponse.json(sites)),
     http.get('/api/chamados/resumo', () => HttpResponse.json({
-      abertos: 5, urgentes: 0, sem_responsavel: 2, atrasados, resolvidos_30d: 0, no_prazo_pct: null, tempo_medio_horas: null, por_categoria: [],
+      abertos: 5, urgentes: 0, sem_responsavel: 2, atrasados, resolvidos_30d: 0, no_prazo_pct: null, tempo_medio_horas: null, por_categoria: [], portal_ligado: false,
     }))
   )
   return abrir()

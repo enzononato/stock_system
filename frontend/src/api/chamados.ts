@@ -27,6 +27,8 @@ export interface ChamadoResumo {
   unidade_id: number | null
   unidade_nome: string | null
   responsavel: string | null
+  /** `portal` = aberto pela própria pessoa. */
+  origem: 'ti' | 'portal'
   aberto_por: string
   aberto_em: string
   encerrado_em: string | null
@@ -42,6 +44,9 @@ export interface Andamento {
   para_status: StatusChamado | null
   por_usuario: string
   ocorrido_em: string
+  /** Nota da TI: quem abriu pelo portal não lê. */
+  interno: boolean
+  pelo_colaborador: boolean
 }
 
 export interface Chamado extends ChamadoResumo {
@@ -62,6 +67,8 @@ export interface ResumoChamados {
   /** Da abertura à solução; `null` = nenhum resolvido em 30 dias. */
   tempo_medio_horas: number | null
   por_categoria: { categoria: CategoriaChamado; total: number }[]
+  /** Os colaboradores podem abrir chamado em `/ajuda`. */
+  portal_ligado: boolean
 }
 
 export interface PrazosChamados {
@@ -96,6 +103,7 @@ export interface NovoAndamento {
   texto?: string
   para_status?: StatusChamado
   assumir?: boolean
+  interno?: boolean
 }
 
 export async function listarChamados(params: FiltrosChamados = {}): Promise<Paginated<ChamadoResumo>> {

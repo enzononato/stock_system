@@ -107,6 +107,14 @@ export default function ChamadosPage() {
       />
 
       {resumo.data && <Numeros resumo={resumo.data} />}
+      {resumo.data?.portal_ligado && (
+        <p className="text-sm text-muted-foreground">
+          Os colaboradores abrem chamado em{' '}
+          <a href="/ajuda" target="_blank" rel="noreferrer" className="font-semibold text-brand-text hover:underline">
+            {`${window.location.origin}/ajuda`}
+          </a>
+        </p>
+      )}
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-label="Lista de chamados" className="surface-panel min-w-0">

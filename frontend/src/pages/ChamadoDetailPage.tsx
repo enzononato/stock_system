@@ -14,15 +14,15 @@ import {
   type PrioridadeChamado,
 } from '@/api/chamados'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateBlocks'
 import { StatusPill } from '@/components/ui/StatusPill'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/contexts/AuthContext'
-import { textareaClass } from '@/features/chamados/NovoChamadoDialog'
 import { textoPrazo } from '@/features/chamados/prazo'
 import { CATEGORIAS, CHAVE_CHAMADOS, PRIORIDADES, STATUS, estaAberto } from '@/features/chamados/rotulos'
-import { selectClass } from '@/features/monitoramento/FiltroSelect'
+import { selectClass, textareaClass } from '@/features/monitoramento/FiltroSelect'
 import { haQuanto } from '@/features/monitoramento/monitoramento'
 import { getErrorMessage } from '@/lib/api-error'
 import { upper } from '@/lib/format'
@@ -102,7 +102,8 @@ export default function ChamadoDetailPage() {
             <span className="num font-normal text-muted-foreground">#{chamado.id}</span> {chamado.titulo}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Aberto por {chamado.aberto_por} {haQuanto(chamado.aberto_em)}, em {formatDateTime(chamado.aberto_em)}
+            Aberto por {chamado.aberto_por} {chamado.origem === 'portal' && 'pelo portal '}
+            {haQuanto(chamado.aberto_em)}, em {formatDateTime(chamado.aberto_em)}
           </p>
         </div>
         {aberto && !comigo && (
@@ -201,6 +202,8 @@ function Andamentos({ andamentos }: { andamentos: Andamento[] }) {
         <li key={a.id} className="surface-panel px-4 py-3">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-sm">
             <span className="font-semibold">{a.por_usuario}</span>
+            {a.pelo_colaborador && <span className="text-muted-foreground">quem pediu</span>}
+            {a.interno && <span className="text-muted-foreground">só para a TI</span>}
             {a.para_status && <StatusPill status={STATUS[a.para_status].rotulo} tone={STATUS[a.para_status].tom} />}
             <time dateTime={a.ocorrido_em} className="ml-auto text-muted-foreground">
               {formatDateTime(a.ocorrido_em)}
@@ -222,6 +225,7 @@ interface ResponderProps {
 function Responder({ chamado, enviando, onEnviar }: ResponderProps) {
   const [texto, setTexto] = useState('')
   const [aviso, setAviso] = useState<string | null>(null)
+  const [interno, setInterno] = useState(false)
   const campo = useRef<HTMLTextAreaElement>(null)
   const aberto = estaAberto(chamado.status)
 
@@ -234,8 +238,9 @@ function Responder({ chamado, enviando, onEnviar }: ResponderProps) {
       return
     }
     try {
-      await onEnviar({ texto: escrito || undefined, para_status })
+      await onEnviar({ texto: escrito || undefined, para_status, interno: interno || undefined })
       setTexto('')
+      setInterno(false)
       setAviso(null)
     } catch {
       // O aviso de erro já apareceu; o texto continua no campo para tentar de novo.
@@ -263,6 +268,15 @@ function Responder({ chamado, enviando, onEnviar }: ResponderProps) {
         <p id="chamado-resposta-aviso" role="alert" className="text-sm text-destructive">
           {aviso}
         </p>
+      )}
+      {chamado.origem === 'portal' && (
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pb-1">
+          <Checkbox id="chamado-interno" checked={interno} onCheckedChange={setInterno} />
+          <Label htmlFor="chamado-interno">Só para a TI</Label>
+          <span className="text-sm text-muted-foreground">
+            {interno ? 'Quem pediu não vê este texto.' : 'Quem pediu lê este texto no portal e recebe por e-mail.'}
+          </span>
+        </div>
       )}
       <div className="flex flex-wrap gap-2">
         {aberto ? (

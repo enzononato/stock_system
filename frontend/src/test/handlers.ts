@@ -32,7 +32,7 @@ export const handlers = [
   // O Painel conta os chamados que passaram do prazo.
   http.get('/api/chamados/resumo', () =>
     HttpResponse.json({
-      abertos: 0, urgentes: 0, sem_responsavel: 0, atrasados: 0, resolvidos_30d: 0, no_prazo_pct: null, tempo_medio_horas: null, por_categoria: [],
+      abertos: 0, urgentes: 0, sem_responsavel: 0, atrasados: 0, resolvidos_30d: 0, no_prazo_pct: null, tempo_medio_horas: null, por_categoria: [], portal_ligado: false,
     })
   ),
 

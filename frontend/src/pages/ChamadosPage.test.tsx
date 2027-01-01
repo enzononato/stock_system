@@ -27,6 +27,7 @@ const chamado: Chamado = {
   unidade_id: 1,
   unidade_nome: 'Juazeiro',
   responsavel: null,
+  origem: 'ti',
   aberto_por: 'gestor.teste',
   aberto_em: '2026-12-20T09:00:00',
   encerrado_em: null,
@@ -51,6 +52,7 @@ const resumo = {
     { categoria: 'impressora', total: 6 },
     { categoria: 'rede', total: 3 },
   ],
+  portal_ligado: false,
 }
 
 let consultas: URLSearchParams[]
@@ -149,6 +151,12 @@ describe('ChamadosPage', () => {
     })
   })
 
+  it('com o portal ligado, mostra o endereço para passar aos colaboradores', async () => {
+    server.use(http.get('/api/chamados/resumo', () => HttpResponse.json({ ...resumo, portal_ligado: true })))
+    abrir()
+    expect(await screen.findByRole('link', { name: `${window.location.origin}/ajuda` })).toHaveAttribute('href', '/ajuda')
+  })
+
   it('filtra pelos meus, pela situação e pelo assunto mais pedido', async () => {
     const user = userEvent.setup()
     abrir()
@@ -199,7 +207,7 @@ describe('ChamadoDetailPage', () => {
   it('só resolve contando como foi', async () => {
     const enviados = aoAndar({
       status: 'resolvido',
-      andamentos: [{ id: 1, texto: 'Rolete trocado', para_status: 'resolvido', por_usuario: 'tecnico.teste', ocorrido_em: '2026-12-20T10:00:00' }],
+      andamentos: [{ id: 1, texto: 'Rolete trocado', para_status: 'resolvido', por_usuario: 'tecnico.teste', ocorrido_em: '2026-12-20T10:00:00', interno: false, pelo_colaborador: false }],
     })
     const user = userEvent.setup()
     abrir('/chamados/12')
@@ -211,6 +219,23 @@ describe('ChamadoDetailPage', () => {
     expect(await screen.findByRole('button', { name: 'Reabrir' })).toBeInTheDocument()
     expect(enviados).toEqual([{ texto: 'Rolete trocado', para_status: 'resolvido' }])
     expect(within(screen.getByRole('list', { name: 'Andamento' })).getByText('Rolete trocado')).toBeInTheDocument()
+  })
+
+  it('no chamado do portal, avisa quem lê e deixa anotar só para a TI', async () => {
+    const enviados = aoAndar({
+      origem: 'portal',
+      andamentos: [{ id: 1, texto: 'Terceira vez', para_status: null, por_usuario: 'tecnico.teste', ocorrido_em: '2026-12-20T10:00:00', interno: true, pelo_colaborador: false }],
+    })
+    server.use(http.get('/api/chamados/12', () => HttpResponse.json({ ...chamado, origem: 'portal' })))
+    const user = userEvent.setup()
+    abrir('/chamados/12')
+    expect(await screen.findByText(/recebe por e-mail/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Comentário ou solução'), 'Terceira vez')
+    await user.click(screen.getByLabelText('Só para a TI'))
+    await user.click(screen.getByRole('button', { name: 'Comentar' }))
+    expect(await screen.findByText('só para a TI')).toBeInTheDocument()
+    expect(enviados).toEqual([{ texto: 'Terceira vez', interno: true }])
+    expect(screen.getByLabelText('Só para a TI')).not.toBeChecked()
   })
 
   it('falha ao comentar mantém o texto escrito', async () => {

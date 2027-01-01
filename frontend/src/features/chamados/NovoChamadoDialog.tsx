@@ -15,12 +15,9 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toast } from '@/components/ui/toast'
-import { selectClass } from '@/features/monitoramento/FiltroSelect'
+import { selectClass, textareaClass } from '@/features/monitoramento/FiltroSelect'
 import { getErrorMessage } from '@/lib/api-error'
 import { CATEGORIAS, CHAVE_CHAMADOS, PRIORIDADES } from './rotulos'
-
-export const textareaClass =
-  'w-full rounded border border-input bg-surface-alt px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 interface Props {
   open: boolean

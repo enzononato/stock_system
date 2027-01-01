@@ -53,6 +53,7 @@ const SitesPage = telaSobDemanda(() => import('@/pages/SitesPage'))
 const ChamadosPage = telaSobDemanda(() => import('@/pages/ChamadosPage'))
 const ChamadoDetailPage = telaSobDemanda(() => import('@/pages/ChamadoDetailPage'))
 const CopiasPage = telaSobDemanda(() => import('@/pages/CopiasPage'))
+const PortalPage = telaSobDemanda(() => import('@/pages/PortalPage'))
 const TvPage = telaSobDemanda(() => import('@/pages/TvPage'))
 
 /**
@@ -86,6 +87,9 @@ export default function App() {
         <Route path="/redefinir-senha" element={<RedefinirSenhaPage />} />
         {/* Tela final do coletor: pública, porque o técnico já saiu da conta quando chega aqui. */}
         <Route path="/coletor/concluido" element={<ColetorConcluidoPage />} />
+
+        {/* Portal do colaborador: pública, com entrada própria por código no e-mail. */}
+        <Route path="/ajuda/*" element={<PortalPage />} />
 
         {/* Tela para deixar na TV da TI: ocupa tudo, sem menu. */}
         <Route

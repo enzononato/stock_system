@@ -3,6 +3,9 @@ import { Label } from '@/components/ui/label'
 export const selectClass =
   'flex h-9 w-full rounded border border-input bg-surface-alt px-3 py-2 text-sm text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40'
 
+export const textareaClass =
+  'w-full rounded border border-input bg-surface-alt px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+
 interface FiltroSelectProps {
   id: string
   rotulo: string
