@@ -59,7 +59,7 @@ function Lista({ titulo, chamados }: { titulo: string; chamados: ChamadoPortalRe
           <li key={c.id}>
             <Link
               to={`/ajuda/${c.id}`}
-              className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-medium">{c.titulo}</span>
