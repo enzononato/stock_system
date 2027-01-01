@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { server } from '@/test/server'
 import { renderWithClient } from '@/test/render'
 import App from '@/App'
+// O App baixa esta tela só quando abre: aqui ela já vem pronta, para o teste não depender da máquina.
+import '@/pages/ItemDetailPage'
 import { ThemeProvider } from '@/lib/theme'
 import EtiquetaRedirectPage from '@/pages/EtiquetaRedirectPage'
 import { PosLoginRedirect } from '@/features/etiquetas/PosLoginRedirect'
@@ -114,7 +116,6 @@ describe('App com /e/:id', () => {
       </ThemeProvider>
     )
 
-    // A tela do equipamento é baixada só quando aberta: com a máquina carregada, passa dos 5 s de costume.
-    await waitFor(() => expect(chamado).toBe(true), { timeout: 15_000 })
+    await waitFor(() => expect(chamado).toBe(true))
   })
 })
