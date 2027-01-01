@@ -9,6 +9,7 @@ import {
   Cctv,
   ClipboardCheck,
   Contact,
+  DatabaseBackup,
   FileBarChart,
   FileSignature,
   Globe,
@@ -131,6 +132,7 @@ export const navGroups: NavGroup[] = [
       { to: '/users', label: 'Usuários', icon: UserCog, roles: GESTOR, busca: 'níveis de acesso papel convite' },
       { to: '/unidades', label: 'Unidades', icon: Building2, roles: GESTOR, busca: 'revendas filiais' },
       { to: '/locais', label: 'Locais', icon: MapPin, roles: TI, busca: 'salas almoxarifado' },
+      { to: '/copias', label: 'Cópia de segurança', icon: DatabaseBackup, roles: GESTOR, busca: 'backup restaurar banco' },
     ],
   },
 ]

@@ -29,6 +29,11 @@ export const handlers = [
   http.get('/api/alertas', () => HttpResponse.json({ alertas: [], conferido_em: new Date().toISOString() })),
   http.get('/api/alertas/limites', () => HttpResponse.json([])),
 
+  // O Painel do Gestor confere se a cópia de segurança está em dia.
+  http.get('/api/copias', () =>
+    HttpResponse.json({ horario: '02:30', manter: 7, lugar_externo: true, problema: null, copias: [] })
+  ),
+
   // A ficha do colaborador sempre lê o histórico, para o resumo do topo.
   http.get('/api/colaboradores/:id/historico', ({ params }) =>
     HttpResponse.json({

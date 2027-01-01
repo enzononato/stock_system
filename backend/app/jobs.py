@@ -10,7 +10,7 @@ from app.db.colaborador_db import (
     executar_sincronizacao,
 )
 from app.db.token_db import TokenDBManager
-from app.services import alertas, scheduler, sites
+from app.services import alertas, copia_seguranca, scheduler, sites
 from app.services.audit import AuditContext
 from app.services.colaboradores_source import ColaboradoresSourceError, fonte_configurada
 
@@ -66,6 +66,7 @@ def registrar_jobs() -> None:
 
     registrar("limpar_coletas", limpar_coletas, diariamente_as="03:30")
     registrar("limpar_sessoes", limpar_sessoes, diariamente_as="03:40")
+    registrar(copia_seguranca.JOB, copia_seguranca.tarefa_diaria, diariamente_as=cfg.COPIA_HORA)
     registrar("visitar_sites", sites.visitar_todos, a_cada_segundos=sites.INTERVALO_SEGUNDOS)
     registrar(JOB_ALERTAS, alertas.avaliar, a_cada_segundos=alertas.INTERVALO_SEGUNDOS)
     if fonte_configurada() == "api":

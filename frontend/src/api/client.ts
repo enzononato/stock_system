@@ -169,7 +169,7 @@ export async function baixarBlob(path: string): Promise<Blob> {
   return res.data as Blob
 }
 
-function salvarBlob(blob: Blob, filename: string): void {
+export function salvarBlob(blob: Blob, filename: string): void {
   const blobUrl = URL.createObjectURL(blob)
 
   const link = document.createElement('a')

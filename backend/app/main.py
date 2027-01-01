@@ -31,6 +31,7 @@ from app.routers import zabbix
 from app.routers import sites
 from app.routers import alertas
 from app.routers import chamados
+from app.routers import copias
 
 logger = logging.getLogger(__name__)
 
@@ -234,6 +235,7 @@ app.include_router(zabbix.router)
 app.include_router(sites.router)
 app.include_router(chamados.router)
 app.include_router(alertas.router)
+app.include_router(copias.router)
 
 
 @app.on_event("startup")

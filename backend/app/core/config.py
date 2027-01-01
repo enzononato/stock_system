@@ -100,6 +100,19 @@ class Settings(BaseSettings):
     # Nomes de jobs que não devem rodar neste servidor, separados por vírgula
     SCHEDULER_JOBS_DESLIGADOS: str = ""
 
+    # Cópia de segurança diária do banco e dos arquivos (horário de Brasília)
+    COPIA_HORA: str = "02:30"
+    # Quantas cópias ficam guardadas no servidor; as mais antigas são apagadas
+    COPIA_MANTER: int = 7
+    # Pasta das cópias. Vazio = "copias" dentro da pasta de arquivos do sistema
+    COPIA_PASTA: str = ""
+    # Lugar fora do servidor (S3 ou compatível). Sem o nome do bucket, a cópia fica só aqui
+    COPIA_S3_BUCKET: str = ""
+    COPIA_S3_ENDERECO: str = ""
+    COPIA_S3_REGIAO: str = "us-east-1"
+    COPIA_S3_CHAVE: str = ""
+    COPIA_S3_SEGREDO: str = ""
+
     # Chave para cifrar o segredo TOTP (2FA) no banco
     TOTP_ENCRYPTION_KEY: str = ""
 

@@ -66,6 +66,13 @@ describe('montarAtencao', () => {
     ])
   })
 
+  it('cópia de segurança com problema entra na lista e leva à tela dela', () => {
+    expect(montarAtencao({ copia: null })).toEqual([])
+    expect(montarAtencao({ copia: 'Sem cópia de segurança há 3 dia(s)' })).toEqual([
+      { chave: 'copia', texto: 'Sem cópia de segurança há 3 dia(s)', detalhe: 'Cópia de segurança', link: '/copias', tom: 'danger' },
+    ])
+  })
+
   it('sem nada lido, não inventa aviso', () => {
     expect(montarAtencao({})).toEqual([])
   })

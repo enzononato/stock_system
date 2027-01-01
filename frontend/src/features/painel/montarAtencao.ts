@@ -24,6 +24,8 @@ interface Fontes {
   alertas?: Alerta[]
   /** O que passou dos limites cadastrados. */
   ativos?: AlertaRede[]
+  /** O que há de errado com a cópia de segurança (só o Gestor recebe). */
+  copia?: string | null
 }
 
 /** Abaixo disto o link caiu por mais de 15 minutos no dia. */
@@ -36,7 +38,7 @@ const CAUSAS = 4
 const rede = (tipo: string) => `/monitoramento?aba=equipamentos&tipo=${encodeURIComponent(tipo)}`
 
 /** O que a TI precisa olhar agora, de todas as áreas: primeiro o que parou, depois o que vai parar. */
-export function montarAtencao({ zabbix, links = [], servidores = [], sites = [], alertas = [], ativos = [] }: Fontes): ItemAtencao[] {
+export function montarAtencao({ zabbix, links = [], servidores = [], sites = [], alertas = [], ativos = [], copia }: Fontes): ItemAtencao[] {
   const passouDoLimite = ativos.map((a): ItemAtencao => ({
     chave: `limite-${a.id}`,
     texto: a.alvo_nome,
@@ -47,7 +49,7 @@ export function montarAtencao({ zabbix, links = [], servidores = [], sites = [],
   const jaAvisado = (id: string, ...medidas: AlertaRede['medida'][]) =>
     ativos.some((a) => a.alvo_id === id && medidas.includes(a.medida))
   const parou: ItemAtencao[] = []
-  const vaiParar: ItemAtencao[] = []
+  const vaiParar: ItemAtencao[] = copia ? [{ chave: 'copia', texto: copia, detalhe: 'Cópia de segurança', link: '/copias', tom: 'danger' }] : []
 
   for (const { equipamento: e } of zabbix ? foraDoAr(zabbix) : []) {
     if (jaAvisado(e.id, 'link_fora', 'servidor_fora')) continue

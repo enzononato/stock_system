@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { CHAVE_COPIAS, listarCopias } from '@/api/copias'
 import type { AlertasPainel } from '@/api/painel'
 import { listarSites } from '@/api/sites'
 import { getResumoZabbix, listarLinks, listarServidores } from '@/api/zabbix'
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Quadro } from '@/components/ui/Quadro'
 import { ErrorState } from '@/components/ui/StateBlocks'
 import { ChamadosPainel } from '@/features/chamados/ChamadosPainel'
+import { useAuth } from '@/contexts/AuthContext'
 import { useAlertas } from '@/features/alertas/alertas'
 import { Atencao } from '@/features/painel/Atencao'
 import { montarAtencao } from '@/features/painel/montarAtencao'
@@ -31,6 +33,8 @@ export function MonitoramentoPainel({ alertas }: { alertas?: AlertasPainel }) {
   const sites = useQuery({ queryKey: CHAVE_SITES, queryFn: listarSites, ...comum })
 
   const ativos = useAlertas()
+  const { hasRole } = useAuth()
+  const copias = useQuery({ queryKey: CHAVE_COPIAS, queryFn: listarCopias, enabled: hasRole('Gestor'), staleTime: 10 * 60_000, retry: false })
 
   const itens = montarAtencao({
     zabbix: zabbix.data,
@@ -39,6 +43,7 @@ export function MonitoramentoPainel({ alertas }: { alertas?: AlertasPainel }) {
     sites: sites.data,
     alertas: alertas?.alertas,
     ativos: ativos.data?.alertas,
+    copia: copias.data?.problema,
   })
 
   return (

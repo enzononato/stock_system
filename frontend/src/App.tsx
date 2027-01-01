@@ -52,6 +52,7 @@ const MonitoramentoPage = telaSobDemanda(() => import('@/pages/MonitoramentoPage
 const SitesPage = telaSobDemanda(() => import('@/pages/SitesPage'))
 const ChamadosPage = telaSobDemanda(() => import('@/pages/ChamadosPage'))
 const ChamadoDetailPage = telaSobDemanda(() => import('@/pages/ChamadoDetailPage'))
+const CopiasPage = telaSobDemanda(() => import('@/pages/CopiasPage'))
 
 /**
  * Guard de papel. Antes redirecionava silenciosamente para "/" quando o
@@ -311,6 +312,15 @@ export default function App() {
             element={
               <RequireRole roles={['Gestor']}>
                 <UnidadesPage />
+              </RequireRole>
+            }
+          />
+
+          <Route
+            path="copias"
+            element={
+              <RequireRole roles={['Gestor']}>
+                <CopiasPage />
               </RequireRole>
             }
           />
